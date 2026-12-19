@@ -1,4 +1,3 @@
-import 'package:shun/presentation/widgets/vault_host_items.dart';
 import 'remote_entry_fakes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -306,8 +305,9 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await open(tester, const Scaffold(body: VaultScreen()));
-    await tester.tap(find.descendant(
-        of: find.byType(VaultHostCard), matching: find.text('win-pc')));
+    await tester.tap(find.byKey(const ValueKey('vault-host-menu-win')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('host-menu-details')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('host-rustdesk')), findsNothing);
     debugDefaultTargetPlatformOverride = null;

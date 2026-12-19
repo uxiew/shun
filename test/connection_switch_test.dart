@@ -672,7 +672,15 @@ void main() {
       await controller.close(2);
       expect(connectedSshSessionOf(box(), controller.state.sessions), isNull);
       menu = HostMenu(host: box());
-      expect(menu.actions, [HostMenuAction.edit, HostMenuAction.hide]);
+      expect(menu.actions, [
+        HostMenuAction.details,
+        HostMenuAction.newTab,
+        HostMenuAction.portForward,
+        HostMenuAction.files,
+        HostMenuAction.monitor,
+        HostMenuAction.edit,
+        HostMenuAction.hide
+      ]);
     });
   });
 }

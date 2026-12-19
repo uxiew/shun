@@ -19,7 +19,6 @@ import 'package:shun/domain/device_references.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/vault.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
-import 'package:shun/presentation/widgets/vault_host_items.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'support/r39_fixture.dart';
@@ -162,11 +161,8 @@ void main() {
       expect(jsonEncode(pending!.toJson()) == oldPending, isTrue,
           reason: 'Pending identity and deadline must not change');
       expect(binding.anonymousDeviceId == cfg.oldOpaque, isTrue);
-      await r39Tap(
-          tester,
-          find.descendant(
-              of: find.byType(VaultHostCard),
-              matching: find.text('R39 legacy')));
+      await r39Tap(tester, r39Key('vault-host-menu-${R39Fixture.owner}'));
+      await r39Tap(tester, r39Key('host-menu-details'));
       expect(r39Key('host-rustdesk'), findsNothing);
       expect(r39Key('host-uuremote'), findsNothing);
       await tester.binding.handlePopRoute();

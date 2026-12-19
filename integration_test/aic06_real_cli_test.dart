@@ -185,9 +185,9 @@ printf '%s | ' "$(/usr/local/bin/claude --version)" "$(/usr/local/bin/codex --ve
             'recent homepage card');
         await tester.tap(find.byKey(const ValueKey('vault-recent-ai-work')));
       } else {
-        await tester.tap(find.text(host.label).first);
+        await tester.longPress(find.text(host.label).first);
         await frames(tester);
-        await tester.tap(find.byKey(const ValueKey('host-ai-cli')));
+        await tester.tap(find.byKey(const ValueKey('host-menu-aiCli')));
       }
       await waitFor(tester, () {
         final scroll = find.descendant(

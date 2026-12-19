@@ -5,8 +5,26 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import '../../domain/models/host.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
+import '../ui/prism_theme.dart';
 import 'host_address_line.dart';
 import 'host_type_icon.dart';
+
+/// 没标签时不画；零表示标签还在、连接已断，和目录里的设备在线状态分开。
+class HostSessionMark extends StatelessWidget {
+  const HostSessionMark(this.count, {super.key});
+  final int count;
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.circle,
+            size: 10,
+            color: ShunStatusColors.link(connected: count > 0),
+            semanticLabel: localizedOf(context, count > 0 ? '已连接' : '已断开')),
+        const SizedBox(width: 5),
+        if (count > 1)
+          Flexible(child: ShunPill(localizedOf(context, '$count 个会话'))),
+      ]);
+}
 
 /// 三种视图共用的 ⋮ 按钮：弹出这台主机的操作菜单。
 /// 一律 48dp：网格卡片以前用紧凑密度，真机上只有 40dp（UX02）。
@@ -28,9 +46,11 @@ class VaultHostTree extends StatefulWidget {
     required this.onConnect,
     required this.onMenu,
     this.catalogOsOf,
+    this.counts = const {},
   });
 
   final List<HostProfile> hosts;
+  final Map<String, int> counts;
   final ValueChanged<HostProfile> onConnect;
   final ValueChanged<HostProfile> onMenu;
 
@@ -74,6 +94,7 @@ class _VaultHostTreeState extends State<VaultHostTree> {
                   for (final host in grouped[group]!)
                     VaultHostTile(
                       host: host,
+                      count: widget.counts[host.id],
                       onConnect: () => widget.onConnect(host),
                       onMenu: () => widget.onMenu(host),
                       catalogOs: widget.catalogOsOf?.call(host),
@@ -116,11 +137,13 @@ class VaultHostCard extends StatelessWidget {
     required this.onConnect,
     required this.onMenu,
     this.catalogOs,
+    this.count,
   });
   final HostProfile host;
   final VoidCallback onConnect;
   final VoidCallback onMenu;
   final String? catalogOs;
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +176,7 @@ class VaultHostCard extends StatelessWidget {
               ),
               const Spacer(),
               const SizedBox(height: 10),
+              if (count != null) HostSessionMark(count!),
               LText(
                 host.label,
                 maxLines: 1,
@@ -193,17 +217,22 @@ class VaultHostTile extends StatelessWidget {
     required this.onConnect,
     required this.onMenu,
     this.catalogOs,
+    this.count,
   });
   final HostProfile host;
   final VoidCallback onConnect;
   final VoidCallback onMenu;
   final String? catalogOs;
+  final int? count;
   @override
   Widget build(BuildContext context) => ShunListRow(
         title: host.label,
         leading: HostLeadingIcon(host: host, size: 40, catalogOs: catalogOs),
         describeLeading: true,
-        details: HostAddressLine(host),
+        details: Row(children: [
+          if (count != null) HostSessionMark(count!),
+          Expanded(child: HostAddressLine(host)),
+        ]),
         trailing: vaultHostMenuButton(host, onMenu, Icons.more_vert),
         onTap: onConnect,
         onLongPress: onMenu,

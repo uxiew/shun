@@ -1,4 +1,12 @@
 const englishTranslations = <String, String>{
+  '凭据与代理': 'Credentials and proxies',
+  '新开连接标签': 'Open a new tab',
+  '查看详情': 'View details',
+  '服务器面板': 'Server panel',
+  '概览 · tmux · Docker · 服务': 'Overview · tmux · Docker · Services',
+  '先连接 SSH': 'Connect via SSH first',
+  r'$count 个会话': r'$count sessions',
+  r'$count 条端口转发运行中': r'$count port forwards running',
   '返回': 'Back',
   '清除搜索': 'Clear search',
   '对话框': 'Dialog',

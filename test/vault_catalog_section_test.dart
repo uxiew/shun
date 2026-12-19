@@ -348,6 +348,11 @@ void main() {
         .single;
     expect(CatalogBinding.of(added)!.catalogId, 'ts-home');
     expect(added.username, isEmpty, reason: '没设默认用户名就空着，不默认 root');
+    await tester.tap(key('vault-catalog-host-${added.id}'));
+    await tester.pumpAndSettle();
+    expect(key('first-login-dialog'), findsOneWidget);
+    await tester.tap(key('first-login-cancel'));
+    await tester.pumpAndSettle();
     expect(inGroup('ts-home', key('vault-catalog-host-${added.id}')),
         findsOneWidget);
     expect(container.read(sessionControllerProvider).sessions, isEmpty);

@@ -71,7 +71,7 @@ class AppSettings {
   const AppSettings({
     this.themeMode = 'dark',
     this.uiThemeId = 'tokyo-night',
-    this.serverViewMode = 'grid',
+    this.serverViewMode = 'list',
     this.terminalFontSize = 14,
     this.terminalSecureKeyboard = false,
     this.terminalFullscreenSwipe = false,
@@ -377,7 +377,7 @@ class AppSettings {
       };
 
   static String _serverViewMode(String? value) =>
-      const {'grid', 'list', 'tree'}.contains(value) ? value! : 'grid';
+      const {'grid', 'list', 'tree'}.contains(value) ? value! : 'list';
 
   static String _customBackgroundAlignment(String? value) =>
       supportedCustomBackgroundAlignments.contains(value) ? value! : 'center';

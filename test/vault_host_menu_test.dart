@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:shun/application/home_navigation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -97,7 +98,7 @@ void main() {
     expect(find.byKey(const ValueKey('host-type-telnet')), findsOneWidget);
   });
 
-  testWidgets('菜单只列这台用得上的：Telnet 只有编辑和隐藏；没连着的 SSH 没有转发、文件、监控', (tester) async {
+  testWidgets('未连接的 SSH 固定显示三个工具，Telnet 不显示', (tester) async {
     await open(tester, [
       host('web', 'ssh'),
       host('old', 'telnet'),
@@ -108,18 +109,35 @@ void main() {
         }
       }),
     ]);
-    expect(await menuOf(tester, 'old'), ['edit', 'hide']);
+    expect(await menuOf(tester, 'old'), ['details', 'newTab', 'edit', 'hide']);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
     // 测试环境不是 Android，Mosh 插件用不了，所以也没有「用 Mosh 连接」。
     // AI 工具和测试连接同一个条件（R25 接 R57）：普通 SSH、路线算得出来。
-    expect(await menuOf(tester, 'web'),
-        ['aiCli', 'testConnection', 'edit', 'hide']);
+    expect(await menuOf(tester, 'web'), [
+      'details',
+      'newTab',
+      'portForward',
+      'files',
+      'monitor',
+      'aiCli',
+      'testConnection',
+      'edit',
+      'hide'
+    ]);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    expect(await menuOf(tester, 'broken'), ['edit', 'hide']);
+    expect(await menuOf(tester, 'broken'), [
+      'details',
+      'newTab',
+      'portForward',
+      'files',
+      'monitor',
+      'edit',
+      'hide'
+    ]);
   });
 
   testWidgets('R25：有连接记录的主机菜单里才有「连接日志」，点进去是这一台的', (tester) async {
@@ -136,8 +154,18 @@ void main() {
         total: const Duration(milliseconds: 12),
       ),
     ]);
-    expect(await menuOf(tester, 'web'),
-        ['aiCli', 'testConnection', 'connectionLog', 'edit', 'hide']);
+    expect(await menuOf(tester, 'web'), [
+      'details',
+      'newTab',
+      'portForward',
+      'files',
+      'monitor',
+      'aiCli',
+      'testConnection',
+      'connectionLog',
+      'edit',
+      'hide'
+    ]);
     await tester.tap(find.byKey(const ValueKey('host-menu-connectionLog')));
     await tester.pumpAndSettle();
     expect(find.byType(AppLogScreen), findsOneWidget);
@@ -145,14 +173,41 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(
-        await menuOf(tester, 'db'), ['aiCli', 'testConnection', 'edit', 'hide'],
+        await menuOf(tester, 'db'),
+        [
+          'details',
+          'newTab',
+          'portForward',
+          'files',
+          'monitor',
+          'aiCli',
+          'testConnection',
+          'edit',
+          'hide'
+        ],
         reason: '没有记录的主机不列：点进去只会是空的');
   });
 
   for (final view in ['list', 'grid', 'tree']) {
+    testWidgets('点主机直接登录，取消不新建标签（$view）', (tester) async {
+      await open(
+          tester,
+          [
+            host('web', 'ssh', {'username': ''})
+          ],
+          view: view);
+      await tester.tap(find.text('web'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('first-login-dialog')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('first-login-cancel')));
+      await tester.pumpAndSettle();
+      expect(container.read(sessionControllerProvider).tabCount, 0);
+    });
+
     testWidgets('隐藏只管列表：藏起来、连接页不留入口、能撤销（$view）', (tester) async {
       await open(tester, [host('web', 'ssh'), host('db', 'ssh')], view: view);
       expect(await menuOf(tester, 'web'), contains('hide'));
+      await tester.ensureVisible(find.byKey(const ValueKey('host-menu-hide')));
       await tester.tap(find.byKey(const ValueKey('host-menu-hide')));
       await tester.pumpAndSettle();
 
@@ -183,6 +238,20 @@ void main() {
       expect(find.byKey(const ValueKey('vault-host-menu-web')), findsOneWidget);
     });
   }
+
+  testWidgets('从文件入口取消首次登录，不切到文件页', (tester) async {
+    await open(tester, [
+      host('web', 'ssh', {'username': ''})
+    ]);
+    await menuOf(tester, 'web');
+    await tester.tap(find.byKey(const ValueKey('host-menu-files')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('first-login-cancel')));
+    await tester.pumpAndSettle();
+    expect(container.read(sessionControllerProvider).tabCount, 0);
+    expect(container.read(homeTabProvider), 0);
+    expect(container.read(sftpNavigationRequestProvider), isNull);
+  });
 
   testWidgets('全都藏了也不说「还没有终端连接」', (tester) async {
     await open(tester, [

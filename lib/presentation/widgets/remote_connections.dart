@@ -65,7 +65,7 @@ class RemoteConnections extends ConsumerWidget {
     if (rows.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: ShunSection(children: rows),
+      child: ShunSection(title: '远程桌面', children: rows),
     );
   }
 }

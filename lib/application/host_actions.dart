@@ -3,8 +3,7 @@
 /// 用不了的动作不出现（不是变灰）：
 /// - 换一种方式连：SSH 主机能不能用 Mosh，和终端菜单是同一套判断（只许直连、选项合法、插件能用）；
 ///   按保险库现在的配置另开一个标签，不改这台主机保存的默认方式。
-/// - 端口转发、文件、监控：都挂在一条已经连着的 SSH 上，这台主机没有连着的 SSH 标签就不出现。
-///   菜单不替用户先去连一下——点「端口转发」不该悄悄开出一条 SSH。
+/// - 普通 SSH 没有可借的标签时，文件、转发和服务器面板先走列表的完整登录流程。
 /// - 测试连接：和编辑器一样只有普通 SSH 有，路线算不出来也不出现（编辑器里会写原因）。
 /// - AI 工具（R25 接 R57）：和测试连接同一个条件——只有普通 SSH、路线算得出来。以前只在点主机弹出的详情里有。
 /// - 连接记录（R25）：这台有记录才出现。没连过的主机点进去只会是一页空的。
@@ -20,6 +19,8 @@ import 'connection_switch.dart';
 import '../domain/vault_secrets.dart';
 
 enum HostMenuAction {
+  details,
+  newTab,
   connectOther,
   portForward,
   files,
@@ -56,8 +57,10 @@ class HostMenu {
   final bool hasConnectionLog;
 
   List<HostMenuAction> get actions => [
+        HostMenuAction.details,
+        if (host.protocol != HostProtocol.unknown) HostMenuAction.newTab,
         if (otherTransport != null) HostMenuAction.connectOther,
-        if (sshSession != null) ...[
+        if (host.protocol == HostProtocol.ssh || sshSession != null) ...[
           HostMenuAction.portForward,
           HostMenuAction.files,
           HostMenuAction.monitor,

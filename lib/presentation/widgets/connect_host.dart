@@ -9,6 +9,7 @@ import '../../application/vault_controller.dart';
 import '../../domain/models/host.dart';
 import '../../infrastructure/tailscale/catalog_cache_repository.dart';
 import '../localization/localized_widgets.dart';
+import '../../infrastructure/ssh/ssh_service.dart';
 import 'connection_prompts.dart';
 import 'first_login_dialog.dart';
 import 'host_editor.dart';
@@ -19,7 +20,7 @@ import '../../domain/vault_secrets.dart';
 ///
 /// [leavePushedPages]：从压在首页上面的页（比如目录的设备页）发起时，先回到首页再连，不然终端在下面看不到。
 /// 回去以后那一页就没了，所以只用 [context] 拿全局的东西（Provider 容器、Navigator），不用页面自己的 ref。
-Future<void> connectHostFromList(
+Future<ActiveTerminalSession?> connectHostFromList(
   BuildContext context,
   HostProfile host, {
   bool leavePushedPages = false,
@@ -29,10 +30,10 @@ Future<void> connectHostFromList(
   if (needsFirstLogin(host,
       identities: vault == null ? const [] : vaultIdentityMaps(vault))) {
     final login = await askFirstLogin(context, host);
-    if (login == null || !context.mounted) return;
+    if (login == null || !context.mounted) return null;
     final updated = hostWithFirstLogin(host, login);
     await container.read(vaultControllerProvider.notifier).upsertHost(updated);
-    if (!context.mounted) return;
+    if (!context.mounted) return null;
     host = updated;
   }
   if (leavePushedPages) {
@@ -46,12 +47,22 @@ Future<void> connectHostFromList(
   final messenger = ScaffoldMessenger.of(context);
   container.read(homeTabProvider.notifier).state = 1;
   try {
+    ActiveTerminalSession? opened;
     final connected = await container
         .read(sessionControllerProvider.notifier)
-        .connect(host, verify, keyboardInteractive: ask);
+        .connect(host, verify,
+            keyboardInteractive: ask, onOpened: (session) => opened = session);
     // 用户点了「终止连接」时 connect 正常返回 false，这时不能说已连接。
     if (connected) {
       messenger.showSnackBar(SnackBar(content: LText('${host.label} 已连接')));
+      // 不让晚到的连接抢走用户已经切换的页面或标签。
+      final tabs = container.read(sessionControllerProvider);
+      if (container.read(homeTabProvider) == 1 &&
+          tabs.activePendingId == null &&
+          identical(tabs.active, opened) &&
+          opened?.connected == true) {
+        return opened;
+      }
     }
   } catch (error) {
     // 连接失败页已经把原因、下一步写全了，再弹一条一样的提示条只是重复（docs/dev/ui-text.md）。
@@ -65,6 +76,7 @@ Future<void> connectHostFromList(
       messenger.showSnackBar(SnackBar(content: LText('连接失败：$error')));
     }
   }
+  return null;
 }
 
 /// 点一台还没导入的 Tailscale 设备：按来源的导入默认值建成主机，接着连（R26：不再弹设置页）。

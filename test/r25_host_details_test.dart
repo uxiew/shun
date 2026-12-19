@@ -169,7 +169,9 @@ void main() {
       await open(tester, [
         row('web', {'proxyProfileId': 'gone'})
       ]);
-      await tester.tap(find.text('web'));
+      await tester.longPress(find.text('web'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('host-menu-details')));
       await tester.pumpAndSettle();
       final route = find.byKey(const ValueKey('host-detail-route'));
       expect(route, findsOneWidget);
@@ -188,7 +190,9 @@ void main() {
           'proxyConfig': {'type': 'socks5', 'host': '127.0.0.1', 'port': 1080},
         })
       ]);
-      await tester.tap(find.text('web'));
+      await tester.longPress(find.text('web'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('host-menu-details')));
       await tester.pumpAndSettle();
       final route = find.byKey(const ValueKey('host-detail-route'));
       expect(
@@ -206,7 +210,9 @@ void main() {
       await open(tester, [
         row('old', {'protocol': 'telnet', 'port': 23, 'username': ''})
       ]);
-      await tester.tap(find.text('old'));
+      await tester.longPress(find.text('old'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('host-menu-details')));
       await tester.pumpAndSettle();
       expect(find.text('TELNET  192.0.2.10:23'), findsOneWidget);
       expect(find.byKey(const ValueKey('host-detail-login')), findsNothing);

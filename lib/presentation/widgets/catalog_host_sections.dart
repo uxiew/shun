@@ -38,9 +38,11 @@ class CatalogHostSections extends StatefulWidget {
     required this.onRefresh,
     required this.onSettings,
     this.now = DateTime.now,
+    this.counts = const {},
   });
 
   final List<CatalogSourceView> sources;
+  final Map<String, int> counts;
 
   /// 保险库里全部主机（含隐藏的、搜索没命中的）：用来认哪台设备已经导入过，
   /// 藏起来的主机对应的设备不能变成「没导入」。
@@ -200,6 +202,7 @@ class _CatalogHostSectionsState extends State<CatalogHostSections> {
       details: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.counts[host.id] case final count?) HostSessionMark(count),
           PresenceLine(
             presence: deviceOnline(record),
             child: HostAddressLine(host),

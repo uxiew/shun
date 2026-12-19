@@ -13,6 +13,11 @@ import '../../application/fork_features.dart';
 import '../../application/connection_events.dart';
 import '../../application/connection_switch.dart';
 import '../../application/host_actions.dart';
+import '../../application/port_forward_controller.dart';
+import '../../domain/host_identity.dart';
+import '../../infrastructure/ssh/ssh_service.dart';
+import '../widgets/keychain_sheet.dart';
+import '../widgets/proxy_profiles_page.dart';
 import '../../application/session_controller.dart';
 import '../../application/settings_controller.dart';
 import '../../application/tailscale_catalog_import.dart';
@@ -72,6 +77,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   HostProfile? _recentAiHost;
   String? _recentSignature;
   bool _recentLoading = false;
+  final _lastTab = <String, String>{};
 
   Future<void> _loadRecentAi(List<HostProfile> hosts,
       {bool force = false}) async {
@@ -103,17 +109,33 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     final state = ref.watch(vaultControllerProvider);
     final settings = ref.watch(settingsControllerProvider);
     final viewMode = settings.serverViewMode;
+    final tabs = ref.watch(sessionControllerProvider);
+    ref.listen(sessionControllerProvider, (previous, next) {
+      final active = previous?.active;
+      if (active != null && active != next.active) {
+        _lastTab[sourceHostIdOf(active.host)] = active.id;
+      }
+    });
+    final counts = <String, int>{};
+    for (final session in tabs.sessions) {
+      final id = sourceHostIdOf(session.host);
+      counts[id] = (counts[id] ?? 0) + (session.connected ? 1 : 0);
+    }
+    final running = ref
+        .watch(portForwardControllerProvider)
+        .where((f) => f.running)
+        .toList();
+    final count = running.length;
     final vault = state.data;
     final recent = _recentAi;
     final recentHost = _recentAiHost;
     // 原普通终端还连着时卡片直接说、点了直接回去。判断不碰网络，和工具列表里的是同一个
     // matchesAiWorkTerminal；tmux 的要先在服务器上核对窗格，不在这里说它还在。
-    final recentLive = ref.watch(sessionControllerProvider.select((s) =>
-        recent != null &&
+    final recentLive = recent != null &&
         recentHost != null &&
         recent.tmuxRun == null &&
-        s.sessions.any(
-            (session) => matchesAiWorkTerminal(session, recent, recentHost))));
+        tabs.sessions.any(
+            (session) => matchesAiWorkTerminal(session, recent, recentHost));
     if (vault != null) {
       unawaited(_loadRecentAi(vault.hosts));
     }
@@ -178,6 +200,29 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 width: 28,
                 height: 28),
             actions: [
+              prism.PopupAnchor(
+                targetBuilder: (open) => ShunBarButton(
+                  key: const ValueKey('vault-credentials'),
+                  tooltip: localizedOf(context, '凭据与代理'),
+                  icon: Icons.vpn_key_outlined,
+                  onPressed: open,
+                ),
+                popupBuilder: (_) => prism.PopupMenu(items: [
+                  prism.PopupMenuItem(
+                      label: localizedOf(context, '凭据'),
+                      onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          useSafeArea: true,
+                          builder: (_) => const KeychainSheet())),
+                  prism.PopupMenuItem(
+                      label: localizedOf(context, '代理管理'),
+                      onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const ProxyProfilesPage()))),
+                ]),
+              ),
               // Prism 的弹出菜单（FlClash 同款），当前视图打勾；按钮图标跟着当前视图换。
               prism.PopupAnchor(
                 targetBuilder: (open) => ShunBarButton(
@@ -252,6 +297,21 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   .colorOf(prism.Theme.of(context).colorScheme),
             ),
           ),
+          if (count > 0)
+            ShunButton(
+                key: const ValueKey('vault-forwards'),
+                kind: ShunButtonKind.text,
+                icon: Icons.swap_horiz,
+                label: '$count 条端口转发运行中',
+                onPressed: () {
+                  final session = tabs.sessions
+                      .where((s) =>
+                          s.connected &&
+                          s.isSsh &&
+                          running.any((f) => f.sessionId == s.id))
+                      .firstOrNull;
+                  if (session != null) _forward(session);
+                }),
           if (state.unreadableSecrets.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -312,12 +372,6 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
               },
               child: CustomScrollView(
                 slivers: [
-                  SliverToBoxAdapter(
-                    child: RemoteConnections(
-                      query: _search.text,
-                      visible: selectedGroup == null,
-                    ),
-                  ),
                   if (state.loading && vault == null)
                     const SliverToBoxAdapter(
                       key: ValueKey('vault-loading'),
@@ -382,13 +436,14 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   else if (viewMode == 'grid')
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      sliver: _hostCardRows(hosts),
+                      sliver: _hostCardRows(hosts, counts),
                     )
                   else if (viewMode == 'tree')
                     SliverToBoxAdapter(
                       child: VaultHostTree(
                         hosts: hosts,
-                        onConnect: _showHostDetails,
+                        counts: counts,
+                        onConnect: _openHost,
                         onMenu: _showHostMenu,
                         catalogOsOf: _catalogOs,
                       ),
@@ -401,7 +456,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                         items: hosts,
                         itemBuilder: (host) => VaultHostTile(
                           host: host,
-                          onConnect: () => _showHostDetails(host),
+                          count: counts[host.id],
+                          onConnect: () => _openHost(host),
                           onMenu: () => _showHostMenu(host),
                           catalogOs: _catalogOs(host),
                         ),
@@ -414,7 +470,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                         allHosts: vault?.hosts ?? const [],
                         hosts: sectionHosts,
                         query: _search.text,
-                        onConnect: _showHostDetails,
+                        counts: counts,
+                        onConnect: _openHost,
                         onMenu: _showHostMenu,
                         onImport: _importDevice,
                         onDeviceHide: _hideDevice,
@@ -422,6 +479,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                         onSettings: _openTailscaleSettings,
                       ),
                     ),
+                  SliverToBoxAdapter(
+                      child: RemoteConnections(
+                          query: _search.text, visible: selectedGroup == null)),
                   // 浮动底栏时列表从底栏底下滚过去，末尾留出它的高度；默认底栏下是 0。
                   SliverToBoxAdapter(
                     child: SizedBox(
@@ -437,12 +497,40 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     );
   }
 
-  Future<void> _connect(HostProfile host) => connectHostFromList(context, host);
+  Future<void> _openHost(HostProfile host) async {
+    if (host.protocol == HostProtocol.unknown) return _showHostDetails(host);
+    final tabs = ref.read(sessionControllerProvider);
+    final matches =
+        tabs.sessions.where((s) => sourceHostIdOf(s.host) == host.id);
+    final session = matches.where((s) => s == tabs.active).firstOrNull ??
+        matches.where((s) => s.id == _lastTab[host.id]).firstOrNull ??
+        matches.lastOrNull;
+    final pending = tabs.pendingConnections.lastIndexWhere((p) =>
+        sourceHostIdOf(p.host) == host.id &&
+        p.phase == PendingConnectionPhase.connecting);
+    if (session == null && pending < 0) return _connect(host);
+    ref.read(sessionControllerProvider.notifier).activate(session == null
+        ? tabs.sessions.length + pending
+        : tabs.sessions.indexOf(session));
+    ref.read(homeTabProvider.notifier).state = 1;
+  }
+
+  Future<void> _connect(HostProfile host) async {
+    await connectHostFromList(context, host);
+  }
+
+  Future<void> _forward(ActiveTerminalSession session) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => PortForwardSheet(session: session),
+      );
 
   /// 网格视图：一行几张卡片和以前的 SliverGrid 算法一样（每张最宽 230，间距 10），但行高跟着这一行里最高的
   /// 卡片走，最少 148。以前写死 148：系统字体 2 倍时地址那行超出 13 px（R25 模拟器）。卡片内容的高度和
   /// 字体倍数不成正比（1、1.3、2 倍时是 99、115、184），按公式算一换字体就对不上，所以按内容量。
-  Widget _hostCardRows(List<HostProfile> hosts) => SliverLayoutBuilder(
+  Widget _hostCardRows(List<HostProfile> hosts, Map<String, int> counts) =>
+      SliverLayoutBuilder(
         builder: (context, constraints) {
           const maxWidth = 230.0;
           const spacing = 10.0;
@@ -468,8 +556,10 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                     const BoxConstraints(minHeight: 140),
                                 child: VaultHostCard(
                                   host: hosts[row * columns + column],
-                                  onConnect: () => _showHostDetails(
-                                      hosts[row * columns + column]),
+                                  count:
+                                      counts[hosts[row * columns + column].id],
+                                  onConnect: () =>
+                                      _openHost(hosts[row * columns + column]),
                                   onMenu: () => _showHostMenu(
                                       hosts[row * columns + column]),
                                   catalogOs:
@@ -646,27 +736,30 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       builder: (_) => HostActionsSheet(menu: menu, catalogOs: _catalogOs(host)),
     );
     if (action == null || !mounted) return;
-    final session = menu.sshSession;
-    // 菜单开着的时候标签可能断了：断了就说清楚，不拿断掉的连接去开转发。
-    if (session != null &&
-        !session.connected &&
-        const {
-          HostMenuAction.portForward,
-          HostMenuAction.files,
-          HostMenuAction.monitor,
-        }.contains(action)) {
-      _message('这台主机的 SSH 标签刚刚断开了，先重新连接。');
-      return;
+    var session = menu.sshSession;
+    if (const {
+      HostMenuAction.portForward,
+      HostMenuAction.files,
+      HostMenuAction.monitor
+    }.contains(action)) {
+      session ??= await connectHostFromList(context, host);
+      if (!mounted || session == null) return;
+      if (!session.connected ||
+          !session.isSsh ||
+          !ref.read(sessionControllerProvider).sessions.contains(session)) {
+        _message('这台主机的 SSH 标签刚刚断开了，先重新连接。');
+        return;
+      }
     }
     switch (action) {
+      case HostMenuAction.details:
+        await _showHostDetails(host);
+      case HostMenuAction.newTab:
+        await _connect(host);
       case HostMenuAction.connectOther:
         await _connectWith(host, menu.otherTransport!);
       case HostMenuAction.portForward:
-        await showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          builder: (_) => PortForwardSheet(session: session!),
-        );
+        await _forward(session!);
       case HostMenuAction.files:
         ref.read(sftpNavigationRequestProvider.notifier).state =
             SftpNavigationRequest(sessionId: session!.id);

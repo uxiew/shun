@@ -1125,10 +1125,7 @@ void main() {
         await tester
             .tap(find.byKey(const ValueKey('vault-host-menu-gallery-web')));
         await save(tester, 'host-actions-412x892-zh-s1');
-        // 点遮罩收起面板（不点任何操作），再点卡片看详情弹窗；弹窗里不点连接。
-        await tester.tapAt(const Offset(206, 40));
-        await settle(tester);
-        await tester.tap(find.text('示例 Web'));
+        await tapKey(tester, 'host-menu-details');
         await save(tester, 'host-details-412x892-zh-s1');
         expect(find.byType(AlertDialog), findsOneWidget);
       });

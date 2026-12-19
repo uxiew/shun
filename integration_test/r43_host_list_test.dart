@@ -235,10 +235,11 @@ void main() {
     report('status.work', texts(key('vault-catalog-status-${workHost.id}')));
     await shot('03-imported');
 
-    // ---- ⋮ 菜单：没连着时没有转发 / 文件 / 监控 ----
+    // ---- ⋮ 菜单：未连接也能从转发 / 文件 / 服务器面板发起登录 ----
     final idle = await openMenu(homeHost.id);
     report('menu.idle', idle.join(','));
-    expect(idle, isNot(contains('portForward')));
+    expect(idle,
+        containsAll(['portForward', 'files', 'monitor', 'details', 'newTab']));
     expect(idle, containsAll(['testConnection', 'edit', 'hide']));
     final mosh = await controller.otherTransportFor(saved(homeHost.id));
     report('menu.idle.otherTransport', mosh?.name);
@@ -247,7 +248,7 @@ void main() {
     await shot('04-menu-idle');
     await closeSheet();
 
-    // ---- 连上 Home 那台：它的菜单多出转发 / 文件 / 监控；同 IP 的 Work 那台没有 ----
+    // ---- 连上 Home 那台：直接借用已连接的标签；同 IP 的 Work 那台仍需登录 ----
     expect(
         await controller.connect(saved(homeHost.id),
             (_, __, fingerprint) async => fingerprint == config['fingerprint']),
@@ -332,7 +333,8 @@ void main() {
 
     final other = await openMenu(workHost.id);
     report('menu.work', other.join(','));
-    expect(other, isNot(contains('portForward')),
+    expect(other, contains('portForward'));
+    expect(find.text('先连接 SSH'), findsWidgets,
         reason: '同名同 IP 的另一台主机不借用这条 SSH');
     await closeSheet();
 
@@ -391,6 +393,7 @@ void main() {
 
     // ---- 隐藏 Work 那台，列表上没入口，提示条能撤销（恢复页在设置里，见 test/vault_host_menu_test.dart） ----
     await openMenu(workHost.id);
+    await tester.ensureVisible(key('host-menu-hide'));
     await tester.tap(key('host-menu-hide'));
     await settle(tester, 1000);
     expect(key('vault-catalog-host-${workHost.id}'), findsNothing);

@@ -100,6 +100,30 @@ void main() {
   final launch =
       AiCliLaunchSpec(executable: '/bin/claude', projectDirectory: '/repo');
 
+  testWidgets('点主机切回已有标签；已断开也不另开连接', (tester) async {
+    final opened = await open(tester, [tab('first'), tab('second')]);
+    final container = opened.container;
+    expect(find.text('2 个会话'), findsOneWidget);
+    container.read(sessionControllerProvider.notifier).activate(1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeTabProvider), 1);
+    expect(container.read(sessionControllerProvider).active?.id, 'second');
+    final tabs = container.read(sessionControllerProvider);
+    for (final s in tabs.sessions) {
+      s.connected = false;
+    }
+    container.read(homeTabProvider.notifier).state = 0;
+    container.read(sessionControllerProvider.notifier).activate(0);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('已断开')), findsWidgets);
+    await tester.tap(find.text('Server'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeTabProvider), 1);
+    expect(container.read(sessionControllerProvider).tabCount, 2);
+  });
+
   testWidgets('原终端还连着：卡片直接说，点了切到那个标签，不开工具列表', (tester) async {
     final opened =
         await open(tester, [tab('other'), tab('tab', launch: launch)]);

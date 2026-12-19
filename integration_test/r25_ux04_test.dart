@@ -207,7 +207,9 @@ void main() {
       await tester.scrollUntilVisible(tile, 200,
           scrollable: find.byType(Scrollable).first, maxScrolls: 30);
       await settle(tester, 300);
-      await tester.tap(tile);
+      await tester.longPress(tile);
+      await settle(tester);
+      await tester.tap(key('host-menu-details'));
       await waitFor(
           tester, () => key('host-detail-route').evaluate().isNotEmpty,
           what: '$label 详情');
