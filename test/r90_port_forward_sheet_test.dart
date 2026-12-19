@@ -143,6 +143,8 @@ Future<
   ));
   await tester.pumpAndSettle();
   if (entry == _Entry.terminal) {
+    await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+    await tester.pumpAndSettle();
     await tester.tap(key('terminal-action-port-forward'));
     await tester.pumpAndSettle();
   } else if (entry == _Entry.vault) {

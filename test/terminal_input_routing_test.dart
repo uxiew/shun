@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
+import 'support/prism_test_host.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -296,6 +298,8 @@ void main() {
         await tester.tap(find.byType(engineView).last);
         await page.settle();
 
+        await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+        await tester.pumpAndSettle();
         await tester
             .tap(find.byKey(const ValueKey('terminal-action-port-forward')));
         await tester.pumpAndSettle();
@@ -308,6 +312,24 @@ void main() {
         );
       });
 
+      testWidgets('分屏：片段只发给输入格，填入不回车，执行只加一次回车', (tester) async {
+        final page = await _Page.open(tester, newTerminal);
+        await tester.tap(find.byKey(const ValueKey('terminal-action-split')));
+        await page.settle();
+        await tester.tap(find.byType(flterm.TerminalView).last);
+        await page.settle();
+        for (final action in ['fill', 'run']) {
+          await tester
+              .tap(find.byKey(const ValueKey('terminal-action-snippets')));
+          await tester.pumpAndSettle();
+          expect(find.text('ls'), findsOneWidget);
+          await tester.tap(find.byKey(ValueKey('terminal-$action-ls')));
+          await tester.pumpAndSettle();
+        }
+        expect(page.sent['first']!.join(), isNot(contains('ls')));
+        expect(page.sent['second']!.join(), contains('lsls\r'));
+      });
+
       testWidgets('断开的 SSH 标签：性能监控和端口转发一样变灰（R25）', (tester) async {
         final page = await _Page.open(tester, newTerminal, ssh: true);
         IconButton button(String key) =>
@@ -317,7 +339,14 @@ void main() {
         page.controller.activate(0);
         await page.settle();
         expect(button('terminal-performance-monitor').onPressed, isNull);
-        expect(button('terminal-action-port-forward').onPressed, isNull);
+        await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+        await tester.pumpAndSettle();
+        expect(
+            tester
+                .getSemantics(find.text('端口转发'))
+                .getSemanticsData()
+                .hasAction(SemanticsAction.tap),
+            isFalse);
       });
     });
   }
@@ -339,7 +368,16 @@ class _Page {
     TerminalSessionAdapterBase Function() newTerminal, {
     bool ssh = false,
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'shun_vault_v1': jsonEncode({
+        'hosts': [],
+        'keys': [],
+        'customGroups': [],
+        'snippets': [
+          {'id': 'ls', 'label': 'List', 'command': 'ls\n'}
+        ],
+      })
+    });
     final repository = await VaultRepository.open();
     final messenger = tester.binding.defaultBinaryMessenger;
     const pip = MethodChannel('top.xdwa.shun/picture_in_picture');
@@ -392,7 +430,10 @@ class _Page {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+      child: const MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
+          home: Scaffold(body: TerminalScreen())),
     ));
     final page = _Page(
       tester,

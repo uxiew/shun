@@ -560,6 +560,8 @@ void main() {
                     onSend: _ignoreSend,
                     onKey: (_) {},
                     onAi: _ignore,
+                    onPaste: _ignore,
+                    onSnippets: _ignore,
                     onPortForward: null,
                     pictureInPicture: false,
                     onPictureInPicture: _ignore,
@@ -614,7 +616,7 @@ void main() {
       for (final label in ['Esc', 'Alt', 'Home', '↑', 'End', 'PgUp', 'Ctrl+C'])
         y(label),
     ];
-    expect(find.byTooltip('粘贴'), findsNothing, reason: 'R26：粘贴挪到了按键面板顶上');
+    expect(find.byTooltip('粘贴'), findsOneWidget);
     expect(firstRowY.every((v) => (v - firstRowY.first).abs() < 1), isTrue);
     final secondRowY =
         ['Tab', 'Ctrl', '←', '↓', '→', 'PgDn', 'Shift'].map(y).toList();
@@ -670,12 +672,9 @@ void main() {
       closeTo(tester.getSize(homeButton).width, .01),
     );
     final actionKeys = [
-      'terminal-action-ai',
-      'terminal-action-port-forward',
-      'terminal-action-picture-in-picture',
-      'terminal-action-fullscreen',
-      'terminal-action-split',
-      'terminal-action-edit',
+      'terminal-action-paste',
+      'terminal-action-snippets',
+      'terminal-action-more',
       'terminal-action-hide-keyboard',
     ];
     final actionCenters = actionKeys
@@ -690,7 +689,7 @@ void main() {
       isTrue,
     );
     expect(
-      actionCenters[actionKeys.indexOf('terminal-action-edit')],
+      actionCenters[actionKeys.indexOf('terminal-action-more')],
       lessThan(
         actionCenters[actionKeys.indexOf('terminal-action-hide-keyboard')],
       ),
@@ -703,8 +702,8 @@ void main() {
       findsNothing,
     );
     expect(tester.takeException(), isNull);
-    expect(find.byTooltip('全屏'), findsOneWidget);
-    expect(find.byTooltip('画中画'), findsOneWidget);
+    expect(find.byTooltip('全屏'), findsNothing);
+    expect(find.byTooltip('画中画'), findsNothing);
   });
 
   testWidgets(

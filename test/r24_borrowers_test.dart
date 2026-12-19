@@ -15,6 +15,7 @@ import 'package:shun/application/vault_controller.dart';
 import 'package:shun/infrastructure/ssh/server_monitor_service.dart';
 import 'package:shun/infrastructure/ssh/system_management_service.dart';
 import 'package:shun/presentation/screens/terminal_screen.dart';
+import 'package:shun/presentation/widgets/terminal_special_keys.dart';
 import 'package:shun/presentation/widgets/system_management/process_manager_panel.dart';
 import 'package:shun/presentation/widgets/system_management/server_panel_sheet.dart';
 import 'package:shun/domain/models/host.dart';
@@ -518,13 +519,21 @@ void monitorAndSystem(
       await tester.pump(const Duration(milliseconds: 500));
       IconButton button(String key) =>
           tester.widget<IconButton>(find.byKey(ValueKey(key)));
-      expect(button('terminal-action-port-forward').onPressed, isNotNull);
+      expect(
+          tester
+              .widget<TerminalSpecialKeys>(find.byType(TerminalSpecialKeys))
+              .onPortForward,
+          isNotNull);
       expect(button('terminal-performance-monitor').onPressed, isNotNull);
 
       tab.connected = false;
       controller.publish(SessionState(sessions: [tab]));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(button('terminal-action-port-forward').onPressed, isNull);
+      expect(
+          tester
+              .widget<TerminalSpecialKeys>(find.byType(TerminalSpecialKeys))
+              .onPortForward,
+          isNull);
       expect(button('terminal-performance-monitor').onPressed, isNull);
 
       tab.abort();

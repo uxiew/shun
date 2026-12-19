@@ -40,6 +40,30 @@ Future<void> pasteClipboardInto(
   }
 }
 
+/// 片段仍按 R19 处理；多行里的换行也可能执行命令，不能把「填入」当作安全回车。
+Future<void> sendTerminalSnippet(BuildContext context, WidgetRef ref,
+    ActiveTerminalSession target, String command,
+    {required bool enter}) async {
+  final review = PasteReview.of(command);
+  if (review.text.isEmpty) return;
+  final controller = ref.read(sessionControllerProvider.notifier);
+  try {
+    final problem = controller.targetProblem(target);
+    if (problem != null) throw TerminalTargetChangedException(problem);
+    target.input.clearModifiers();
+    if (!enter &&
+        review.text.contains('\n') &&
+        !target.terminal.bracketedPasteMode) {
+      await showTerminalPasteSheet(context, target: target, text: command);
+      return;
+    }
+    controller.pasteInto(target, review.text, enter: enter);
+  } on TerminalTargetChangedException catch (error) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: LText(error.toString())));
+  }
+}
+
 /// 粘贴预览，也是多行编辑框：[text] 为空时就是空白的编辑框（长按快捷键栏的「粘贴」打开）。
 ///
 /// 在框里按回车只是换行，什么都不发；只有点「粘贴」或「粘贴并回车」才发，默认的「粘贴」不加回车。

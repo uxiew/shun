@@ -113,18 +113,21 @@ void main() {
                     onInputPanel: () {})))));
     await tester.pumpAndSettle();
     final ai = find.byKey(const ValueKey('terminal-action-ai-cli'));
-    expect(tester.getSize(ai).width, greaterThanOrEqualTo(48));
+    expect(ai, findsNothing);
     expect(find.byKey(const ValueKey('terminal-action-input-panel')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('terminal-action-hide-keyboard')),
         findsOneWidget);
-    await tester.tap(ai);
-    expect(opened, 1);
+
     await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
     await tester.pumpAndSettle();
     expect(find.text('AI 命令行工具'), findsOneWidget);
     // 行里放不下的，「更多」里有。
     expect(find.byKey(const ValueKey('terminal-action-edit')), findsOneWidget);
+    expect(tester.getSize(ai).width, greaterThanOrEqualTo(48));
+    await tester.tap(ai);
+    await tester.pumpAndSettle();
+    expect(opened, 1);
     expect(tester.takeException(), isNull);
   });
   testWidgets(

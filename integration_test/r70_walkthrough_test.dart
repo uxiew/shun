@@ -537,6 +537,11 @@ void main() {
         .map((line) => line.text.trimRight())
         .where((text) => text.isNotEmpty)
         .join(' | ');
+    await realTap(tester,
+        tester.getCenter(find.byKey(const ValueKey('terminal-action-more'))));
+    await settle(tester);
+    await tester.ensureVisible(
+        find.byKey(const ValueKey('terminal-action-picture-in-picture')));
     await realTap(
       tester,
       tester.getCenter(

@@ -195,6 +195,8 @@ void main() {
           'alt.floatingCopy', key('copy-terminal-selection').evaluate().length);
       expect(key('copy-terminal-selection'), findsNothing);
       await shot('06-full-screen-no-overlay');
+      await tester.tap(key('terminal-action-more'));
+      await settle(tester);
       await tester.tap(key('terminal-copy-screen'));
       await settle(tester, 1000);
       final snapshot = tester

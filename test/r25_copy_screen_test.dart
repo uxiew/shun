@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'support/prism_test_host.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
@@ -18,6 +19,8 @@ Widget _keys({
 }) =>
     ProviderScope(
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
@@ -61,7 +64,7 @@ void main() {
     expect(copies, 1);
   });
 
-  testWidgets('平时的操作按钮那一行不多出按钮：分屏、全屏还在原处', (tester) async {
+  testWidgets('分屏留在操作行，全屏和复制收入更多', (tester) async {
     tester.view.physicalSize = const Size(412, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -75,10 +78,14 @@ void main() {
     expect(find.byKey(const ValueKey('terminal-action-copy-screen')),
         findsNothing);
     expect(find.byKey(const ValueKey('terminal-action-split')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('terminal-action-fullscreen')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('terminal-action-fullscreen')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('terminal-action-more')), findsNothing,
-        reason: '不全屏时这两项在标签条上');
+    expect(find.byKey(const ValueKey('terminal-action-copy-screen')),
+        findsOneWidget);
   });
 
   // 全屏时标签条藏起来：以前性能监控浮在终端右上角盖字，不是 SSH 的标签（没有 AI 工具按钮）连「更多」都没有。

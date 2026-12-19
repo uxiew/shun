@@ -40,6 +40,21 @@ void main() {
 
   for (final MapEntry(key: engine, value: newTerminal) in engines.entries) {
     group(engine, () {
+      testWidgets('系统键盘操作行：多行粘贴先预览，长按打开空草稿', (tester) async {
+        final page =
+            await _Page.open(tester, newTerminal, clipboard: 'ls\npwd');
+        final key = find.byKey(const ValueKey('terminal-action-paste'));
+        await page.tap(key);
+        expect(tester.widget<TextField>(find.byKey(_sheet)).controller!.text,
+            'ls\npwd');
+        await page.tap(find.byKey(const ValueKey('terminal-paste-cancel')));
+        await tester.longPress(key);
+        await page.settle();
+        expect(tester.widget<TextField>(find.byKey(_sheet)).controller!.text,
+            isEmpty);
+        expect(page.sent['first'], isEmpty);
+      });
+
       testWidgets('一行：点「粘贴」直接发，不弹预览，不加回车', (tester) async {
         final page = await _Page.open(tester, newTerminal, clipboard: 'ls -la');
         await page.tapPaste();

@@ -22,6 +22,7 @@ import '../../application/app_lock.dart';
 import '../../application/vault_controller.dart';
 import '../../domain/credential_identity.dart';
 import '../../domain/host_identity.dart';
+import '../../domain/terminal_paste.dart';
 import '../../domain/models/host.dart';
 import '../../domain/models/settings.dart';
 import '../../domain/plugins/mosh_install_hint.dart';
@@ -48,6 +49,7 @@ import '../widgets/connection_prompts.dart';
 import '../widgets/connection_transport_sheet.dart';
 import '../widgets/host_address_line.dart';
 import '../widgets/host_system_icon.dart';
+import '../widgets/host_type_icon.dart';
 import '../widgets/port_forward_sheet.dart';
 import '../widgets/route_legs_view.dart';
 import '../widgets/terminal_input_panel.dart';
@@ -402,6 +404,17 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                   height: 52,
                   child: Row(
                     children: [
+                      Badge.count(
+                          count: state.tabCount,
+                          offset: const Offset(-4, 2),
+                          child: ShunBarButton(
+                            key: const ValueKey('terminal-overview'),
+                            icon: Icons.layers_outlined,
+                            tooltip: localized('会话总览'),
+                            onPressed: () => ref
+                                .read(sessionOverviewRequestProvider.notifier)
+                                .state++,
+                          )),
                       Expanded(
                         child: ReorderableListView.builder(
                           scrollController: _tabStrip,
@@ -534,19 +547,13 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                           },
                         ),
                       ),
+                      ShunBarButton(
+                          key: const ValueKey('terminal-new-tab'),
+                          icon: Icons.add,
+                          tooltip: localized('新建会话'),
+                          onPressed: () => _newTab(keysHost)),
                       if (visibleSession != null)
                         TransportBadge(session: visibleSession),
-                      // 仍是 IconButton（别的测试按这个类型取 onPressed），样子用页头的圆形按钮。
-                      if (visibleSession != null)
-                        IconButton(
-                          key: const ValueKey('terminal-copy-screen'),
-                          tooltip: localized('复制屏幕文字'),
-                          style: ShunBarButton.styleOf(context),
-                          onPressed: () => _copyScreen(
-                            inputSession ?? visibleSession,
-                          ),
-                          icon: const Icon(Icons.copy_all_outlined),
-                        ),
                       if (inputSession != null)
                         IconButton(
                           key: const ValueKey(
@@ -606,10 +613,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                               : null,
                         )
                       : state.sessions.isEmpty
-                          ? const EmptyState(
-                              icon: Icons.terminal_outlined,
-                              title: '没有活动会话',
-                            )
+                          ? _emptyTerminal()
                           : LayoutBuilder(
                               builder: (context, constraints) {
                                 if (pictureInPicture ||
@@ -722,6 +726,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                   onPaste: () => pasteClipboardInto(context, ref, inputSession),
                   onCompose: () =>
                       showTerminalPasteSheet(context, target: inputSession),
+                  onSnippets: () => _chooseSnippet(inputSession, snippets),
                   onCopyScreen: () => _copyScreen(inputSession),
                   onPerformanceMonitor: _performanceMonitorFor(inputSession),
                   onSessionOverview: () =>
@@ -733,7 +738,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                   onInputPanel: () => _toggleInputPanel(inputSession),
                   onHideKeyboard: _hideInput,
                   onAi: ref.watch(forkFeaturesProvider).ai
-                      ? () => _openAi(visibleSession)
+                      ? () => _openAi(inputSession)
                       : null,
                   // 断开的标签不给这个入口（按钮变灰）：它只借这一代连接，点开也做不了事（R24）。
                   // 对的是正在打字的那一格，和快捷键、粘贴、AI 工具一样：分屏时以前对的是上面那格，
@@ -823,6 +828,147 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
 
   /// 弹出整屏文字的快照、在里面选了复制。快照打开后不再变：tmux 状态栏的钟、vim 重画不会把选到一半的
   /// 字弄丢。分屏时复制正在打字的那一格，和粘贴进的是同一个。
+  List<HostProfile> _recentHosts({String? except}) {
+    final hosts =
+        ref.read(vaultControllerProvider).data?.hosts ?? const <HostProfile>[];
+    return hosts
+        .where((h) =>
+            !h.hidden &&
+            h.protocol != HostProtocol.unknown &&
+            h.id != except &&
+            h.lastConnectedAt > 0)
+        .toList()
+      ..sort((a, b) => b.lastConnectedAt.compareTo(a.lastConnectedAt));
+  }
+
+  Widget _hostRow(HostProfile host, VoidCallback onTap) => ShunListRow(
+        key: ValueKey('terminal-recent-${host.id}'),
+        title: host.label,
+        localizeTitle: false,
+        leading: HostLeadingIcon(host: host, size: 32),
+        details: HostAddressLine(host),
+        onTap: onTap,
+      );
+
+  Widget _emptyTerminal() {
+    final recent = _recentHosts().take(3);
+    return Center(
+        child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+                16, 0, 16, prism.BottomInsetScope.of(context)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                EmptyState(
+                    icon: Icons.terminal_outlined,
+                    title: '没有活动会话',
+                    action: ShunButton(
+                      key: const ValueKey('terminal-choose-host'),
+                      label: '选择主机连接',
+                      onPressed: () =>
+                          ref.read(homeTabProvider.notifier).state = 0,
+                    )),
+                if (recent.isNotEmpty)
+                  ShunSection(title: '最近连接', children: [
+                    for (final host in recent)
+                      _hostRow(host, () => connectHostFromList(context, host)),
+                  ]),
+              ],
+            )));
+  }
+
+  Future<void> _newTab(HostProfile? current) async {
+    final recent = _recentHosts(except: current?.id).take(5);
+    final host = await showModalBottomSheet<HostProfile>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheet) => SafeArea(
+          child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+            ShunSection(title: '新建会话', children: [
+              if (current != null && current.protocol != HostProtocol.unknown)
+                ShunListRow(
+                    key: const ValueKey('terminal-duplicate'),
+                    title: '当前主机再开一个标签',
+                    subtitle: current.label,
+                    leading: const Icon(Icons.add),
+                    onTap: () => Navigator.pop(sheet, current)),
+              ShunListRow(
+                  title: '选择主机连接',
+                  leading: const Icon(Icons.dns_outlined),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    ref.read(homeTabProvider.notifier).state = 0;
+                  }),
+            ]),
+            if (recent.isNotEmpty)
+              ShunSection(title: '最近连接', children: [
+                for (final host in recent)
+                  _hostRow(host, () => Navigator.pop(sheet, host)),
+              ]),
+          ])),
+    );
+    if (mounted && host != null) await connectHostFromList(context, host);
+  }
+
+  Future<void> _chooseSnippet(
+      ActiveTerminalSession target, List<CommandSnippet> snippets) async {
+    final choice = await showModalBottomSheet<(CommandSnippet, bool)>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+          child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: ShunSection(title: '命令片段', children: [
+          if (snippets.isEmpty)
+            ShunListRow(
+                title: '还没有命令片段',
+                subtitle: '新建片段',
+                leading: const Icon(Icons.add),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  ref.read(homeTabProvider.notifier).state = 3;
+                }),
+          for (final snippet in snippets)
+            ShunSectionItem(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(snippet.label),
+                  const SizedBox(height: 6),
+                  Text(PasteReview.of(snippet.command).text,
+                      style: const TextStyle(fontFamily: 'monospace')),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, children: [
+                    ShunButton(
+                        key: ValueKey('terminal-fill-${snippet.id}'),
+                        label: '填入不回车',
+                        kind: ShunButtonKind.tonal,
+                        onPressed: () =>
+                            Navigator.pop(sheet, (snippet, false))),
+                    ShunButton(
+                        key: ValueKey('terminal-run-${snippet.id}'),
+                        label: '发送并执行',
+                        onPressed: () => Navigator.pop(sheet, (snippet, true))),
+                  ]),
+                ])),
+        ]),
+      )),
+    );
+    if (!mounted || choice == null) return;
+    final (snippet, enter) = choice;
+    if (!identical(_currentInput, target)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: LText('目标终端已变化')));
+      return;
+    }
+    await sendTerminalSnippet(context, ref, target, snippet.command,
+        enter: enter);
+  }
+
   Future<void> _copyScreen(ActiveTerminalSession session) =>
       showTerminalCopySheet(context, session.terminal.allText());
 

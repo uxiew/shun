@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'support/prism_test_host.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -240,6 +241,8 @@ void main() {
             ),
           ],
           child: const MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
             home: Scaffold(body: TerminalScreen()),
           ),
         ),
@@ -342,6 +345,8 @@ void main() {
       );
       addTearDown(() => tester.binding.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null));
+      await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('terminal-copy-screen')));
       await tester.pumpAndSettle();
       expect(sent, isEmpty);
@@ -361,6 +366,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(copiedText, 'alpha');
       // Opening it again shows the current screen, and supports copy all.
+      await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('terminal-copy-screen')));
       await tester.pumpAndSettle();
       final updated = tester
@@ -379,10 +386,13 @@ void main() {
         find.byKey(const ValueKey('terminal-tab-strip')),
         findsOneWidget,
       );
-      await tester.tap(
-        find.byKey(const ValueKey('terminal-action-fullscreen')),
-      );
-      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('terminal-action-fullscreen')));
+      await tester
+          .tap(find.byKey(const ValueKey('terminal-action-fullscreen')));
+      await tester.pumpAndSettle();
 
       expect(
         find.byKey(const ValueKey('terminal-tab-strip')),
@@ -394,9 +404,9 @@ void main() {
         find.byKey(const ValueKey('terminal-performance-monitor')),
         findsNothing,
       );
-      expect(find.byTooltip('退出全屏'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
       await tester.pumpAndSettle();
+      expect(find.text('退出全屏'), findsOneWidget);
       expect(find.byKey(const ValueKey('terminal-action-copy-screen')),
           findsOneWidget);
       await tester.tapAt(const Offset(5, 5));

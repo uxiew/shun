@@ -7,6 +7,7 @@ import '../../application/settings_controller.dart';
 import '../../domain/models/settings.dart';
 import '../../infrastructure/terminal/terminal_input_controller.dart';
 import '../../infrastructure/terminal/terminal_session_adapter.dart';
+import '../ui/components.dart';
 import 'terminal_key_button.dart';
 import 'terminal_key_settings_sheet.dart';
 import 'terminal_keys.dart';
@@ -26,6 +27,7 @@ class TerminalSpecialKeys extends ConsumerStatefulWidget {
     required this.onKey,
     this.onPaste,
     this.onCompose,
+    this.onSnippets,
     required this.inputController,
     required this.onAi,
     required this.onPortForward,
@@ -73,6 +75,7 @@ class TerminalSpecialKeys extends ConsumerStatefulWidget {
 
   /// 长按「粘贴」：打开空白的多行编辑框，写好了再发（R19）。
   final VoidCallback? onCompose;
+  final VoidCallback? onSnippets;
   final TerminalInputController inputController;
 
   /// 为 null 时隐藏 AI 按钮（本 fork 默认关闭 AI，见 ForkFeatures）。
@@ -207,20 +210,7 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
               ],
               LayoutBuilder(builder: (context, constraints) {
                 final actions = <Widget>[
-                  if (widget.onAiCli != null)
-                    IconButton(
-                      key: const ValueKey('terminal-action-ai-cli'),
-                      tooltip: localized('AI 命令行工具'),
-                      onPressed: widget.onAiCli,
-                      icon: const Icon(Icons.terminal),
-                    ),
-                  if (widget.onAi != null)
-                    IconButton(
-                      key: const ValueKey('terminal-action-ai'),
-                      tooltip: localized('shu Agent'),
-                      onPressed: widget.onAi,
-                      icon: const Icon(Icons.auto_awesome),
-                    ),
+                  ..._inputTools(),
                   if (widget.onHostPassword != null)
                     IconButton(
                       key: const ValueKey('terminal-action-host-password'),
@@ -228,48 +218,16 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
                       onPressed: widget.onHostPassword,
                       icon: const Icon(Icons.key_outlined),
                     ),
-                  IconButton(
-                    key: const ValueKey('terminal-action-port-forward'),
-                    tooltip: localized('端口转发'),
-                    onPressed: widget.onPortForward,
-                    icon: const Icon(Icons.swap_horiz),
-                  ),
-                  IconButton(
-                    key: const ValueKey('terminal-action-picture-in-picture'),
-                    tooltip: widget.pictureInPicture ? '退出画中画' : '画中画',
-                    isSelected: widget.pictureInPicture,
-                    onPressed: widget.onPictureInPicture,
-                    icon: Icon(
-                      widget.pictureInPicture
-                          ? Icons.picture_in_picture_alt
-                          : Icons.picture_in_picture,
+                  if (widget.onSplit != null)
+                    IconButton(
+                      key: const ValueKey('terminal-action-split'),
+                      tooltip: localized('分屏'),
+                      isSelected: widget.split,
+                      onPressed: widget.onSplit,
+                      icon: const Icon(Icons.vertical_split_outlined),
                     ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('terminal-action-fullscreen'),
-                    tooltip: widget.fullscreen ? '退出全屏' : '全屏',
-                    isSelected: widget.fullscreen,
-                    onPressed: widget.onFullscreen,
-                    icon: Icon(
-                      widget.fullscreen
-                          ? Icons.fullscreen_exit
-                          : Icons.fullscreen,
-                    ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('terminal-action-split'),
-                    tooltip: localized('分屏'),
-                    isSelected: widget.split,
-                    onPressed: widget.onSplit,
-                    icon: const Icon(Icons.vertical_split_outlined),
-                  ),
                   if (widget.onInputPanel != null) _inputPanelButton(),
-                  IconButton(
-                    key: const ValueKey('terminal-action-edit'),
-                    tooltip: localized('编辑快捷键'),
-                    onPressed: () => _customize(context),
-                    icon: const Icon(Icons.tune, size: 20),
-                  ),
+                  _moreActions(context),
                   IconButton(
                     key: const ValueKey('terminal-action-hide-keyboard'),
                     tooltip: localized('收起键盘'),
@@ -277,41 +235,14 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
                     icon: const Icon(Icons.keyboard_hide_outlined),
                   ),
                 ];
-                final maxCount =
-                    (constraints.maxWidth / 48).floor().clamp(1, 20);
-                // 全屏时标签条藏起来了，它上面的「复制屏幕文字」「性能监控」只能从「更多」进：
-                // 这时「更多」一定在。以前性能监控是浮在终端右上角的圆钮，盖住 tmux 状态栏、vim 行尾，
-                // 和 R25 去掉的浮动「复制」是同一个问题；不是 SSH 的标签以前连「更多」都没有，点不到复制。
-                // 有只在菜单里的项时也一定在，不能看放不放得下：445dp 宽的手机上 8 个按钮刚好放得下，
-                // 「更多」就没了，所有者要的「更多里能开性能监控」（F34）在那种手机上点不到。
-                final menuOnly = widget.fullscreen ||
-                    widget.onPerformanceMonitor != null ||
-                    widget.onSessionOverview != null;
-                final overflow = (widget.onAiCli != null || menuOnly) &&
-                    actions.length + (menuOnly ? 1 : 0) > maxCount;
-                // Preserve the two keyboard controls when overflowing, rather
-                // than shrinking every action below its 48dp touch target.
-                final keyboard = actions.where((button) =>
-                    button.key ==
-                        const ValueKey('terminal-action-input-panel') ||
-                    button.key ==
-                        const ValueKey('terminal-action-hide-keyboard'));
-                final keptKeyboard = keyboard.take(maxCount - 1).toList();
-                final visible = overflow
-                    ? <Widget>[
-                        ...actions
-                            .where((button) => !keptKeyboard.contains(button))
-                            .take(maxCount - keptKeyboard.length - 1),
-                        ...keptKeyboard,
-                        _moreActions(context, normalized)
-                      ]
-                    : [
-                        ...actions,
-                        if (menuOnly) _moreActions(context, normalized),
-                      ];
+                if (constraints.maxWidth < actions.length * 48) {
+                  return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: actions));
+                }
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: visible
+                  children: actions
                       .map((button) => Expanded(child: button))
                       .toList(growable: false),
                 );
@@ -360,8 +291,9 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
               ),
               // 键帽滚到这里被裁掉，留一道缝，别让裁口贴着右边的按钮。
               const SizedBox(width: 4),
+              ..._inputTools(),
               if (widget.onInputPanel != null) _inputPanelButton(),
-              _moreActions(context, order),
+              _moreActions(context),
               IconButton(
                 key: const ValueKey('terminal-action-hide-keyboard'),
                 tooltip: localized('收起键盘'),
@@ -391,105 +323,114 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
         selectedIcon: const Icon(Icons.keyboard_alt),
       );
 
-  Widget _moreActions(BuildContext context, List<String> order) {
-    final aiCliLabel = localized('AI 命令行工具');
+  Iterable<Widget> _inputTools() sync* {
+    // 按键面板有自己的粘贴键；大输入框编辑时不能绕过草稿发往远端。
+    if (widget.inputPanel) return;
+    if (widget.onPaste != null) {
+      yield IconButton(
+          key: const ValueKey('terminal-action-paste'),
+          tooltip: localized('粘贴'),
+          icon: const Icon(Icons.content_paste),
+          onPressed: widget.onPaste,
+          onLongPress: widget.onCompose);
+    }
+    if (widget.onSnippets != null) {
+      yield IconButton(
+          key: const ValueKey('terminal-action-snippets'),
+          tooltip: localized('片段'),
+          icon: const Icon(Icons.code),
+          onPressed: widget.onSnippets);
+    }
+  }
+
+  Widget _moreActions(BuildContext context) => IconButton(
+        key: const ValueKey('terminal-action-more'),
+        tooltip: localized('更多'),
+        icon: const Icon(Icons.more_horiz),
+        onPressed: () => _showTools(context),
+      );
+
+  Future<void> _showTools(BuildContext context) async {
+    // 打开时冻结动作和输入目标。键盘收起后原来那行可能已经卸载，不通过按钮派发结果。
     final actions = <(String, String, IconData, VoidCallback?)>[
-      if (widget.onAiCli != null)
-        ('ai-cli', aiCliLabel, Icons.terminal, widget.onAiCli),
-      if (widget.onAi != null)
-        ('ai', localized('shu Agent'), Icons.auto_awesome, widget.onAi),
-      if (widget.onHostPassword != null)
+      if (widget.onSessionOverview != null)
+        (
+          'session-overview',
+          '会话总览',
+          Icons.layers_outlined,
+          widget.onSessionOverview
+        ),
+      if (widget.compact && widget.onSplit != null)
+        ('split', '分屏', Icons.vertical_split_outlined, widget.onSplit),
+      if (widget.compact && widget.onHostPassword != null)
         (
           'host-password',
-          localized('发送这台主机的密码'),
+          '发送这台主机的密码',
           Icons.key_outlined,
-          widget.onHostPassword,
-        ),
-      if (widget.onCopyScreen != null)
-        (
-          'copy-screen',
-          localized('复制屏幕文字'),
-          Icons.copy_all_outlined,
-          widget.onCopyScreen,
+          widget.onHostPassword
         ),
       if (widget.onPerformanceMonitor != null)
         (
           'performance-monitor',
-          localized('性能监控'),
+          '性能监控',
           Icons.monitor_heart_outlined,
-          widget.onPerformanceMonitor,
+          widget.onPerformanceMonitor
         ),
-      if (widget.onSessionOverview != null)
-        (
-          'session-overview',
-          localized('会话总览'),
-          Icons.view_carousel_outlined,
-          widget.onSessionOverview,
-        ),
-      (
-        'port-forward',
-        localized('端口转发'),
-        Icons.swap_horiz,
-        widget.onPortForward,
-      ),
+      ('port-forward', '端口转发', Icons.swap_horiz, widget.onPortForward),
+      if (widget.onAiCli != null)
+        ('ai-cli', 'AI 命令行工具', Icons.terminal, widget.onAiCli),
+      if (widget.onAi != null)
+        ('ai', 'shu Agent', Icons.auto_awesome, widget.onAi),
+      if (widget.onCopyScreen != null)
+        ('copy-screen', '复制屏幕文字', Icons.copy_all_outlined, widget.onCopyScreen),
+      ('edit', '编辑快捷键', Icons.tune, () => _customize(context)),
       (
         'picture-in-picture',
         widget.pictureInPicture ? '退出画中画' : '画中画',
         Icons.picture_in_picture,
-        widget.onPictureInPicture,
+        widget.onPictureInPicture
       ),
       (
         'fullscreen',
         widget.fullscreen ? '退出全屏' : '全屏',
         widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-        widget.onFullscreen,
-      ),
-      (
-        'split',
-        localized('分屏'),
-        Icons.vertical_split_outlined,
-        widget.onSplit,
-      ),
-      (
-        'edit',
-        localized('编辑快捷键'),
-        Icons.tune,
-        () => _customize(context),
-      ),
-      if (widget.onInputPanel != null)
-        (
-          'input-panel',
-          localized(widget.inputPanel ? '换回系统键盘' : '按键面板和大输入框'),
-          Icons.keyboard_alt_outlined,
-          widget.onInputPanel
-        ),
-      (
-        'hide-keyboard',
-        localized('收起键盘'),
-        Icons.keyboard_hide_outlined,
-        _hideKeyboard
+        widget.onFullscreen
       ),
     ];
-    return PopupMenuButton<void>(
-      key: const ValueKey('terminal-action-more'),
-      tooltip: localized('更多'),
-      icon: const Icon(Icons.more_horiz),
-      itemBuilder: (context) => [
-        for (final (id, label, icon, onPressed) in actions)
-          // 用 onTap，不用 onSelected：键盘弹着时点开菜单，焦点被菜单抢走、键盘一收，快捷栏换了摆法，
-          // 「…」这个按钮就被卸载了。onSelected 跟着按钮走，这时不再回调：菜单关了，点什么都没反应。
-          PopupMenuItem<void>(
-            key: ValueKey('terminal-action-$id'),
-            onTap: onPressed,
-            enabled: onPressed != null,
-            child: ListTile(
-              leading: Icon(icon),
-              title: LText(label),
-              contentPadding: EdgeInsets.zero,
-            ),
-          ),
-      ],
+    final action = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+          child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: ShunSection(title: '更多', children: [
+          for (final (id, label, icon, callback) in actions)
+            if (callback != null)
+              ShunListRow(
+                  key: ValueKey('terminal-action-$id'),
+                  title: label,
+                  leading: Icon(icon,
+                      key: id == 'copy-screen'
+                          ? const ValueKey('terminal-copy-screen')
+                          : null),
+                  onTap: () => Navigator.pop(sheet, callback))
+            else
+              ShunSectionItem(
+                  key: ValueKey('terminal-action-$id'),
+                  child: Opacity(
+                      opacity: .45,
+                      child: Row(
+                        children: [
+                          Icon(icon),
+                          const SizedBox(width: 12),
+                          Expanded(child: LText(label))
+                        ],
+                      ))),
+        ]),
+      )),
     );
+    if (mounted) action?.call();
   }
 
   Widget _quickKeyGrid(

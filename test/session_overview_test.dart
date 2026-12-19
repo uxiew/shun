@@ -796,6 +796,22 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('标签条总览和新建按钮不直接创建会话', (tester) async {
+    await open(tester, SessionState(sessions: [tab('s1', host('a', 'alpha'))]));
+    container.read(homeTabProvider.notifier).state = 1;
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('terminal-new-tab')));
+    await settle(tester);
+    expect(find.text('选择主机连接'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('terminal-overview')));
+    await settle(tester);
+    expect(overview, findsOneWidget);
+    expect(container.read(sessionControllerProvider).tabCount, 1);
+    await finish(tester);
+  });
+
   testWidgets('键盘弹着时点「更多」，菜单一开键盘就收了：选的项不能丢', (tester) async {
     final alpha = host('a', 'alpha');
     await open(

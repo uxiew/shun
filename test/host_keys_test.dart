@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'support/prism_test_host.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +43,8 @@ class _Harness {
       ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
         child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Scaffold(
             body: TerminalKeyFeel(
               height: height,
@@ -91,6 +94,8 @@ void main() {
   });
 
   Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('terminal-action-edit')));
     await tester.pumpAndSettle();
   }

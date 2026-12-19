@@ -291,7 +291,7 @@ class _TerminalInputPanelState extends State<TerminalInputPanel> {
                     ],
                   ),
           ),
-          // 粘贴从快捷键栏挪到这里（R26）：点一下粘贴（先预览，R19），长按打开多行编辑。
+          // 快捷栏和面板不重复放粘贴键：点一下粘贴（先预览，R19），长按打开多行编辑。
           // 大输入框那页不放：粘贴进框里用输入法自己的，这里的会绕过框直接进终端。
           if (!composing)
             SizedBox.square(

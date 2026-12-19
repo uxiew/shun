@@ -1,4 +1,11 @@
 const englishTranslations = <String, String>{
+  '填入不回车': 'Insert without Enter',
+  '发送并执行': 'Send and run',
+  '目标终端已变化': 'The target terminal changed',
+  '新建会话': 'New session',
+  '最近连接': 'Recent connections',
+  '选择主机连接': 'Choose a host',
+  '当前主机再开一个标签': 'New tab on this host',
   '连接主机并打开文件': 'Connect to browse files',
   '手机目录': 'Phone folder',
   r'粘贴到当前目录 (${clipboard.entries.length})':
