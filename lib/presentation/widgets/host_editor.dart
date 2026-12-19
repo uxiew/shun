@@ -53,6 +53,7 @@ class HostEditor extends ConsumerStatefulWidget {
     this.initialPluginId,
     this.onOtherType,
     this.onDelete,
+    this.onConnectRequested,
     this.verifyHostKey,
     this.keyboardInteractive,
   });
@@ -66,6 +67,9 @@ class HostEditor extends ConsumerStatefulWidget {
   /// 不传（编辑已有主机）就只能在终端类型里换。
   final ValueChanged<ConnectionTypeChoice>? onOtherType;
   final Future<bool> Function()? onDelete;
+
+  /// 只通知首页保存后的意图；表单自己不写保险库，也不在写入成功前发起连接。
+  final VoidCallback? onConnectRequested;
 
   /// 测试连接用的指纹核对和交互式登录。和正式连接用同一套，测试不能绕过指纹确认。
   /// 不传（比如测试环境）就不显示「测试连接」。
@@ -280,6 +284,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
         resizeToAvoidBottomInset: true,
         appBar: ShunAppBar(
           leading: IconButton(
+            key: const ValueKey('host-editor-cancel'),
             tooltip: localized('取消'),
             onPressed: _leave,
             icon: const Icon(Icons.close),
@@ -347,6 +352,25 @@ class _HostEditorState extends ConsumerState<HostEditor> {
               ),
             ),
           ),
+        const FormGap(),
+        TextFormField(
+          controller: label,
+          decoration: protocol == HostProtocol.plugin
+              ? LInputDecoration(labelText: '名称')
+              : LInputDecoration(
+                  labelText: '名称',
+                  hintText: '留空用地址',
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                ),
+          // 插件主机没有地址可以拿来当名字。
+          validator: protocol == HostProtocol.plugin ? _required : null,
+        ),
+        const FormGap(),
+        HostGroupField(
+          key: const ValueKey('host-group'),
+          value: group.text.trim(),
+          onChanged: (value) => group.text = value,
+        ),
         if (sshLike) ...[
           const FormGap(),
           _segmentsWithHint(
@@ -393,25 +417,6 @@ class _HostEditorState extends ConsumerState<HostEditor> {
               ],
           },
         ],
-        const FormGap(),
-        TextFormField(
-          controller: label,
-          decoration: protocol == HostProtocol.plugin
-              ? LInputDecoration(labelText: '名称')
-              : LInputDecoration(
-                  labelText: '名称',
-                  hintText: '留空用地址',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
-          // 插件主机没有地址可以拿来当名字。
-          validator: protocol == HostProtocol.plugin ? _required : null,
-        ),
-        const FormGap(),
-        HostGroupField(
-          key: const ValueKey('host-group'),
-          value: group.text.trim(),
-          onChanged: (value) => group.text = value,
-        ),
         const SizedBox(height: 12),
         _AdvancedGroup(
           key: _advancedKey,
@@ -1045,13 +1050,16 @@ class _HostEditorState extends ConsumerState<HostEditor> {
   static String _fieldHint(String label, String helper) =>
       '${localized(label)}：${localized(helper)}';
 
-  /// 底部固定的操作栏：验证状态 +【测试连接】【取消】【保存】（R41）。
+  /// 底部固定的操作栏：验证状态、测试与保存。
   /// 测试连接只有普通 SSH 有：它只走 SSH、只查 PTY，测不了 Mosh 的 UDP，也不开远端会话。
   Widget _bottomBar(
     ({RoutePlan? plan, String? error, List<String> warnings}) preview,
   ) {
     final theme = Theme.of(context);
     final status = _verification(preview);
+    final canConnect = widget.onConnectRequested != null &&
+        _remote == null &&
+        protocol != HostProtocol.unknown;
     final canTest = _remote == null &&
         widget.verifyHostKey != null &&
         protocol == HostProtocol.ssh;
@@ -1070,7 +1078,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                 .raisedSurfaceLevel
                 .colorOf(colors),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1091,31 +1099,31 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
               OverflowBar(
                 alignment: MainAxisAlignment.end,
                 overflowAlignment: OverflowBarAlignment.end,
-                spacing: 8,
+                spacing: 4,
                 children: [
                   if (canTest)
                     ShunButton(
                       key: const ValueKey('test-connection'),
                       label: '测试连接',
-                      icon: Icons.network_check,
-                      kind: ShunButtonKind.tonal,
+                      kind: ShunButtonKind.text,
                       onPressed: _testConnection,
                     ),
                   ShunButton(
-                    key: const ValueKey('host-editor-cancel'),
-                    label: '取消',
-                    kind: ShunButtonKind.text,
-                    onPressed: _leave,
-                  ),
-                  ShunButton(
                     key: const ValueKey('host-editor-save'),
                     label: '保存',
+                    kind: canConnect
+                        ? ShunButtonKind.neutral
+                        : ShunButtonKind.filled,
                     onPressed: _save,
                   ),
+                  if (canConnect)
+                    ShunButton(
+                        key: const ValueKey('host-editor-save-connect'),
+                        label: '保存并连接',
+                        onPressed: () => _save(connect: true)),
                 ],
               ),
             ],
@@ -1643,7 +1651,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     return (host: _draft(), plan: preview.plan);
   }
 
-  void _save() {
+  void _save({bool connect = false}) {
     if (_remote case final remote?) {
       setState(() => _triedSave = true);
       if (!(_form.currentState?.validate() ?? false)) return;
@@ -1655,6 +1663,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     }
     final checked = _checkedDraft();
     if (checked == null) return;
+    if (connect) widget.onConnectRequested?.call();
     Navigator.pop(context, checked.host);
   }
 

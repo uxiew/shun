@@ -1,4 +1,10 @@
 const englishTranslations = <String, String>{
+  '保存并连接': 'Save and connect',
+  '主机保存失败，请重试': 'Could not save host. Try again.',
+  '私钥保存失败，请重试': 'Could not save private key. Try again.',
+  '请粘贴完整私钥': 'Paste the complete private key',
+  '私钥内容': 'Private key text',
+  '粘贴私钥内容': 'Paste private key',
   '当前无活动终端，点片段只复制命令': 'No connected terminal. Tap a snippet to copy it.',
   r'发送到：${target.host.label}': r'Send to: ${target.host.label}',
   '管理 tmux 会话': 'Manage tmux sessions',

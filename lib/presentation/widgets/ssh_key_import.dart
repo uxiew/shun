@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -10,6 +11,7 @@ import '../../application/vault_controller.dart';
 import '../../domain/models/host.dart';
 import '../../domain/security_key.dart';
 import '../../domain/ssh_key_type.dart';
+import '../../infrastructure/ssh/ssh_identity.dart';
 import '../../infrastructure/storage/picked_files.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
@@ -17,9 +19,26 @@ import 'credential_field.dart' show CredentialFields;
 import 'form_gap.dart';
 import 'secret_content.dart';
 
-/// 从文件导入一把 SSH 私钥存进保险库，返回它。没选、文件不对、取消都返回 null。
-/// 凭据列表和凭据编辑框共用：建凭据的时候不用退出去先导密钥（F31）。
-Future<SshKeyProfile?> importSshKey(BuildContext context, WidgetRef ref) async {
+Future<SshKeyProfile?> importSshKey(BuildContext context, WidgetRef ref,
+    {bool paste = false}) async {
+  final file = paste ? null : await _pickKey(context);
+  if (!context.mounted || !paste && file == null) return null;
+  final key = await showDialog<SshKeyProfile>(
+      context: context, builder: (_) => _KeyImportDialog(file: file));
+  if (key == null || !context.mounted) return null;
+  try {
+    await ref.read(vaultControllerProvider.notifier).addSshKey(key);
+    return key;
+  } on Object {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: LText('私钥保存失败，请重试')));
+    }
+    return null;
+  }
+}
+
+Future<(String, String)?> _pickKey(BuildContext context) async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.any,
     withData: true,
@@ -42,73 +61,152 @@ Future<SshKeyProfile?> importSshKey(BuildContext context, WidgetRef ref) async {
     }
     return null;
   }
-  final type = sshKeyTypeOf(privateKey);
-  final publicKey = SecurityKeyStub.publicKeyLineOf(privateKey);
-  final label = TextEditingController(text: file.name);
+  return (file.name, privateKey);
+}
+
+// 口令解密和自验可能耗时；失败时只传已脱敏的错误，不带解析器的原文。
+String? _validatePastedKey(SshKeyProfile key) {
+  try {
+    parseSshKeyPairs(key);
+    return null;
+  } on SshIdentityException catch (error) {
+    return error.message;
+  }
+}
+
+class _KeyImportDialog extends StatefulWidget {
+  const _KeyImportDialog({required this.file});
+  final (String, String)? file;
+  @override
+  State<_KeyImportDialog> createState() => _KeyImportDialogState();
+}
+
+class _KeyImportDialogState extends State<_KeyImportDialog> {
+  late final label = TextEditingController(text: widget.file?.$1);
+  final contents = TextEditingController();
   final passphrase = TextEditingController();
-  if (!context.mounted) return null;
-  // 列表只有名字和类型，不防截屏；填口令的这个对话框防（R44）。私钥只从文件读，不在界面上显示。
-  final key = await showDialog<SshKeyProfile>(
-    context: context,
-    builder: (context) => SecretContent(
-        child: AlertDialog(
-      title: const LText('导入 SSH 私钥'),
-      scrollable: true,
-      content: CredentialFields(
-          inDialog: true,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    label.dispose();
+    contents.dispose();
+    passphrase.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    if (busy) return;
+    final privateKey =
+        widget.file?.$2 ?? contents.text.trim().replaceAll('\r\n', '\n');
+    if (label.text.trim().isEmpty) {
+      setState(() => error = '请填写名称');
+      return;
+    }
+    if (!privateKey.contains('PRIVATE KEY')) {
+      setState(() => error = '请粘贴完整私钥');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final type = sshKeyTypeOf(privateKey);
+      final publicKey = SecurityKeyStub.publicKeyLineOf(privateKey);
+      final key = SshKeyProfile({
+        'id': const Uuid().v4(),
+        'label': label.text.trim(),
+        if (type != null) 'type': type,
+        'privateKey': privateKey,
+        if (publicKey != null) 'publicKey': publicKey,
+        'passphrase': passphrase.text,
+        'savePassphrase': true,
+        'source': 'imported',
+        'category': 'key',
+        'created': DateTime.now().millisecondsSinceEpoch,
+      });
+      // 原来的文件入口也用于硬件安全密钥的存根；它不含可供自签的私钥。
+      final issue =
+          widget.file == null ? await compute(_validatePastedKey, key) : null;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (issue != null) {
+        setState(() {
+          error = issue;
+          busy = false;
+        });
+        return;
+      }
+      Navigator.pop(context, key);
+    } on Object {
+      if (mounted) {
+        setState(() {
+          error = '私钥无法解析：格式不对，或者口令不对';
+          busy = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SecretContent(
+          child: AlertDialog(
+        title: LText(widget.file == null ? '粘贴私钥内容' : '导入 SSH 私钥'),
+        scrollable: true,
+        content: CredentialFields(
+            inDialog: true,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
-                key: const ValueKey('ssh-key-import-label'),
-                controller: label,
-                decoration: LInputDecoration(labelText: '名称'),
-              ),
+                  key: const ValueKey('ssh-key-import-label'),
+                  enabled: !busy,
+                  controller: label,
+                  decoration: LInputDecoration(labelText: '名称')),
               const FormGap(),
+              if (widget.file == null) ...[
+                TextField(
+                    key: const ValueKey('ssh-key-import-content'),
+                    controller: contents,
+                    enabled: !busy,
+                    enableIMEPersonalizedLearning: false,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    keyboardType: TextInputType.multiline,
+                    minLines: 4,
+                    maxLines: 8,
+                    smartDashesType: SmartDashesType.disabled,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                    decoration: LInputDecoration(labelText: '私钥内容')),
+                const FormGap(),
+              ],
               TextField(
-                key: const ValueKey('ssh-key-import-passphrase'),
-                controller: passphrase,
-                obscureText: true,
-                enableIMEPersonalizedLearning: false,
-                enableSuggestions: false,
-                autocorrect: false,
-                decoration: LInputDecoration(labelText: '口令（可选）'),
-              ),
-            ],
-          )),
-      actions: [
-        ShunButton(
-          key: const ValueKey('ssh-key-import-cancel'),
-          kind: ShunButtonKind.text,
-          onPressed: () => Navigator.pop(context),
-          label: '取消',
-        ),
-        ShunButton(
-          key: const ValueKey('ssh-key-import-confirm'),
-          onPressed: () => Navigator.pop(
-            context,
-            SshKeyProfile({
-              'id': const Uuid().v4(),
-              'label': label.text.trim(),
-              // 认不出就不写，列表里显示「OpenSSH / PEM」；以前一律写 ED25519。
-              if (type != null) 'type': type,
-              'privateKey': privateKey,
-              if (publicKey != null) 'publicKey': publicKey,
-              'passphrase': passphrase.text,
-              'savePassphrase': true,
-              'source': 'imported',
-              'category': 'key',
-              'created': DateTime.now().millisecondsSinceEpoch,
-            }),
-          ),
-          label: '导入',
-        ),
-      ],
-    )),
-  );
-  if (key == null) return null;
-  final controller = ref.read(vaultControllerProvider.notifier);
-  final vault = await controller.ready();
-  await controller.replace(vault.copyWith(keys: [...vault.keys, key]));
-  return key;
+                  key: const ValueKey('ssh-key-import-passphrase'),
+                  enabled: !busy,
+                  controller: passphrase,
+                  obscureText: true,
+                  enableIMEPersonalizedLearning: false,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  decoration: LInputDecoration(labelText: '口令（可选）')),
+              if (error != null)
+                Semantics(
+                    liveRegion: true,
+                    child: LText(error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error))),
+            ])),
+        actions: [
+          ShunButton(
+              key: const ValueKey('ssh-key-import-cancel'),
+              kind: ShunButtonKind.text,
+              onPressed: () => Navigator.pop(context),
+              label: '取消'),
+          ShunButton(
+              key: const ValueKey('ssh-key-import-confirm'),
+              busy: busy,
+              onPressed: _confirm,
+              label: '导入'),
+        ],
+      ));
 }

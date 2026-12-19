@@ -43,11 +43,13 @@ class KeychainSheet extends ConsumerWidget {
               onSelected: (value) => switch (value) {
                 'identity' => editAndSaveIdentity(context, ref),
                 'security-key' => addSecurityKey(context, ref),
+                'paste' => importSshKey(context, ref, paste: true),
                 _ => importSshKey(context, ref),
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'identity', child: LText('新建凭据')),
                 PopupMenuItem(value: 'key', child: LText('导入 SSH 私钥')),
+                PopupMenuItem(value: 'paste', child: LText('粘贴私钥内容')),
                 PopupMenuItem(
                   value: 'security-key',
                   child: LText('添加安全密钥'),
@@ -147,6 +149,13 @@ class KeychainSheet extends ConsumerWidget {
                     onTap: () => importSshKey(context, ref),
                     leading: const Icon(Icons.file_open_outlined),
                     title: '导入私钥',
+                  ),
+                if (keys.isEmpty)
+                  ShunListRow(
+                    key: const ValueKey('keychain-paste'),
+                    title: '粘贴私钥内容',
+                    leading: const Icon(Icons.content_paste),
+                    onTap: () => importSshKey(context, ref, paste: true),
                   ),
               ],
             ),

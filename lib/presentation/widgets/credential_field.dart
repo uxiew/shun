@@ -346,6 +346,7 @@ class OwnKeyRow extends StatelessWidget {
 }
 
 const _importKey = '__import__';
+const _pasteKey = '__paste__';
 const _addSecurityKey = '__security__';
 
 /// 选这台用哪把密钥：列出已有的，没有合适的当场导入，不用退出表单。
@@ -445,6 +446,12 @@ class SshKeyField extends ConsumerWidget {
               onTap: () => Navigator.pop(context, _importKey),
             ),
             ShunListRow(
+              key: const ValueKey('ssh-key-paste'),
+              leading: const Icon(Icons.content_paste),
+              title: '粘贴私钥内容',
+              onTap: () => Navigator.pop(context, _pasteKey),
+            ),
+            ShunListRow(
               key: const ValueKey('ssh-key-add-security'),
               leading: const Icon(Icons.usb),
               title: '添加安全密钥',
@@ -455,9 +462,10 @@ class SshKeyField extends ConsumerWidget {
       ),
     );
     if (choice == null || !context.mounted) return;
-    if (choice == _importKey) {
-      final added = await importSshKey(context, ref);
-      if (added != null) onChanged(added.id);
+    if (choice == _importKey || choice == _pasteKey) {
+      final added =
+          await importSshKey(context, ref, paste: choice == _pasteKey);
+      if (added != null && context.mounted) onChanged(added.id);
     } else if (choice == _addSecurityKey) {
       final added = await addSecurityKey(context, ref);
       if (added.isNotEmpty) onChanged(added.first.id);

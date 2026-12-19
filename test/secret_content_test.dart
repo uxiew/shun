@@ -359,6 +359,80 @@ void main() {
       expect(window.calls, [true, false]);
     });
 
+    testWidgets('粘贴私钥不学习，不自动读剪贴板；错误不入库，取消解除防截屏', (tester) async {
+      await pump(tester, const KeychainSheet());
+      await tester.tap(find.byKey(const ValueKey('keychain-paste')));
+      await tester.pumpAndSettle();
+      expect(window.calls, [true]);
+      final content = find.byKey(const ValueKey('ssh-key-import-content'));
+      final field = tester.widget<TextField>(content);
+      expect(field.enableIMEPersonalizedLearning, isFalse);
+      expect(field.autocorrect, isFalse);
+      expect(field.enableSuggestions, isFalse);
+      expect(field.maxLines, greaterThan(1));
+      expect(field.controller!.text, isEmpty);
+      await tester.enterText(
+          find.byKey(const ValueKey('ssh-key-import-label')), 'test-key');
+      await tester.enterText(content, 'not a key');
+      await tester.tap(find.byKey(const ValueKey('ssh-key-import-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text('请粘贴完整私钥'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ssh-key-import-cancel')));
+      await tester.pumpAndSettle();
+      expect(window.calls, [true, false]);
+      expect((await repository.loadVault()).keys, isEmpty);
+    });
+
+    testWidgets('粘贴临时密钥通过本机自验后才入库，普通偏好不含私钥', (tester) async {
+      final pem = await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('shun-import-');
+        try {
+          final file = File('${dir.path}/test');
+          final generated = await Process.run('ssh-keygen',
+              ['-q', '-t', 'ed25519', '-C', '', '-N', '', '-f', file.path]);
+          expect(generated.exitCode, 0);
+          return await file.readAsString();
+        } finally {
+          await dir.delete(recursive: true);
+        }
+      });
+      final secrets = <String, String>{};
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(secureStorage, (call) async {
+        final args = call.arguments as Map;
+        if (call.method == 'write') secrets[args['key']] = args['value'];
+        if (call.method == 'read') return secrets[args['key']];
+        return null;
+      });
+      await pump(tester, const KeychainSheet());
+      await tester.tap(find.byKey(const ValueKey('keychain-paste')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('ssh-key-import-label')), 'temporary');
+      final content = find.byKey(const ValueKey('ssh-key-import-content'));
+      Future<void> submit(String value) async {
+        await tester.enterText(content, value);
+        final action = tester
+            .widget<ShunButton>(
+                find.byKey(const ValueKey('ssh-key-import-confirm')))
+            .onPressed!;
+        // 私钥自验在后台 isolate；不能在 widget 测试的假时钟里等它返回。
+        await tester.runAsync(action as Future<void> Function());
+        await tester.pumpAndSettle();
+      }
+
+      await submit(
+          '-----BEGIN OPENSSH PRIVATE KEY-----\ninvalid\n-----END OPENSSH PRIVATE KEY-----');
+      expect(secrets, isEmpty);
+      expect(content, findsOneWidget);
+      await submit(pem!);
+      expect(content, findsNothing);
+      expect(find.text('temporary'), findsOneWidget);
+      expect(secrets.values.any((v) => v.trim() == pem.trim()), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('shun_vault_v1'), isNot(contains('PRIVATE KEY')));
+    }, skip: Process.runSync('which', ['ssh-keygen']).exitCode != 0);
+
     testWidgets('导入私钥：填口令的对话框防，密钥列表不防', (tester) async {
       final previous = _swapPicker(_FakePicker(FilePickerResult([
         PlatformFile(

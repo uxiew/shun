@@ -979,14 +979,16 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     }
     if (!mounted) return;
     ConnectionTypeChoice? other;
+    var connect = false;
     final result = await showModalBottomSheet<HostProfile>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      // 下滑关闭会直接 pop，绕过编辑器「有没保存的改动」的确认（R41）；关闭走 ×、取消或返回键。
+      // 下滑关闭会直接 pop，绕过编辑器「有没保存的改动」的确认（R41）；关闭走 × 或返回键。
       enableDrag: false,
       builder: (_) => HostEditor(
         host: resolvedHost,
+        onConnectRequested: () => connect = true,
         onOtherType: resolvedHost == null ? (choice) => other = choice : null,
         onDelete: resolvedHost == null
             ? null
@@ -996,8 +998,14 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
         keyboardInteractive: _promptKeyboardInteractive,
       ),
     );
-    if (result != null) {
-      await ref.read(vaultControllerProvider.notifier).upsertHost(result);
+    if (result != null && mounted) {
+      try {
+        await ref.read(vaultControllerProvider.notifier).upsertHost(result);
+      } on Object {
+        if (mounted) _message('主机保存失败，请重试');
+        return;
+      }
+      if (connect && mounted) await _connect(result);
     }
     if (other case final choice? when mounted) await _openOtherType(choice);
   }

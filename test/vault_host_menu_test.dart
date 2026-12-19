@@ -12,9 +12,23 @@ import 'package:shun/application/session_controller.dart';
 import 'package:shun/application/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
+import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/presentation/screens/app_log_screen.dart';
 import 'package:shun/presentation/screens/vault_screen.dart';
 import 'support/prism_test_host.dart';
+
+class _NoNetwork extends Fake implements SshService {
+  _NoNetwork(this.onConnect);
+  final ValueChanged<HostProfile> onConnect;
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #connect) {
+      onConnect(invocation.namedArguments[#host] as HostProfile);
+      throw StateError('offline test');
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
 
 // R43：主机列表的 ⋮ 菜单只列这台能用的动作；隐藏只管列表显示、找得回来。
 // 换方式连、挂在连着的 SSH 上的几项在 connection_switch_test.dart 的「主机菜单（R43）」组。
@@ -24,7 +38,9 @@ void main() {
   late ProviderContainer container;
 
   Future<void> open(WidgetTester tester, List<Map<String, Object?>> hosts,
-      {String view = 'list', List<ConnectionEvent> events = const []}) async {
+      {String view = 'list',
+      List<ConnectionEvent> events = const [],
+      SshService? ssh}) async {
     const channel =
         MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -44,6 +60,7 @@ void main() {
     final repository = await VaultRepository.open();
     container = ProviderContainer(overrides: [
       vaultRepositoryProvider.overrideWithValue(repository),
+      if (ssh != null) sshServiceProvider.overrideWithValue(ssh),
       connectionEventStoreProvider
           .overrideWithValue(MemoryConnectionEventStore(events)),
     ]);
@@ -96,6 +113,38 @@ void main() {
     expect(find.byKey(const ValueKey('host-type-ssh')), findsNothing);
     expect(find.byKey(const ValueKey('host-type-mosh')), findsOneWidget);
     expect(find.byKey(const ValueKey('host-type-telnet')), findsOneWidget);
+  });
+
+  testWidgets('首页保存并连接先写保险库，只发起一次；连接失败留在终端', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final saved = <bool>[];
+    await open(tester, [], ssh: _NoNetwork((host) {
+      saved.add(container
+          .read(vaultControllerProvider)
+          .data!
+          .hosts
+          .any((h) => h.id == host.id && h.hostname == 'server.example'));
+    }));
+    await tester.tap(find.byTooltip('添加连接').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextFormField, '主机名 / IP'), 'server.example');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, '用户名'), 'deploy');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('host-editor-save-connect')));
+    await tester.pumpAndSettle();
+    expect(saved, [true]);
+    expect(container.read(homeTabProvider), 1);
+    expect(
+        container
+            .read(sessionControllerProvider)
+            .pendingConnections
+            .single
+            .phase,
+        PendingConnectionPhase.failed);
   });
 
   testWidgets('未连接的 SSH 固定显示三个工具，Telnet 不显示', (tester) async {

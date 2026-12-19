@@ -55,6 +55,11 @@ List<SSHIdentity>? loadHopIdentities(
   if (SecurityKeyStub.isStubPem(key.privateKey)) {
     return [_securityKeyIdentity(hop, key, securityKeySigner)];
   }
+  return parseSshKeyPairs(key);
+}
+
+/// 粘贴导入与连接前共用解析和自验，避免把无效私钥保存到保险库。
+List<SSHKeyPair> parseSshKeyPairs(SshKeyProfile key) {
   final List<SSHKeyPair> pairs;
   try {
     final passphrase = key.passphrase;

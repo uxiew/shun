@@ -396,7 +396,13 @@ void main() {
 
       testWidgets('新建连接：首屏、密钥、凭据、高级、RustDesk', skip: skip != null,
           (tester) async {
-        await pumpPage(tester, HostEditor(onOtherType: (_) {}), height: 844);
+        await pumpPage(
+            tester,
+            HostEditor(
+                onOtherType: (_) {},
+                onConnectRequested: () {},
+                verifyHostKey: (_, __, ___) async => false),
+            height: 844);
         await save(tester, 'host-new-first');
         await tester.tap(find.byKey(const ValueKey('login-kind-key')));
         await save(tester, 'host-new-key');

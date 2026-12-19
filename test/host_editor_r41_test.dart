@@ -42,6 +42,7 @@ void main() {
   late _ProbeSsh probe;
   HostProfile? result;
   var closed = false;
+  var connect = false;
 
   Future<void> open(
     WidgetTester tester, {
@@ -65,6 +66,7 @@ void main() {
     probe = _ProbeSsh();
     result = null;
     closed = false;
+    connect = false;
     await tester.pumpWidget(ProviderScope(
       overrides: [
         vaultRepositoryProvider.overrideWithValue(repository),
@@ -83,6 +85,7 @@ void main() {
                   enableDrag: false,
                   builder: (_) => HostEditor(
                     host: host,
+                    onConnectRequested: () => connect = true,
                     verifyHostKey: (h, a, f) async => true,
                   ),
                 );
@@ -156,6 +159,23 @@ void main() {
     expect(status(tester), '未验证');
   });
 
+  testWidgets('保存并连接先验证，只有有效主机才请求连接', (tester) async {
+    await open(tester);
+    final action = key('host-editor-save-connect');
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(connect, isFalse);
+    expect(result, isNull);
+    await tester.enterText(field('主机名 / IP'), 'server.example');
+    await tester.pumpAndSettle();
+    await tester.enterText(field('用户名'), 'deploy');
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(connect, isTrue);
+    expect(result?.hostname, 'server.example');
+  });
+
   testWidgets('键盘弹出时底部栏在键盘上方，点得到保存', (tester) async {
     await open(tester);
     await tester.enterText(field('名称'), 'web');
@@ -165,11 +185,12 @@ void main() {
     await tester.pumpAndSettle();
     final save = tester.getRect(key('host-editor-save'));
     expect(save.bottom, lessThanOrEqualTo(844 - 300));
-    expect(tester.getRect(key('host-editor-cancel')).bottom,
+    expect(tester.getRect(key('host-editor-save-connect')).bottom,
         lessThanOrEqualTo(844 - 300));
     await tester.tap(key('host-editor-save'));
     await tester.pumpAndSettle();
     expect(result?.hostname, 'web.example.com');
+    expect(connect, isFalse);
   });
 
   testWidgets('没改动直接关；改了先问，继续编辑留在原处，放弃才关', (tester) async {
@@ -450,7 +471,7 @@ void main() {
     expect(status(tester), startsWith('未验证：测试后改过'));
   });
 
-  testWidgets('新建首屏：类型、地址、认证、名称、分组；路径、超时、标签收在高级里', (tester) async {
+  testWidgets('新建首屏：类型、地址、名称、分组、认证；路径、超时、标签收在高级里', (tester) async {
     await open(tester);
     Finder onScreen(Finder finder) => finder.hitTestable();
     for (final label in ['主机名 / IP', 'SSH 端口', '用户名', '密码（可选）', '名称']) {
@@ -459,6 +480,10 @@ void main() {
     expect(onScreen(key('host-protocol')), findsOneWidget);
     expect(onScreen(key('advanced-all')), findsOneWidget, reason: '不用滚动就能看到高级');
     expect(onScreen(key('host-group')), findsOneWidget);
+    expect(tester.getTopLeft(field('名称')).dy,
+        lessThan(tester.getTopLeft(key('host-group')).dy));
+    expect(tester.getTopLeft(key('host-group')).dy,
+        lessThan(tester.getTopLeft(key('ssh-login-mode')).dy));
     expect(field('标签（逗号分隔）'), findsNothing);
     expect(find.byType(ConnectionRouteEditor), findsNothing);
     expect(key('advanced-route'), findsNothing);
@@ -547,7 +572,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('迁移前表单的入口一项不少、顺序不变：新建（高级展开）', (tester) async {
+    testWidgets('表单入口完整且按 UX-5 顺序：新建（高级展开）', (tester) async {
       await open(tester);
       await tall(tester);
       await reveal(tester, key('advanced-all'));
@@ -559,7 +584,7 @@ void main() {
       expect(probe.probes, 0, reason: '打开表单、展开高级都不测');
     });
 
-    testWidgets('迁移前表单的入口一项不少、顺序不变：编辑带跳板、标签、置顶的主机', (tester) async {
+    testWidgets('表单入口完整且按 UX-5 顺序：编辑带跳板、标签、置顶的主机', (tester) async {
       final jump = ssh({'id': 'jump', 'label': 'jump'});
       await open(tester,
           host: ssh({
@@ -679,21 +704,20 @@ void main() {
   });
 }
 
-/// 迁移前（R87 验收后的 910f3bf，lib 未改）同一份数据下表单里的 key，按出现顺序。
-/// R88 换了控件，这些 key 都要还在、先后不变（可以多出新的）。
+/// UX-5：取消键移到左上角，认证放到名称和分组后。
 const _uim09NewKeysBefore = <String>[
   'host-protocol',
   'host-type-SSH',
   'host-type-Mosh',
   'host-type-Telnet',
   'protocol-advice',
+  'host-group',
   'ssh-login-mode',
   'login-kind-password',
   'login-kind-key',
   'login-kind-credential',
   'login-kind-tailscale',
   'host-save-as-credential',
-  'host-group',
   'advanced-all',
   'advanced-all-state',
   'advanced-route',
@@ -705,10 +729,11 @@ const _uim09NewKeysBefore = <String>[
   'advanced-startup',
   'advanced-timeouts',
   'advanced-organize',
+  'host-editor-cancel',
   'host-editor-verification',
   'test-connection',
-  'host-editor-cancel',
   'host-editor-save',
+  'host-editor-save-connect',
 ];
 const _uim09EditKeysBefore = <String>[
   'host-protocol',
@@ -716,13 +741,13 @@ const _uim09EditKeysBefore = <String>[
   'host-type-Mosh',
   'host-type-Telnet',
   'protocol-advice',
+  'host-group',
   'ssh-login-mode',
   'login-kind-password',
   'login-kind-key',
   'login-kind-credential',
   'login-kind-tailscale',
   'host-save-as-credential',
-  'host-group',
   'advanced-all',
   'advanced-all-state',
   'advanced-route',
@@ -739,10 +764,11 @@ const _uim09EditKeysBefore = <String>[
   'advanced-startup',
   'advanced-timeouts',
   'advanced-organize',
+  'host-editor-cancel',
   'host-editor-verification',
   'test-connection',
-  'host-editor-cancel',
   'host-editor-save',
+  'host-editor-save-connect',
 ];
 
 /// [expected] 按顺序出现在 [actual] 里（中间可以夹别的）。

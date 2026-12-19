@@ -142,10 +142,10 @@ class _IdentityDialogState extends ConsumerState<_IdentityDialog> {
         }
       });
 
-  Future<void> _addKey() async {
+  Future<void> _addKey({bool paste = false}) async {
     final added = _kind == _Kind.securityKey
         ? (await addSecurityKey(context, ref)).firstOrNull
-        : await importSshKey(context, ref);
+        : await importSshKey(context, ref, paste: paste);
     if (added != null && mounted) setState(() => _keyId = added.id);
   }
 
@@ -312,6 +312,16 @@ class _IdentityDialogState extends ConsumerState<_IdentityDialog> {
                           _kind == _Kind.securityKey ? '添加安全密钥' : '导入 SSH 私钥',
                     ),
                   ),
+                  if (_kind != _Kind.securityKey)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ShunButton(
+                          key: const ValueKey('identity-paste-key'),
+                          kind: ShunButtonKind.text,
+                          onPressed: () => _addKey(paste: true),
+                          icon: Icons.content_paste,
+                          label: '粘贴私钥内容'),
+                    ),
                 ],
                 if (_usesPassword) ...[
                   const FormGap(),

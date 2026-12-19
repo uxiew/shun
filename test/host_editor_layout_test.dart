@@ -21,12 +21,15 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
-          home: HostEditor(verifyHostKey: (_, __, ___) async => false)),
+          home: HostEditor(
+              onConnectRequested: () {},
+              verifyHostKey: (_, __, ___) async => false)),
     ));
     await tester.pump();
     for (final key in [
       'test-connection',
       'host-editor-cancel',
+      'host-editor-save-connect',
       'host-editor-save'
     ]) {
       expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);

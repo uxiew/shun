@@ -103,7 +103,7 @@ class VaultController extends StateNotifier<VaultState> {
 
   /// 主机相关的写入排队执行。每次写入都是「读当前保险库 → 改 → 保存」，两次交叠时，
   /// 后保存的那次会用它读到的旧列表盖掉先保存的——比如用户刚保存的编辑被连接回写冲掉。
-  /// 覆盖本类里的主机写入、导入和凭据；SSH 密钥、同步仍直接调 [replace]，不在队列里。
+  /// 覆盖本类里的主机写入、导入和凭据；密钥删除、同步仍直接调 [replace]，不在队列里。
   Future<T> _serialHostWrite<T>(Future<T> Function() write) {
     final result = _hostWrites.then((_) => write());
     _hostWrites = result.then((_) {}, onError: (Object _) {});
@@ -234,6 +234,11 @@ class VaultController extends StateNotifier<VaultState> {
             port: port,
           ),
         }));
+      });
+
+  Future<void> addSshKey(SshKeyProfile key) => _serialHostWrite(() async {
+        final vault = await ready();
+        await replace(vault.copyWith(keys: [...vault.keys, key]));
       });
 
   Future<void> upsertHost(HostProfile host) =>
