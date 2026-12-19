@@ -11,11 +11,17 @@ class _SftpPane extends StatefulWidget {
     required this.clipboard,
     required this.sharedTransferBusy,
     required this.onPaste,
+    required this.onConnect,
+    this.single = false,
+    this.lastRemote,
     this.onCopyToOther,
     this.onOpenInTerminal,
   });
 
   final String label;
+  final VoidCallback onConnect;
+  final bool single;
+  final String? lastRemote;
   final FileTransferService service;
   final List<FileTransferService> sources;
   final ValueChanged<String> onSourceChanged;
@@ -78,6 +84,52 @@ class _SftpPaneState extends State<_SftpPane> {
     );
   }
 
+  Widget _singleSource() {
+    final remotes = widget.sources.where((s) => s.id != 'local');
+    final selected = remotes
+            .where((s) =>
+                s.id == (service.isLocal ? widget.lastRemote : service.id))
+            .firstOrNull ??
+        remotes.first;
+    return ChoiceSegments<String>(
+        key: const ValueKey('sftp-source'),
+        segments: [
+          ChoiceSegment(selected.id, selected.displayName,
+              key: const ValueKey('sftp-server'),
+              showsMore: remotes.length > 1),
+          const ChoiceSegment('local', '手机目录', key: ValueKey('sftp-phone')),
+        ],
+        selected: service.id,
+        onTap: (id) async {
+          if (id != service.id) {
+            widget.onSourceChanged(id);
+            return;
+          }
+          if (id == 'local' || remotes.length == 1) return;
+          final picked = await showModalBottomSheet<String>(
+              context: context,
+              builder: (context) => SafeArea(
+                    child: ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          ShunSection(children: [
+                            for (final source in remotes)
+                              ShunListRow(
+                                title: source.displayName,
+                                localizeTitle: false,
+                                selected: source.id == id,
+                                onTap: () => Navigator.pop(context, source.id),
+                              )
+                          ])
+                        ]),
+                  ));
+          if (mounted && picked != null && picked != id) {
+            widget.onSourceChanged(picked);
+          }
+        });
+  }
+
   Widget _paneContents() => LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 260;
@@ -89,74 +141,83 @@ class _SftpPaneState extends State<_SftpPane> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: PopupMenuButton<String>(
-                        key: const ValueKey('sftp-source'),
-                        tooltip: localized('切换 ${widget.label} 文件来源'),
-                        initialValue: service.id,
-                        onSelected: widget.onSourceChanged,
-                        itemBuilder: (_) => [
-                          for (final source in widget.sources)
-                            PopupMenuItem(
-                              value: source.id,
-                              child: ListTile(
-                                leading: Icon(source.isLocal
-                                    ? Icons.phone_android
-                                    : Icons.dns_outlined),
-                                title: LText(source.displayName),
-                                subtitle: LText(
-                                  source is MountableFileTransferService
-                                      ? source.usesAppDocuments
-                                          ? '文件 App：我的 iPhone/iPad/shun'
-                                          : source.isMounted
-                                              ? '已挂载：${source.mountedDirectoryName}'
-                                              : '点文件夹按钮选择手机目录'
-                                      : '已连接 SSH',
+                child: widget.single && widget.sources.length > 1
+                    ? _singleSource()
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: PopupMenuButton<String>(
+                              key: const ValueKey('sftp-source'),
+                              tooltip: localized('切换 ${widget.label} 文件来源'),
+                              initialValue: service.id,
+                              onSelected: (id) => id == 'connect'
+                                  ? widget.onConnect()
+                                  : widget.onSourceChanged(id),
+                              itemBuilder: (_) => [
+                                if (widget.sources.length == 1)
+                                  const PopupMenuItem(
+                                      value: 'connect',
+                                      child: LText('连接主机并打开文件')),
+                                for (final source in widget.sources)
+                                  PopupMenuItem(
+                                    value: source.id,
+                                    child: ListTile(
+                                      leading: Icon(source.isLocal
+                                          ? Icons.phone_android
+                                          : Icons.dns_outlined),
+                                      title: LText(source.displayName),
+                                      subtitle: LText(
+                                        source is MountableFileTransferService
+                                            ? source.usesAppDocuments
+                                                ? '文件 App：我的 iPhone/iPad/shun'
+                                                : source.isMounted
+                                                    ? '已挂载：${source.mountedDirectoryName}'
+                                                    : '点文件夹按钮选择手机目录'
+                                            : '已连接 SSH',
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 6,
+                                ),
+                                decoration: ShapeDecoration(
+                                  color: prism.SurfaceContext(context)
+                                      .raisedSurfaceLevel
+                                      .colorOf(
+                                          prism.Theme.of(context).colorScheme),
+                                  shape: prism.AppShape.full,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      service.isLocal
+                                          ? Icons.phone_android
+                                          : Icons.dns_outlined,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Expanded(
+                                      child: LText(
+                                        service.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: prism.AppTextStyle.caption2
+                                            .of(context, emphasized: true),
+                                      ),
+                                    ),
+                                    const Icon(Icons.arrow_drop_down, size: 18),
+                                  ],
                                 ),
                               ),
                             ),
+                          ),
+                          const SizedBox(width: 3),
+                          ShunPill(localizedOf(context, widget.label)),
                         ],
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 6,
-                          ),
-                          decoration: ShapeDecoration(
-                            color: prism.SurfaceContext(context)
-                                .raisedSurfaceLevel
-                                .colorOf(prism.Theme.of(context).colorScheme),
-                            shape: prism.AppShape.full,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                service.isLocal
-                                    ? Icons.phone_android
-                                    : Icons.dns_outlined,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: LText(
-                                  service.displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: prism.AppTextStyle.caption2
-                                      .of(context, emphasized: true),
-                                ),
-                              ),
-                              const Icon(Icons.arrow_drop_down, size: 18),
-                            ],
-                          ),
-                        ),
                       ),
-                    ),
-                    const SizedBox(width: 3),
-                    ShunPill(localizedOf(context, widget.label)),
-                  ],
-                ),
               ),
               // 没挂载时路径行只会写「尚未选择手机目录」，和上面的「手机目录（未挂载）」、
               // 下面的空列表提示说的是同一件事，不再重复一遍。
@@ -175,62 +236,47 @@ class _SftpPaneState extends State<_SftpPane> {
                     ),
                   ),
                 ),
-              SizedBox(
-                height: 38,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    Expanded(
-                      child: _toolbar(
-                        Icons.arrow_upward,
-                        '上级',
-                        !localReady || path == service.rootPath ? null : _up,
-                      ),
-                    ),
-                    Expanded(
-                      child: _toolbar(
-                        Icons.refresh,
-                        '刷新',
-                        _loading || !localReady ? null : refresh,
-                      ),
-                    ),
-                    if (widget.onOpenInTerminal != null)
-                      Expanded(
-                        child: _toolbar(
-                          Icons.terminal_outlined,
-                          '在终端中打开当前目录',
-                          _loading
-                              ? null
-                              : () => widget.onOpenInTerminal!(path),
-                        ),
-                      ),
-                    if (mountable != null && !mountable.usesAppDocuments)
-                      Expanded(
-                        child: _toolbar(
-                          Icons.folder_open_outlined,
-                          mountable.isMounted ? '更换挂载目录' : '挂载手机目录',
-                          _mountPhoneDirectory,
-                        ),
-                      ),
-                    Expanded(
-                      child: _toolbar(
-                        service.isLocal
-                            ? Icons.add_to_photos
-                            : Icons.upload_file,
-                        service.isLocal ? '导入其他手机文件' : '上传文件',
-                        localReady && _transfer == null ? _importFile : null,
-                      ),
-                    ),
-                    Expanded(
-                      child: _toolbar(
-                        Icons.create_new_folder_outlined,
-                        '新建',
-                        localReady ? _mkdir : null,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              Wrap(alignment: WrapAlignment.spaceEvenly, children: [
+                _toolbar(Icons.arrow_upward, '上级',
+                    !localReady || path == service.rootPath ? null : _up),
+                _toolbar(Icons.refresh, '刷新',
+                    _loading || !localReady ? null : refresh),
+                _toolbar(
+                    service.isLocal ? Icons.add_to_photos : Icons.upload_file,
+                    service.isLocal ? '导入其他手机文件' : '上传文件',
+                    localReady && _transfer == null ? _importFile : null),
+                if (!widget.single && compact)
+                  prism.PopupAnchor(
+                    targetBuilder: (open) =>
+                        _toolbar(Icons.more_horiz, '更多操作', open),
+                    popupBuilder: (_) => prism.PopupMenu(items: [
+                      if (widget.onOpenInTerminal != null && !_loading)
+                        prism.PopupMenuItem(
+                            label: localized('在终端中打开当前目录'),
+                            onPressed: () => widget.onOpenInTerminal!(path)),
+                      if (localReady)
+                        prism.PopupMenuItem(
+                            label: localized('新建目录'), onPressed: _mkdir),
+                      if (mountable != null && !mountable.usesAppDocuments)
+                        prism.PopupMenuItem(
+                            label: localized(
+                                mountable.isMounted ? '更换挂载目录' : '挂载手机目录'),
+                            onPressed: _mountPhoneDirectory),
+                    ]),
+                  )
+                else ...[
+                  if (widget.onOpenInTerminal != null)
+                    _toolbar(Icons.terminal_outlined, '在终端中打开当前目录',
+                        _loading ? null : () => widget.onOpenInTerminal!(path)),
+                  if (mountable != null && !mountable.usesAppDocuments)
+                    _toolbar(
+                        Icons.folder_open_outlined,
+                        mountable.isMounted ? '更换挂载目录' : '挂载手机目录',
+                        _mountPhoneDirectory),
+                  _toolbar(Icons.create_new_folder_outlined, '新建',
+                      localReady ? _mkdir : null),
+                ],
+              ]),
               if (_loading) const LinearProgressIndicator(minHeight: 2),
               ValueListenableBuilder<FileSelection?>(
                   valueListenable: widget.clipboard,
@@ -291,18 +337,32 @@ class _SftpPaneState extends State<_SftpPane> {
                             if (clipboard != null) ...[
                               ShunButton(
                                 key: const ValueKey('sftp-paste'),
-                                kind: ShunButtonKind.text,
+                                kind: widget.single
+                                    ? ShunButtonKind.filled
+                                    : ShunButtonKind.text,
                                 icon: Icons.paste,
-                                label:
-                                    '${localized('粘贴')} (${clipboard.entries.length})',
-                                onPressed: () =>
-                                    widget.onPaste(clipboard, service, path),
+                                label: widget.single
+                                    ? '粘贴到当前目录 (${clipboard.entries.length})'
+                                    : '${localized('粘贴')} (${clipboard.entries.length})',
+                                onPressed:
+                                    !localReady || widget.sharedTransferBusy
+                                        ? null
+                                        : () => widget.onPaste(
+                                            clipboard, service, path),
                               ),
-                              IconButton(
-                                  tooltip: localized('清空文件剪贴板'),
-                                  onPressed: () =>
-                                      widget.clipboard.value = null,
-                                  icon: const Icon(Icons.clear)),
+                              if (widget.single)
+                                ShunButton(
+                                    key: const ValueKey('sftp-clear'),
+                                    kind: ShunButtonKind.neutral,
+                                    label: '清空',
+                                    onPressed: () =>
+                                        widget.clipboard.value = null)
+                              else
+                                IconButton(
+                                    tooltip: localized('清空文件剪贴板'),
+                                    onPressed: () =>
+                                        widget.clipboard.value = null,
+                                    icon: const Icon(Icons.clear)),
                             ],
                           ])),
               if (_extracting) const LinearProgressIndicator(minHeight: 2),
@@ -446,15 +506,13 @@ class _SftpPaneState extends State<_SftpPane> {
       );
 
   Widget _toolbar(IconData icon, String tooltip, VoidCallback? onPressed) =>
-      IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        visualDensity: VisualDensity.compact,
-        iconSize: 20,
-        icon: Icon(icon),
-      );
+      SizedBox.square(
+          dimension: 48,
+          child: ShunBarButton(
+            tooltip: localized(tooltip),
+            onPressed: onPressed,
+            icon: icon,
+          ));
 
   Future<void> refresh() async {
     if (!mounted) return;

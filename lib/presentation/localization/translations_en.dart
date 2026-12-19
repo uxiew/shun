@@ -1,4 +1,8 @@
 const englishTranslations = <String, String>{
+  '连接主机并打开文件': 'Connect to browse files',
+  '手机目录': 'Phone folder',
+  r'粘贴到当前目录 (${clipboard.entries.length})':
+      r'Paste here (${clipboard.entries.length})',
   '凭据与代理': 'Credentials and proxies',
   '新开连接标签': 'Open a new tab',
   '查看详情': 'View details',
@@ -2563,7 +2567,6 @@ const englishTranslations = <String, String>{
       'Proxy passwords are sent to the proxy in plain text; SSH cannot protect them.',
   '另开标签，不改默认方式': 'Opens a new tab; the default stays the same',
   '点上方的文件夹图标选手机目录': 'Tap the folder icon above to pick a phone folder',
-  '未连接服务器': 'No server connected',
   '签名证书 SHA-256': 'Signing certificate SHA-256',
   '和插件作者公布的核对，一致再批准。':
       'Compare it with the one the plugin author publishes; approve only if they match.',

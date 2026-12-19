@@ -948,12 +948,12 @@ void main() {
           ),
           height: 892,
         );
-        expect(find.text('README.md'), findsNWidgets(2));
-        await save(tester, 'sftp-local-dual-412x892-zh-s1');
-        await tester.tap(find.byKey(const ValueKey('sftp-pane-mode-toggle')));
-        await settle(tester);
         expect(find.text('README.md'), findsOneWidget);
         await save(tester, 'sftp-local-single-412x892-zh-s1');
+        await tester.tap(find.byKey(const ValueKey('sftp-pane-mode-toggle')));
+        await settle(tester);
+        expect(find.text('README.md'), findsNWidgets(2));
+        await save(tester, 'sftp-local-dual-412x892-zh-s1');
       });
 
       // R90：所有交互走生产页面；只替换文件来源、SSH 标签和监听控制器。
@@ -969,6 +969,7 @@ void main() {
         await pumpPage(tester,
             Scaffold(body: SftpScreen(localService: Future.value(files))),
             height: 892);
+        await tapKey(tester, 'sftp-pane-mode-toggle');
         return files;
       }
 

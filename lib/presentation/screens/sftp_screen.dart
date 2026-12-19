@@ -14,6 +14,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../application/session_controller.dart';
 import '../../application/home_navigation.dart';
+import '../../application/vault_controller.dart';
+import '../../domain/models/host.dart';
+import '../widgets/connect_host.dart';
+import '../widgets/choice_segments.dart';
 import '../../application/settings_controller.dart';
 import '../../infrastructure/ssh/android_document_tree_service.dart';
 import '../../infrastructure/ssh/sftp_service.dart';
@@ -75,7 +79,8 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
   SftpNavigationRequest? _scheduledNavigation;
   _TransferProgressSnapshot? _transfer;
   TransferCancellationToken? _transferCancellation;
-  var _dualPane = true;
+  bool? _paneOverride;
+  String? _lastRemote;
   final _clipboard = ValueNotifier<FileSelection?>(null);
 
   /// 上一帧两栏各用的来源：服务器断线、换代时这一栏会自己换来源或回到根目录，得告诉用户为什么。
@@ -100,6 +105,7 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dualPane = _paneOverride ?? MediaQuery.sizeOf(context).width >= 600;
     final transparentHeader =
         hasGlobalCustomBackground(ref.watch(settingsControllerProvider));
     final open = ref.watch(sessionControllerProvider).sessions;
@@ -137,7 +143,7 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
         final right =
             sources.firstWhere((source) => source.id == _rightSourceId);
         _noticeLostSource(_shownLeft, left, sourceIds);
-        if (_dualPane) _noticeLostSource(_shownRight, right, sourceIds);
+        if (dualPane) _noticeLostSource(_shownRight, right, sourceIds);
         _shownLeft = left;
         _shownRight = right;
         return SafeArea(
@@ -153,27 +159,27 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
                     ShunPageHeader(
                       title: localizedOf(context, 'SFTP文件管理'),
                       actions: [
-                        if (sessions.isEmpty)
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: MediaQuery.sizeOf(context).width * .3,
-                            ),
-                            child: ShunPill(localizedOf(context, '未连接服务器')),
-                          ),
                         ShunBarButton(
                           key: const ValueKey('sftp-pane-mode-toggle'),
                           tooltip: localized(
-                            _dualPane ? '切换为单栏模式' : '切换为双栏模式',
+                            dualPane ? '切换为单栏模式' : '切换为双栏模式',
                           ),
                           onPressed: _transfer == null
-                              ? () => setState(() => _dualPane = !_dualPane)
+                              ? () => setState(() => _paneOverride = !dualPane)
                               : null,
-                          icon: _dualPane
+                          icon: dualPane
                               ? Icons.view_column_outlined
                               : Icons.view_stream_outlined,
                         ),
                       ],
                     ),
+                    if (sessions.isEmpty)
+                      ShunButton(
+                          key: const ValueKey('sftp-connect'),
+                          label: '连接主机并打开文件',
+                          icon: Icons.dns_outlined,
+                          kind: ShunButtonKind.tonal,
+                          onPressed: _transfer == null ? _connectHost : null),
                     if (_transfer != null)
                       _TransferProgressView(
                         progress: _transfer!,
@@ -193,8 +199,11 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
                           key: const ValueKey('sftp-left-pane'),
                           child: _SftpPane(
                             key: _leftKey,
-                            label: _dualPane ? '左侧' : '当前',
+                            label: dualPane ? '左侧' : '当前',
                             service: left,
+                            single: !dualPane,
+                            lastRemote: _lastRemote,
+                            onConnect: _connectHost,
                             sources: sources,
                             clipboard: _clipboard,
                             sharedTransferBusy: _transfer != null,
@@ -204,14 +213,14 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
                             onOpenInTerminal: left.isLocal
                                 ? null
                                 : (path) => _openInTerminal(left, path),
-                            onCopyToOther: _dualPane
+                            onCopyToOther: dualPane
                                 ? (entry) =>
                                     _copy(entry, _leftKey, _rightKey, '右侧')
                                 : null,
                           ),
                         ),
                       ),
-                      if (_dualPane) ...[
+                      if (dualPane) ...[
                         const SizedBox(width: 4),
                         Expanded(
                           child: KeyedSubtree(
@@ -220,6 +229,7 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
                               key: _rightKey,
                               label: '右侧',
                               service: right,
+                              onConnect: _connectHost,
                               sources: sources,
                               clipboard: _clipboard,
                               sharedTransferBusy: _transfer != null,
@@ -244,6 +254,48 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
         );
       },
     );
+  }
+
+  Future<void> _connectHost() async {
+    final vault = await ref.read(vaultControllerProvider.notifier).ready();
+    if (!mounted) return;
+    final hosts =
+        vault.hosts.where((h) => !h.hidden && h.protocol == HostProtocol.ssh);
+    final host = await showModalBottomSheet<HostProfile>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+          child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          ShunSection(title: '连接主机并打开文件', children: [
+            if (hosts.isEmpty)
+              ShunListRow(
+                  title: '添加连接',
+                  leading: const Icon(Icons.add),
+                  onTap: () {
+                    Navigator.pop(context);
+                    ref.read(homeTabProvider.notifier).state = 0;
+                  }),
+            for (final host in hosts)
+              ShunListRow(
+                  key: ValueKey('sftp-connect-${host.id}'),
+                  title: host.label,
+                  localizeTitle: false,
+                  subtitle: host.hostname,
+                  leading: const Icon(Icons.dns_outlined),
+                  onTap: () => Navigator.pop(context, host)),
+          ])
+        ],
+      )),
+    );
+    if (!mounted || host == null) return;
+    final session = await connectHostFromList(context, host);
+    if (!mounted || session == null || !session.isSsh) return;
+    ref.read(sftpNavigationRequestProvider.notifier).state =
+        SftpNavigationRequest(sessionId: session.id);
+    ref.read(homeTabProvider.notifier).state = 2;
   }
 
   void _scheduleNavigation(
@@ -310,6 +362,9 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
   void _changeSource(bool left, String id) {
     setState(() {
       if (left) {
+        if (_leftSourceId?.startsWith('ssh:') == true) {
+          _lastRemote = _leftSourceId;
+        }
         _leftSourceId = id;
         _leftKey = GlobalKey<_SftpPaneState>();
       } else {

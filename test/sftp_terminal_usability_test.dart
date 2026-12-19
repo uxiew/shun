@@ -24,6 +24,48 @@ import 'package:shun/infrastructure/terminal/terminal_session_adapter.dart';
 import 'support/prism_test_host.dart';
 
 void main() {
+  testWidgets('599dp 单栏、600dp 双栏，手动切换后旋转不重置', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = await VaultRepository.open();
+    final view = tester.view;
+    view.devicePixelRatio = 1;
+    addTearDown(view.resetDevicePixelRatio);
+    addTearDown(view.resetPhysicalSize);
+    view.physicalSize = const Size(599, 800);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [vaultRepositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
+            home: Scaffold(
+                body: SftpScreen(
+                    localService:
+                        Future.value(_ArchiveTransferService('local')))))));
+    await tester.pumpAndSettle();
+    final right = find.byKey(const ValueKey('sftp-right-pane'));
+    expect(right, findsNothing);
+    expect(
+        tester.getSize(find.byTooltip('刷新')).width, greaterThanOrEqualTo(48));
+    await tester.tap(find.byKey(const ValueKey('sftp-connect')));
+    await tester.pumpAndSettle();
+    expect(find.text('添加连接'), findsOneWidget);
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    view.physicalSize = const Size(600, 800);
+    await tester.pumpAndSettle();
+    expect(right, findsOneWidget);
+    view.physicalSize = const Size(390, 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sftp-pane-mode-toggle')));
+    await tester.pumpAndSettle();
+    expect(right, findsOneWidget);
+    expect(find.byTooltip('更多操作'), findsNWidgets(2));
+    view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    expect(right, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('unavailable server copy requires explicit phone-relay consent',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -47,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('target'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('粘贴 (1)'));
+    await tester.tap(find.byKey(const ValueKey('sftp-paste')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('改用手机中转？'), findsOneWidget);
@@ -55,7 +97,7 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(source.files.containsKey('/target/a.txt'), isFalse);
-    await tester.tap(find.text('粘贴 (1)'));
+    await tester.tap(find.byKey(const ValueKey('sftp-paste')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('使用手机中转'));
@@ -147,7 +189,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('target'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('粘贴 (2)'));
+    await tester.tap(find.byKey(const ValueKey('sftp-paste')));
     await tester.pumpAndSettle();
     expect(source.files['/target/a.txt'], [1]);
     expect(source.files['/target/b.txt'], [2]);
