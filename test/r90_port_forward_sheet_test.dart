@@ -58,6 +58,7 @@ class _Forwards extends PortForwardController {
     state = [
       ActivePortForward(
           id: 'live',
+          sessionId: 'tab',
           kind: ForwardKind.dynamic,
           localPort: 1080,
           hostLabel: 'web'),
@@ -185,6 +186,21 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets('首页状态只数运行中的转发，点击管理对应标签', (tester) async {
+    final rig = await _open(tester, entry: _Entry.vault);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(key('vault-forwards'), findsNothing);
+    rig.forwards.seedRows();
+    await tester.pumpAndSettle();
+    expect(find.text('1 条端口转发运行中'), findsOneWidget);
+    await tester.tap(key('vault-forwards'));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<PortForwardSheet>(find.byType(PortForwardSheet)).session,
+        same(rig.tab));
+  });
 
   testWidgets('切换类型保留输入，启动期间不能重复提交，错误可读且可重试', (tester) async {
     final rig = await _open(tester);

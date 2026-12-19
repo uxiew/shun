@@ -122,14 +122,16 @@ void main() {
     ]);
   });
 
-  testWidgets('标签条右边的按钮：圆形、落在高一层的底上，能点的范围仍是 48dp', (tester) async {
+  testWidgets('标签条两侧的按钮：圆形、落在高一层的底上，能点的范围仍是 48dp', (tester) async {
     await open(tester, SessionState(sessions: [tab('a')]));
     for (final key in [
-      'terminal-copy-screen',
+      'terminal-overview',
+      'terminal-new-tab',
       'terminal-performance-monitor'
     ]) {
       final finder = find.byKey(ValueKey(key));
-      final button = tester.widget<IconButton>(finder);
+      final button = tester.widget<IconButton>(find.descendant(
+          of: finder, matching: find.byType(IconButton), matchRoot: true));
       expect(button.style!.shape!.resolve(const {}), isA<CircleBorder>(),
           reason: key);
       expect(button.style!.backgroundColor!.resolve(const {})!.a, 1.0);

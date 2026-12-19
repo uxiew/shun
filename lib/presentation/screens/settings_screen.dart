@@ -9,6 +9,8 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../application/fork_features.dart';
+import '../../application/uuremote.dart';
+import '../../application/rustdesk.dart';
 import '../../application/settings_controller.dart';
 import '../../application/vault_controller.dart';
 import '../../application/vault_import.dart';
@@ -147,7 +149,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
 
   /// 设置页（R86 校准页）：FlClash 设置页的样子，分组小标题 + 连在一起的分组卡片，
-  /// 行用 ui/components.dart 的公共行。项、分组、顺序、key 和保存时机照旧（UIM07 逐项对过）。
+  /// 行用 ui/components.dart 的公共行。调整分组时保留各项的 key 和保存时机。
   Widget _buildSettings(
     BuildContext context,
     ForkFeatures features,
@@ -163,6 +165,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             padding: EdgeInsets.fromLTRB(
                 16, 0, 16, 24 + prism.BottomInsetScope.of(context)),
             children: [
+              ShunSection(
+                title: '连接',
+                children: [
+                  ShunListRow(
+                    key: const ValueKey('settings-credentials'),
+                    leading: const Icon(Icons.key_outlined),
+                    title: '凭据',
+                    subtitle: '账号密码、SSH 密钥、安全密钥',
+                    chevron: true,
+                    onTap: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      builder: (_) => const KeychainSheet(),
+                    ),
+                  ),
+                  ShunListRow(
+                    key: const ValueKey('settings-proxy-profiles'),
+                    leading: const Icon(Icons.public),
+                    title: '代理管理',
+                    chevron: true,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const ProxyProfilesPage())),
+                  ),
+                  ShunListRow(
+                    key: const ValueKey('settings-tailscale-catalog'),
+                    leading: const Icon(Icons.lan_outlined),
+                    title: 'Tailscale',
+                    chevron: true,
+                    onTap: () => openTailscale(context, ref),
+                  ),
+                  ShunListRow(
+                    key: const ValueKey('settings-app-log'),
+                    leading: const Icon(Icons.receipt_long_outlined),
+                    title: '日志',
+                    chevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AppLogScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               ShunSection(
                 title: '通用',
                 children: [
@@ -351,17 +399,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ),
                   ),
-                  ShunSwitchRow(
-                    key: const ValueKey('settings-sftp-highlight'),
-                    title: 'SFTP 代码高亮',
-                    value: sftpSyntaxHighlight,
-                    onChanged: (value) {
-                      setState(() => sftpSyntaxHighlight = value);
-                      _saveSetting(
-                        (s) => s.copyWith(sftpSyntaxHighlight: value),
-                      );
-                    },
-                  ),
                 ],
               ),
               if (features.ai)
@@ -478,53 +515,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const ShunSectionItem(child: TerminalEngineStatusTile()),
                 ],
               ),
-              ShunSection(
-                title: '连接',
-                children: [
-                  ShunListRow(
-                    key: const ValueKey('settings-proxy-profiles'),
-                    leading: const Icon(Icons.public),
-                    title: '代理管理',
-                    chevron: true,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const ProxyProfilesPage())),
-                  ),
-                  ShunListRow(
-                    key: const ValueKey('settings-credentials'),
-                    leading: const Icon(Icons.key_outlined),
-                    title: '凭据',
-                    subtitle: '账号密码、SSH 密钥、安全密钥',
-                    chevron: true,
-                    onTap: () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      builder: (_) => const KeychainSheet(),
-                    ),
-                  ),
-                  ShunListRow(
-                    key: const ValueKey('settings-tailscale-catalog'),
-                    leading: const Icon(Icons.lan_outlined),
-                    title: 'Tailscale',
-                    chevron: true,
-                    onTap: () => openTailscale(context, ref),
-                  ),
-                  ShunListRow(
-                    key: const ValueKey('settings-app-log'),
-                    leading: const Icon(Icons.receipt_long_outlined),
-                    title: '日志',
-                    chevron: true,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AppLogScreen(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              // 存储和指纹两条以前各占一行卡片，点了没反应，只是在说明；收进分组的 ⓘ。
+              ShunSection(title: '文件与编辑器', children: [
+                ShunSwitchRow(
+                  key: const ValueKey('settings-sftp-highlight'),
+                  title: 'SFTP 代码高亮',
+                  value: sftpSyntaxHighlight,
+                  onChanged: (value) {
+                    setState(() => sftpSyntaxHighlight = value);
+                    _saveSetting(
+                      (s) => s.copyWith(sftpSyntaxHighlight: value),
+                    );
+                  },
+                ),
+              ]),
               if (Platform.isAndroid)
                 ShunSection(
                   title: '插件',
@@ -535,6 +538,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       key: const ValueKey('settings-uuremote'),
                       leading: const Icon(Icons.desktop_windows_outlined),
                       title: 'UU 远程',
+                      subtitle: ref.watch(uuRemoteProvider.select(
+                          (s) => s.loaded ? '${s.entries.length} 条连接' : null)),
                       chevron: true,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -546,6 +551,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       key: const ValueKey('settings-rustdesk'),
                       leading: const Icon(Icons.connected_tv_outlined),
                       title: 'RustDesk',
+                      subtitle: ref.watch(rustDeskProvider.select(
+                          (s) => s.loaded ? '${s.entries.length} 条连接' : null)),
                       chevron: true,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -557,6 +564,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       key: const ValueKey('settings-plugins'),
                       leading: const Icon(Icons.extension_outlined),
                       title: '插件（实验）',
+                      subtitle: '管理 APK 授权',
                       chevron: true,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(

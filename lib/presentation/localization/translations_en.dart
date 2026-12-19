@@ -1,4 +1,7 @@
 const englishTranslations = <String, String>{
+  '文件与编辑器': 'Files and editor',
+  r'${s.entries.length} 条连接': r'${s.entries.length} connections',
+  '管理 APK 授权': 'Manage APK permissions',
   '保存并连接': 'Save and connect',
   '主机保存失败，请重试': 'Could not save host. Try again.',
   '私钥保存失败，请重试': 'Could not save private key. Try again.',

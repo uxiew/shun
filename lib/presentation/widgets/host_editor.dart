@@ -1079,15 +1079,17 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                 .colorOf(colors),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 4,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(status.icon, size: 18, color: status.color),
                   const SizedBox(width: 6),
-                  Expanded(
+                  Flexible(
                     child: LText(
                       status.text,
                       key: const ValueKey('host-editor-verification'),
@@ -1099,9 +1101,8 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                   ),
                 ],
               ),
-              OverflowBar(
-                alignment: MainAxisAlignment.end,
-                overflowAlignment: OverflowBarAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
                 spacing: 4,
                 children: [
                   if (canTest)

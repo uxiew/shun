@@ -229,9 +229,9 @@ class VaultHostTile extends StatelessWidget {
         title: host.label,
         leading: HostLeadingIcon(host: host, size: 40, catalogOs: catalogOs),
         describeLeading: true,
-        details: Row(children: [
+        details: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (count != null) HostSessionMark(count!),
-          Expanded(child: HostAddressLine(host)),
+          HostAddressLine(host),
         ]),
         trailing: vaultHostMenuButton(host, onMenu, Icons.more_vert),
         onTap: onConnect,

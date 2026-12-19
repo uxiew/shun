@@ -246,9 +246,9 @@ void main() {
       expect(host.protocol.name, type.toLowerCase());
       expect(host.hostname, 'host.example');
       expect(host.username, type == 'Telnet' ? '' : 'tester');
-      await tester.tap(find.text('$type example'));
+      await tester.tap(find.byKey(ValueKey('vault-host-menu-${host.id}')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('编辑'));
+      await tester.tap(find.byKey(const ValueKey('host-menu-edit')));
       await tester.pumpAndSettle();
       expect(
           tester.widget<HostEditor>(find.byType(HostEditor)).host!.id, host.id);
@@ -397,9 +397,9 @@ void main() {
     final host = (await vault.loadVault()).hosts.single;
     expect(pluginIdOf(host), 'example.terminal');
     expect(host.protocol.name, 'plugin');
-    await tester.tap(find.text('plugin entry'));
+    await tester.tap(find.byKey(ValueKey('vault-host-menu-${host.id}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('编辑'));
+    await tester.tap(find.byKey(const ValueKey('host-menu-edit')));
     await tester.pumpAndSettle();
     expect(
         tester.widget<HostEditor>(find.byType(HostEditor)).host!.id, host.id);

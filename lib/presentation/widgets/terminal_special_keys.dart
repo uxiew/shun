@@ -83,15 +83,14 @@ class TerminalSpecialKeys extends ConsumerStatefulWidget {
   final VoidCallback? onPortForward;
   final VoidCallback? onAiCli;
 
-  /// 「复制屏幕文字」：弹出整屏文字的快照、在里面选了复制。只在「更多」菜单里（收成一行时、
-  /// 按钮放不下时），平时在终端页标签条上；不占操作按钮那一行的位置。为 null 时不显示。
+  /// 快照不跟随后续输出刷新，避免全屏程序重画打断选择。
   final VoidCallback? onCopyScreen;
 
   /// 「服务器面板」与标签条共用同一目标，分屏时跟随输入格。
   /// 进程、tmux、Docker 这些都在它打开的面板里。为 null 时不显示（不是 SSH、或者断开了）。
   final VoidCallback? onPerformanceMonitor;
 
-  /// 「会话总览」：平时在终端页两指上滑，读屏时从这里进。只在「更多」里。
+  /// 全屏时标签条隐藏，保留「更多」里的总览入口。
   final VoidCallback? onSessionOverview;
 
   /// sudo 键：发这台主机存的密码（R66）。这台主机没存密码、没连着时是 null，不显示。
@@ -159,7 +158,7 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
   }
 
   /// 栏落在页面那一层的底色上，快捷键是高一层的键帽（见 [TerminalKeyButton]）。操作按钮是没有底色的图标，
-  /// 和键帽分得开；开着的那个（全屏、分屏、画中画、按键面板）落在主色的圆上（R94）。点按范围不变。
+  /// 和键帽分得开；开着的那个（分屏、按键面板）落在主色的圆上（R94）。点按范围不变。
   @override
   Widget build(BuildContext context) {
     final colors = prism.Theme.of(context).colorScheme;

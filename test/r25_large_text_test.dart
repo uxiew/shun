@@ -165,7 +165,8 @@ void main() {
           where = '设置';
           await tester.tap(homeNavigationEntry(4));
           await tester.pump(const Duration(milliseconds: 500));
-          final settingsList = listAround(find.text('通用'));
+          final settingsList =
+              listAround(find.byKey(const ValueKey('settings-credentials')));
           await scrollThrough(settingsList);
 
           where = '连接记录';

@@ -159,7 +159,24 @@ void main() {
       expect(saved.sftpSyntaxHighlight, isFalse);
     });
 
-    testWidgets('分组顺序：通用 → 终端 → 连接 → 安全 → 数据，连接记录在「连接」里', (tester) async {
+    testWidgets('390dp 设置首屏可直接点凭据、代理、Tailscale、日志', (tester) async {
+      await openSettings(tester);
+      tester.view.physicalSize = const Size(390, 740);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      for (final name in [
+        'credentials',
+        'proxy-profiles',
+        'tailscale-catalog',
+        'app-log'
+      ]) {
+        expect(find.byKey(ValueKey('settings-$name')).hitTestable(),
+            findsOneWidget);
+      }
+    });
+
+    testWidgets('分组顺序：连接 → 通用 → 终端 → 文件与编辑器 → 安全 → 数据，连接记录在「连接」里',
+        (tester) async {
       await openSettings(tester);
       final settings = find.byType(ListView).last;
       double top(String header) => tester
@@ -167,16 +184,15 @@ void main() {
               find.descendant(of: settings, matching: find.text(header)))
           .dy;
 
-      final order = ['通用', '终端', '连接', '安全', '数据'].map(top).toList();
+      final order = ['连接', '通用', '终端', '文件与编辑器', '安全', '数据'].map(top).toList();
       expect(order, orderedEquals([...order]..sort()));
 
       double keyTop(String key) =>
           tester.getTopLeft(find.byKey(ValueKey(key))).dy;
-      // UXR08：改之前散在「外观」「文件」「关于与更新」的，都归到通用；这些旧标题不留。
-      for (final key in ['settings-language', 'settings-sftp-highlight']) {
-        expect(keyTop(key), inExclusiveRange(top('通用'), top('终端')),
-            reason: key);
-      }
+      expect(
+          keyTop('settings-language'), inExclusiveRange(top('通用'), top('终端')));
+      expect(keyTop('settings-sftp-highlight'),
+          inExclusiveRange(top('文件与编辑器'), top('安全')));
       for (final old in ['外观', '文件', '关于与更新', '远程桌面', '插件']) {
         expect(find.descendant(of: settings, matching: find.text(old)),
             findsNothing,
@@ -187,7 +203,7 @@ void main() {
         'settings-app-log',
         'settings-tailscale-catalog',
       ]) {
-        expect(keyTop(key), inExclusiveRange(top('连接'), top('安全')),
+        expect(keyTop(key), inExclusiveRange(top('连接'), top('通用')),
             reason: key);
       }
       expect(keyTop('settings-hidden-hosts'),
@@ -198,14 +214,17 @@ void main() {
       );
     });
 
-    // UIM07：R86 迁到公共分组控件后，迁移前清单里的每一项都还在，上下顺序不变（插件、应用锁、
+    // UIM07：R86 迁到公共分组控件后，按 UX-6 分组核对原有入口（插件、应用锁、
     // 互传只在 Android 上有，桌面测试里看不到，这几项按源码核对，见 evidence/R86.md）。
-    testWidgets('UIM07：迁移前的设置项一项不少，顺序不变', (tester) async {
+    testWidgets('UIM07：设置项一项不少，常用连接项在前', (tester) async {
       await openSettings(tester);
       const before = [
+        'settings-credentials',
+        'settings-proxy-profiles',
+        'settings-tailscale-catalog',
+        'settings-app-log',
         'custom-background-switch',
         'settings-language',
-        'settings-sftp-highlight',
         'settings-terminal-font-size',
         'settings-terminal-font-preview',
         'terminal-fullscreen-swipe',
@@ -214,9 +233,7 @@ void main() {
         'settings-key-haptics',
         'terminal-engine-status',
         'terminal-engine-check',
-        'settings-credentials',
-        'settings-tailscale-catalog',
-        'settings-app-log',
+        'settings-sftp-highlight',
         'settings-allow-sensitive-screenshots',
         'settings-hidden-hosts',
         'settings-known-hosts',

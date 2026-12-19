@@ -30,7 +30,7 @@ Finder _entry(String pane, String path) =>
     _in(pane, find.byKey(ValueKey('sftp-entry-$path')));
 
 Future<void> _open(WidgetTester tester, _Phone phone,
-    {Size size = const Size(412, 892)}) async {
+    {Size size = const Size(412, 892), bool dual = false}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -45,13 +45,18 @@ Future<void> _open(WidgetTester tester, _Phone phone,
     ),
   ));
   await tester.pumpAndSettle();
+  if (dual) {
+    expect(find.byKey(const ValueKey('sftp-right-pane')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sftp-pane-mode-toggle')));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
   testWidgets('窄屏大字：两栏空目录可以切成一栏，页头动作仍可点', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await _open(tester, _Phone(), size: const Size(320, 640));
+    await _open(tester, _Phone(), size: const Size(320, 640), dual: true);
     final toggle = find.byKey(const ValueKey('sftp-pane-mode-toggle'));
     expect(find.byType(EmptyState), findsNWidgets(2));
     expect(toggle.hitTestable(), findsOneWidget);
@@ -66,7 +71,7 @@ void main() {
     final phone = _Phone()
       ..put('/a.txt', 2)
       ..directories.add('/docs');
-    await _open(tester, phone);
+    await _open(tester, phone, dual: true);
     for (final key in [
       'sftp-title-bar',
       'sftp-pane-mode-toggle',
@@ -97,8 +102,6 @@ void main() {
     final handle = tester.ensureSemantics();
     final phone = _Phone()..put('/a.txt', 2);
     await _open(tester, phone);
-    await tester.tap(find.byKey(const ValueKey('sftp-pane-mode-toggle')));
-    await tester.pumpAndSettle();
 
     final row = _entry('sftp-left-pane', '/a.txt');
     expect(
@@ -174,7 +177,7 @@ void main() {
       ..put('/$_longPlain', 5)
       ..directories.add('/$_longDirectory')
       ..put('/s.txt', 5);
-    await _open(tester, phone);
+    await _open(tester, phone, dual: true);
     for (final pane in ['sftp-left-pane', 'sftp-right-pane']) {
       final paneBox = tester.getRect(find.byKey(ValueKey(pane)));
       final row = tester.getRect(_entry(pane, '/$_longName'));
@@ -243,7 +246,7 @@ void main() {
       ..put('/docs/inner.txt', 1)
       ..put('/a.txt', 2)
       ..put('/b.txt', 3);
-    await _open(tester, phone);
+    await _open(tester, phone, dual: true);
 
     await tester.tap(_entry('sftp-left-pane', '/docs'));
     await tester.pumpAndSettle();
@@ -302,7 +305,7 @@ void main() {
       ..directories.add('/target')
       ..put('/big.bin', 4);
     final feed = phone.holdRead('/big.bin');
-    await _open(tester, phone);
+    await _open(tester, phone, dual: true);
 
     await tester.longPress(_entry('sftp-left-pane', '/big.bin'));
     await tester.pumpAndSettle();

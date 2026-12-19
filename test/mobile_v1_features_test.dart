@@ -49,7 +49,10 @@ void main() {
     expect(settings.customBackgroundAlignment, 'bottomRight');
     expect(settings.customBackgroundScope, 'terminal');
     expect(settings.language, 'en');
+    expect(const AppSettings().serverViewMode, 'list');
     expect(AppSettings.fromJson({'serverViewMode': 'invalid'}).serverViewMode,
+        'list');
+    expect(AppSettings.fromJson({'serverViewMode': 'grid'}).serverViewMode,
         'grid');
     expect(settings.toJson()['serverViewMode'], 'tree');
     expect(settings.toJson()['terminalSecureKeyboard'], isTrue);

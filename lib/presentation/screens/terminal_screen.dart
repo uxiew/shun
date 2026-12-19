@@ -84,13 +84,11 @@ const _compactTerminalHeight = 480.0;
 /// 标签条 52dp 加两行快捷键会把终端挤成 0 行，远端还停在旧尺寸（R17 发现的问题 1）。
 const _tightTerminalHeight = 260.0;
 
-/// 标签名最宽多少，超出的显示省略号（读屏照样读全名）。竖屏时标签条只剩 240dp 左右，
-/// 以前「测试环境（本机 Docker）#1」这样的名字一个标签就撑满，× 有一半在外面，
-/// 真机上只剩 23dp 能点，得先滑标签条（UX02）。
-const _tabLabelMaxWidth = 140.0;
-
-Widget _tabLabel(String text) => ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _tabLabelMaxWidth),
+/// 以工具按钮占位后的真实宽度为准。给状态图标、两侧间距和关闭按钮的点击区留位，
+/// 不把 × 裁在可滚区域外；读屏仍念全名。
+Widget _tabLabel(String text, double stripWidth) => ConstrainedBox(
+      constraints:
+          BoxConstraints(maxWidth: (stripWidth - 104).clamp(16.0, 140.0)),
       child: LText(text, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
 
@@ -101,6 +99,7 @@ Color _linkColor(bool connected) => ShunStatusColors.link(connected: connected);
 /// 只换样子：没有描边，底是卡片那一层，当前标签的底和字带主色。
 Widget _tabChip(
   BuildContext context, {
+  required double stripWidth,
   required bool selected,
   required Widget avatar,
   required String label,
@@ -128,7 +127,7 @@ Widget _tabChip(
         .copyWith(color: selected ? colors.primary : colors.onSurfaceVariant),
     deleteIconColor: selected ? colors.primary : colors.onSurfaceVariant,
     avatar: avatar,
-    label: _tabLabel(label),
+    label: _tabLabel(label, stripWidth),
     onPressed: onPressed,
     deleteButtonTooltipMessage: closeTooltip,
     onDeleted: onDeleted,
@@ -416,136 +415,148 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                                 .state++,
                           )),
                       Expanded(
-                        child: ReorderableListView.builder(
-                          scrollController: _tabStrip,
-                          scrollDirection: Axis.horizontal,
-                          // 标签 × 的 48dp 点击区比标签本体往右多伸出几 dp。最后一个标签贴着右边时，
-                          // 那几 dp 被这里的可视区域裁掉，真机上只剩 43dp（UX02）。末尾留出来。
-                          padding: const EdgeInsets.only(left: 14, right: 8),
-                          buildDefaultDragHandles: false,
-                          itemCount: state.tabCount,
-                          onReorderItem: ref
-                              .read(sessionControllerProvider.notifier)
-                              .reorderSessionTab,
-                          itemBuilder: (context, index) {
-                            final host = tabHosts[index];
-                            final occurrence = tabHosts
-                                .take(index + 1)
-                                .where((value) => value.id == host.id)
-                                .length;
-                            final duplicateCount = tabHosts
-                                .where((value) => value.id == host.id)
-                                .length;
-                            if (index >= state.sessions.length) {
-                              final pending = state.pendingConnections[
-                                  index - state.sessions.length];
-                              final failed = pending.phase ==
-                                  PendingConnectionPhase.failed;
-                              final selected =
-                                  state.activePendingId == pending.id;
-                              return Padding(
-                                key: ValueKey(
-                                  'pending-terminal-tab-${pending.id}',
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 2,
-                                  horizontal: 2,
-                                ),
-                                child: _tabAnchor(
-                                  pending.id,
-                                  selected,
-                                  _tabChip(
-                                    context,
-                                    selected: selected,
-                                    avatar: failed
-                                        ? Icon(
-                                            Icons.error_outline,
-                                            size: 17,
-                                            color: prism.Theme.of(context)
-                                                .colorScheme
-                                                .error,
-                                          )
-                                        : const SizedBox.square(
-                                            dimension: 14,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
+                        child: LayoutBuilder(
+                            builder: (context, strip) =>
+                                ReorderableListView.builder(
+                                  scrollController: _tabStrip,
+                                  scrollDirection: Axis.horizontal,
+                                  // 标签 × 的 48dp 点击区比标签本体往右多伸出几 dp。最后一个标签贴着右边时，
+                                  // 那几 dp 被这里的可视区域裁掉，真机上只剩 43dp（UX02）。末尾留出来。
+                                  padding:
+                                      const EdgeInsets.only(left: 14, right: 8),
+                                  buildDefaultDragHandles: false,
+                                  itemCount: state.tabCount,
+                                  onReorderItem: ref
+                                      .read(sessionControllerProvider.notifier)
+                                      .reorderSessionTab,
+                                  itemBuilder: (context, index) {
+                                    final host = tabHosts[index];
+                                    final occurrence = tabHosts
+                                        .take(index + 1)
+                                        .where((value) => value.id == host.id)
+                                        .length;
+                                    final duplicateCount = tabHosts
+                                        .where((value) => value.id == host.id)
+                                        .length;
+                                    if (index >= state.sessions.length) {
+                                      final pending = state.pendingConnections[
+                                          index - state.sessions.length];
+                                      final failed = pending.phase ==
+                                          PendingConnectionPhase.failed;
+                                      final selected =
+                                          state.activePendingId == pending.id;
+                                      return Padding(
+                                        key: ValueKey(
+                                          'pending-terminal-tab-${pending.id}',
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 2,
+                                          horizontal: 2,
+                                        ),
+                                        child: _tabAnchor(
+                                          pending.id,
+                                          selected,
+                                          _tabChip(
+                                            context,
+                                            stripWidth: strip.maxWidth,
+                                            selected: selected,
+                                            avatar: failed
+                                                ? Icon(
+                                                    Icons.error_outline,
+                                                    size: 17,
+                                                    color:
+                                                        prism.Theme.of(context)
+                                                            .colorScheme
+                                                            .error,
+                                                  )
+                                                : const SizedBox.square(
+                                                    dimension: 14,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                                  ),
+                                            label: duplicateCount > 1
+                                                ? '${host.label} #$occurrence'
+                                                : host.label,
+                                            onPressed: () => ref
+                                                .read(
+                                                  sessionControllerProvider
+                                                      .notifier,
+                                                )
+                                                .activate(index),
+                                            // 默认读「删除」，读屏用户会以为要删主机（UX02 真机上查出来的）。
+                                            closeTooltip: localized(
+                                              '关闭标签“${host.label}”',
                                             ),
+                                            onDeleted: failed
+                                                ? () => ref
+                                                    .read(
+                                                      sessionControllerProvider
+                                                          .notifier,
+                                                    )
+                                                    .dismissPending(pending.id)
+                                                : null,
                                           ),
-                                    label: duplicateCount > 1
-                                        ? '${host.label} #$occurrence'
-                                        : host.label,
-                                    onPressed: () => ref
-                                        .read(
-                                          sessionControllerProvider.notifier,
-                                        )
-                                        .activate(index),
-                                    // 默认读「删除」，读屏用户会以为要删主机（UX02 真机上查出来的）。
-                                    closeTooltip: localized(
-                                      '关闭标签“${host.label}”',
-                                    ),
-                                    onDeleted: failed
-                                        ? () => ref
-                                            .read(
-                                              sessionControllerProvider
-                                                  .notifier,
-                                            )
-                                            .dismissPending(pending.id)
-                                        : null,
-                                  ),
-                                ),
-                              );
-                            }
-                            final session = state.sessions[index];
-                            final selected = state.activePendingId == null &&
-                                state.activeIndex == index;
-                            return ReorderableDelayedDragStartListener(
-                              key: ValueKey('terminal-tab-${session.id}'),
-                              index: index,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 2,
-                                  horizontal: 2,
-                                ),
-                                child: _tabAnchor(
-                                  session.id,
-                                  selected,
-                                  _tabChip(
-                                    context,
-                                    selected: selected,
-                                    // 读屏也要知道断没断：绿点、橙色叹号只靠眼睛看（UX02）。
-                                    avatar: Icon(
-                                      session.connected
-                                          ? Icons.circle
-                                          : Icons.error_outline,
-                                      size: session.connected ? 10 : 16,
-                                      color: _linkColor(session.connected),
-                                      semanticLabel: session.connected
-                                          ? null
-                                          : localized('已断开'),
-                                    ),
-                                    // 默认引擎不标；用设置里选的实验引擎开的标签标出来，
-                                    // 改了设置以后哪个标签用的是哪个引擎一眼能看出来。
-                                    // 插件主机的标签标出插件名（X12）：一眼看出这个标签由哪个插件承载。
-                                    label:
-                                        '${duplicateCount > 1 ? '${session.host.label} #$occurrence' : session.host.label}'
-                                        '${session.host.protocol == HostProtocol.plugin && session.plugin != null ? ' · ${session.plugin!.protocol}' : ''}'
-                                        '${session.terminal.engine == terminalEngineName ? '' : ' · ${session.terminal.engine}'}',
-                                    onPressed: () => ref
-                                        .read(
-                                          sessionControllerProvider.notifier,
-                                        )
-                                        .activate(index),
-                                    closeTooltip: localized(
-                                      '关闭标签“${session.host.label}”',
-                                    ),
-                                    onDeleted: () =>
-                                        _confirmClose(index, session),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                                        ),
+                                      );
+                                    }
+                                    final session = state.sessions[index];
+                                    final selected =
+                                        state.activePendingId == null &&
+                                            state.activeIndex == index;
+                                    return ReorderableDelayedDragStartListener(
+                                      key: ValueKey(
+                                          'terminal-tab-${session.id}'),
+                                      index: index,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 2,
+                                          horizontal: 2,
+                                        ),
+                                        child: _tabAnchor(
+                                          session.id,
+                                          selected,
+                                          _tabChip(
+                                            context,
+                                            stripWidth: strip.maxWidth,
+                                            selected: selected,
+                                            // 读屏也要知道断没断：绿点、橙色叹号只靠眼睛看（UX02）。
+                                            avatar: Icon(
+                                              session.connected
+                                                  ? Icons.circle
+                                                  : Icons.error_outline,
+                                              size: session.connected ? 10 : 16,
+                                              color:
+                                                  _linkColor(session.connected),
+                                              semanticLabel: session.connected
+                                                  ? null
+                                                  : localized('已断开'),
+                                            ),
+                                            // 默认引擎不标；用设置里选的实验引擎开的标签标出来，
+                                            // 改了设置以后哪个标签用的是哪个引擎一眼能看出来。
+                                            // 插件主机的标签标出插件名（X12）：一眼看出这个标签由哪个插件承载。
+                                            label:
+                                                '${duplicateCount > 1 ? '${session.host.label} #$occurrence' : session.host.label}'
+                                                '${session.host.protocol == HostProtocol.plugin && session.plugin != null ? ' · ${session.plugin!.protocol}' : ''}'
+                                                '${session.terminal.engine == terminalEngineName ? '' : ' · ${session.terminal.engine}'}',
+                                            onPressed: () => ref
+                                                .read(
+                                                  sessionControllerProvider
+                                                      .notifier,
+                                                )
+                                                .activate(index),
+                                            closeTooltip: localized(
+                                              '关闭标签“${session.host.label}”',
+                                            ),
+                                            onDeleted: () =>
+                                                _confirmClose(index, session),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                )),
                       ),
                       ShunBarButton(
                           key: const ValueKey('terminal-new-tab'),

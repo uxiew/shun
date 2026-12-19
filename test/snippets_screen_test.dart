@@ -122,8 +122,9 @@ void main() {
     String? clipboard;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData')
+      if (call.method == 'Clipboard.setData') {
         clipboard = (call.arguments as Map)['text'];
+      }
       return null;
     });
     addTearDown(() =>

@@ -202,7 +202,7 @@ void main() {
         List<HostProfile> hosts = const [],
         SessionState sessions = const SessionState(),
         String? backgroundScope,
-        String viewMode = 'grid',
+        String viewMode = 'list',
         List<CatalogCache> catalogs = const [],
         double textScale = 1,
         SshService? ssh,
@@ -820,9 +820,14 @@ void main() {
         await save(tester, 'connections-populated-412x892-zh-s1');
       });
 
+      testWidgets('连接首页：会话状态', skip: skip != null, (tester) async {
+        await pumpPage(tester, const HomeShell(),
+            height: 892, hosts: uiGalleryHosts, sessions: uiGallerySessions());
+        await save(tester, 'connections-sessions-412x892-zh-s1');
+      });
+
       // R87 连接首页：列表、树形两种视图，带两个 Tailscale 来源（见 uiGalleryCatalogs）。
-      // 网格视图就是上面的 connections-populated。
-      for (final view in const ['list', 'tree']) {
+      for (final view in const ['list', 'grid', 'tree']) {
         testWidgets('连接首页：$view 视图和 Tailscale 分节', skip: skip != null,
             (tester) async {
           await pumpPage(tester, const HomeShell(),
@@ -919,6 +924,14 @@ void main() {
         await settle(tester);
         expect(find.byType(GhosttyTerminalView), findsOneWidget);
         await save(tester, 'terminal-active-412x892-zh-s1');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+        await settle(tester);
+        expect(
+            find.byKey(const ValueKey('terminal-action-paste')).hitTestable(),
+            findsOneWidget);
+        await save(tester, 'terminal-keyboard-412x892-zh-s1');
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await settle(tester);
 
         await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
         await settle(tester);
@@ -1121,6 +1134,9 @@ void main() {
       // R83：同一个语义主题下的外观设置、弹层和自定义背景。
       testWidgets('设置页：外观与主题选择面板', skip: skip != null, (tester) async {
         await pumpPage(tester, const SettingsScreen(), height: 892);
+        await save(tester, 'settings-first-412x892-zh-s1');
+        await tester.ensureVisible(find.text('界面主题'));
+        await settle(tester);
         await save(tester, 'settings-appearance-412x892-zh-s1');
         await tester.tap(find.text('界面主题'));
         await save(tester, 'theme-picker-412x892-zh-s1');

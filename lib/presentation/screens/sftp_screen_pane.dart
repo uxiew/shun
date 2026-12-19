@@ -236,47 +236,56 @@ class _SftpPaneState extends State<_SftpPane> {
                     ),
                   ),
                 ),
-              Wrap(alignment: WrapAlignment.spaceEvenly, children: [
-                _toolbar(Icons.arrow_upward, '上级',
-                    !localReady || path == service.rootPath ? null : _up),
-                _toolbar(Icons.refresh, '刷新',
-                    _loading || !localReady ? null : refresh),
-                _toolbar(
-                    service.isLocal ? Icons.add_to_photos : Icons.upload_file,
-                    service.isLocal ? '导入其他手机文件' : '上传文件',
-                    localReady && _transfer == null ? _importFile : null),
-                if (!widget.single && compact)
-                  prism.PopupAnchor(
-                    targetBuilder: (open) =>
-                        _toolbar(Icons.more_horiz, '更多操作', open),
-                    popupBuilder: (_) => prism.PopupMenu(items: [
-                      if (widget.onOpenInTerminal != null && !_loading)
-                        prism.PopupMenuItem(
-                            label: localized('在终端中打开当前目录'),
-                            onPressed: () => widget.onOpenInTerminal!(path)),
-                      if (localReady)
-                        prism.PopupMenuItem(
-                            label: localized('新建目录'), onPressed: _mkdir),
-                      if (mountable != null && !mountable.usesAppDocuments)
-                        prism.PopupMenuItem(
-                            label: localized(
-                                mountable.isMounted ? '更换挂载目录' : '挂载手机目录'),
-                            onPressed: _mountPhoneDirectory),
-                    ]),
-                  )
-                else ...[
-                  if (widget.onOpenInTerminal != null)
-                    _toolbar(Icons.terminal_outlined, '在终端中打开当前目录',
-                        _loading ? null : () => widget.onOpenInTerminal!(path)),
-                  if (mountable != null && !mountable.usesAppDocuments)
+              SizedBox(
+                  width: double.infinity,
+                  child: Wrap(alignment: WrapAlignment.spaceEvenly, children: [
+                    _toolbar(Icons.arrow_upward, '上级',
+                        !localReady || path == service.rootPath ? null : _up),
+                    _toolbar(Icons.refresh, '刷新',
+                        _loading || !localReady ? null : refresh),
                     _toolbar(
-                        Icons.folder_open_outlined,
-                        mountable.isMounted ? '更换挂载目录' : '挂载手机目录',
-                        _mountPhoneDirectory),
-                  _toolbar(Icons.create_new_folder_outlined, '新建',
-                      localReady ? _mkdir : null),
-                ],
-              ]),
+                        service.isLocal
+                            ? Icons.add_to_photos
+                            : Icons.upload_file,
+                        service.isLocal ? '导入其他手机文件' : '上传文件',
+                        localReady && _transfer == null ? _importFile : null),
+                    if (!widget.single && compact)
+                      prism.PopupAnchor(
+                        targetBuilder: (open) =>
+                            _toolbar(Icons.more_horiz, '更多操作', open),
+                        popupBuilder: (_) => prism.PopupMenu(items: [
+                          if (widget.onOpenInTerminal != null && !_loading)
+                            prism.PopupMenuItem(
+                                label: localized('在终端中打开当前目录'),
+                                onPressed: () =>
+                                    widget.onOpenInTerminal!(path)),
+                          if (localReady)
+                            prism.PopupMenuItem(
+                                label: localized('新建目录'), onPressed: _mkdir),
+                          if (mountable != null && !mountable.usesAppDocuments)
+                            prism.PopupMenuItem(
+                                label: localized(
+                                    mountable.isMounted ? '更换挂载目录' : '挂载手机目录'),
+                                onPressed: _mountPhoneDirectory),
+                        ]),
+                      )
+                    else ...[
+                      if (widget.onOpenInTerminal != null)
+                        _toolbar(
+                            Icons.terminal_outlined,
+                            '在终端中打开当前目录',
+                            _loading
+                                ? null
+                                : () => widget.onOpenInTerminal!(path)),
+                      if (mountable != null && !mountable.usesAppDocuments)
+                        _toolbar(
+                            Icons.folder_open_outlined,
+                            mountable.isMounted ? '更换挂载目录' : '挂载手机目录',
+                            _mountPhoneDirectory),
+                      _toolbar(Icons.create_new_folder_outlined, '新建',
+                          localReady ? _mkdir : null),
+                    ],
+                  ])),
               if (_loading) const LinearProgressIndicator(minHeight: 2),
               ValueListenableBuilder<FileSelection?>(
                   valueListenable: widget.clipboard,
@@ -506,8 +515,9 @@ class _SftpPaneState extends State<_SftpPane> {
       );
 
   Widget _toolbar(IconData icon, String tooltip, VoidCallback? onPressed) =>
-      SizedBox.square(
-          dimension: 48,
+      SizedBox(
+          width: widget.single ? 48 : 44,
+          height: 48,
           child: ShunBarButton(
             tooltip: localized(tooltip),
             onPressed: onPressed,
