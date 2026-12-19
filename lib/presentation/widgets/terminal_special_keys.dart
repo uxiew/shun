@@ -87,7 +87,7 @@ class TerminalSpecialKeys extends ConsumerStatefulWidget {
   /// 按钮放不下时），平时在终端页标签条上；不占操作按钮那一行的位置。为 null 时不显示。
   final VoidCallback? onCopyScreen;
 
-  /// 「性能监控」：和「复制屏幕文字」一样平时在标签条右上角，这里只在「更多」里（所有者 11-01）。
+  /// 「服务器面板」与标签条共用同一目标，分屏时跟随输入格。
   /// 进程、tmux、Docker 这些都在它打开的面板里。为 null 时不显示（不是 SSH、或者断开了）。
   final VoidCallback? onPerformanceMonitor;
 
@@ -372,8 +372,8 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
       if (widget.onPerformanceMonitor != null)
         (
           'performance-monitor',
-          '性能监控',
-          Icons.monitor_heart_outlined,
+          '服务器面板',
+          Icons.dashboard_customize_outlined,
           widget.onPerformanceMonitor
         ),
       ('port-forward', '端口转发', Icons.swap_horiz, widget.onPortForward),
@@ -410,6 +410,9 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
               ShunListRow(
                   key: ValueKey('terminal-action-$id'),
                   title: label,
+                  subtitle: id == 'performance-monitor'
+                      ? '概览 · tmux · Docker · 服务'
+                      : null,
                   leading: Icon(icon,
                       key: id == 'copy-screen'
                           ? const ValueKey('terminal-copy-screen')

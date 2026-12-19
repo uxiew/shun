@@ -107,6 +107,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('管理 tmux 只允许借同一台主机的 SSH 标签', (tester) async {
+    await open(tester, [tab('a', ssh: true)]);
+    controller.menu = const TransportMenu(
+      current: TabTransport.ssh,
+      switchTo: TransportSwitchOption(from: TabTransport.ssh, inPlace: false),
+      hostDefault: TabTransport.ssh,
+    );
+    await openMenu(tester);
+    expect(key('transport-manage-tmux'), findsOneWidget);
+    expect(key('transport-pick-tmux'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('徽标写当前方式；菜单写主机、普通 shell、状态，普通标签是另开一个；不说切网不断', (tester) async {
     await open(tester, [tab('a')]);
     expect(
@@ -119,6 +132,7 @@ void main() {
       hostDefault: TabTransport.ssh,
     );
     await openMenu(tester);
+    expect(key('transport-manage-tmux'), findsNothing);
     expect(find.text('box · SSH'), findsOneWidget);
     expect(find.text('ops@box.example.com:22'), findsOneWidget);
     expect(find.textContaining('普通 shell：跟着这条连接走'), findsOneWidget);

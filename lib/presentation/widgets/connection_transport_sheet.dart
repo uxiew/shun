@@ -21,6 +21,7 @@ import '../../infrastructure/tmux/tmux_protocol.dart';
 import '../../infrastructure/tmux/tmux_service.dart';
 import '../ui/components.dart';
 import 'connection_prompts.dart';
+import 'system_management/server_panel_sheet.dart';
 
 /// 标签条右侧的连接方式徽标（R42）：当前标签走 SSH 还是 Mosh，点开是「连接方式」菜单。
 /// Telnet、第三方插件标签不显示。
@@ -146,6 +147,18 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
                     if (menu.setDefault case final option?)
                       _defaultTile(session, option),
                     _tmuxTile(session, state),
+                    if (_sshTabOnSameHost(state, session) case final via?)
+                      ShunListRow(
+                          key: const ValueKey('transport-manage-tmux'),
+                          title: '管理 tmux 会话',
+                          leading:
+                              const Icon(Icons.dashboard_customize_outlined),
+                          onTap: () {
+                            final nav = Navigator.of(context);
+                            nav.pop();
+                            unawaited(showServerPanel(nav.context, ref, via,
+                                initialTabIndex: 2));
+                          }),
                   ],
                 );
               },
@@ -406,7 +419,7 @@ class _Facts extends StatelessWidget {
 
 /// 只读的 tmux 会话选择（R42 「选会话」）。只查默认 socket（或这个标签正附着的那个），不启动 server、
 /// 不新建、不结束；选了就按完整目标在新标签里附着，远端核对不过就停。要新建、结束、换 socket，
-/// 到「性能监控 → tmux」。
+/// 从连接方式菜单直接进 tmux 管理。
 class TmuxPickerSheet extends ConsumerStatefulWidget {
   const TmuxPickerSheet({super.key, required this.session});
 
@@ -462,7 +475,7 @@ class _TmuxPickerSheetState extends ConsumerState<TmuxPickerSheet> {
             ),
             LText(
               '${widget.session.host.username}@${tmuxHostKeyOf(widget.session)} · ${_socket.describe()}。'
-              '只读列出；要新建、结束或换 socket，用「性能监控 → tmux」。',
+              '只读列出，不新建会话。',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),

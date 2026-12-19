@@ -559,10 +559,10 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                           key: const ValueKey(
                             'terminal-performance-monitor',
                           ),
-                          tooltip: localized('性能监控'),
+                          tooltip: localized('服务器面板 · 概览 · tmux · Docker · 服务'),
                           style: ShunBarButton.styleOf(context),
                           onPressed: _performanceMonitorFor(inputSession),
-                          icon: const Icon(Icons.monitor_heart_outlined),
+                          icon: const Icon(Icons.dashboard_customize_outlined),
                         ),
                       const SizedBox(width: 4),
                     ],

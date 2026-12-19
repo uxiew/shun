@@ -31,7 +31,7 @@ void main() {
         keyboardInteractive: null,
       )..connected = false;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {int initialTabIndex = 0}) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -56,6 +56,7 @@ void main() {
         home: Scaffold(
           body: ServerPanelSheet(
             session: tab(),
+            initialTabIndex: initialTabIndex,
             snippets: const [],
             onOpenTerminal: (_, __) async {},
             onOpenSftp: (_) {},
@@ -85,6 +86,14 @@ void main() {
       find.byKey(const ValueKey('server-panel-tabs')),
     );
     expect(bar.isScrollable, isTrue, reason: 'tab 多了 tab 条自己能滑');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('管理 tmux 从第三页打开，不显示概览刷新键', (tester) async {
+    await open(tester, initialTabIndex: 2);
+    await settlePage(tester);
+    expect(find.byType(TmuxManagerPanel), findsOneWidget);
+    expect(find.byKey(const ValueKey('server-panel-refresh')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

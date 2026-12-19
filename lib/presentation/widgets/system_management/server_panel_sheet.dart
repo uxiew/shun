@@ -23,12 +23,15 @@ import 'server_overview_panel.dart';
 import 'service_manager_panel.dart';
 import 'tmux_manager_panel.dart';
 
-/// 打开性能监控面板。终端右上角、快捷栏「更多」、主机 ⋮ 菜单都走这里（R68），打开的是同一个面板。
+/// 打开服务器面板。终端右上角、快捷栏「更多」、主机 ⋮ 菜单都走这里（R68），打开的是同一个面板。
 Future<void> showServerPanel(
   BuildContext context,
   WidgetRef ref,
-  ActiveTerminalSession session,
-) {
+  ActiveTerminalSession session, {
+  int initialTabIndex = 0,
+}) {
+  // 连接方式菜单会立即退出；后续面板回调不能借用已卸载的菜单 ref。
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
   return showModalBottomSheet<void>(
     context: context,
@@ -37,10 +40,12 @@ Future<void> showServerPanel(
     backgroundColor: Colors.transparent,
     builder: (_) => ServerPanelSheet(
       session: session,
-      snippets: ref.read(vaultControllerProvider).data?.snippets ?? const [],
+      initialTabIndex: initialTabIndex,
+      snippets:
+          container.read(vaultControllerProvider).data?.snippets ?? const [],
       onOpenTerminal: (label, command) async {
         try {
-          await ref
+          await container
               .read(sessionControllerProvider.notifier)
               .openManagedTerminal(session, label: label, command: command);
         } catch (error) {
@@ -50,26 +55,28 @@ Future<void> showServerPanel(
         }
       },
       onOpenSftp: (filePath) {
-        ref.read(sftpNavigationRequestProvider.notifier).state =
+        container.read(sftpNavigationRequestProvider.notifier).state =
             SftpNavigationRequest(sessionId: session.id, filePath: filePath);
-        ref.read(homeTabProvider.notifier).state = 2;
+        container.read(homeTabProvider.notifier).state = 2;
       },
     ),
   );
 }
 
-/// 一台机器的性能监控面板（R68，所有者 11-01）：顶部 tab 能点也能左右滑。
+/// 一台机器的服务器面板（R68，所有者 11-01）：顶部 tab 能点也能左右滑。
 /// 以前分成「性能监控」和「系统管理」两个面板、两个入口，看同一台机器要来回开。
 class ServerPanelSheet extends ConsumerStatefulWidget {
   const ServerPanelSheet({
     super.key,
     required this.session,
+    this.initialTabIndex = 0,
     required this.snippets,
     required this.onOpenTerminal,
     required this.onOpenSftp,
   });
 
   final ActiveTerminalSession session;
+  final int initialTabIndex;
   final List<CommandSnippet> snippets;
   final Future<void> Function(String label, String command) onOpenTerminal;
   final ValueChanged<String> onOpenSftp;
@@ -87,7 +94,10 @@ class _ServerPanelSheetState extends ConsumerState<ServerPanelSheet>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 6, vsync: this);
+    _tabs = TabController(
+        length: 6,
+        initialIndex: widget.initialTabIndex.clamp(0, 5),
+        vsync: this);
     _monitor = widget.session.monitor ??= SessionMonitor(widget.session);
     _monitor.start();
   }

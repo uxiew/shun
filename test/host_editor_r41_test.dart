@@ -377,7 +377,7 @@ void main() {
     await open(tester, host: ssh());
     final note = await typeHint(tester);
     expect(note, contains('重新连接得到的是一个新 shell，不是原来那个'));
-    expect(note, contains('「性能监控 → tmux」'));
+    expect(note, contains('「服务器面板 → tmux」'));
     expect(note, contains('只是这台手机上的历史'));
     expect(note, contains('不新建、不附着'));
     expect(note, isNot(contains('恢复原')));
