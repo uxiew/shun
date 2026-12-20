@@ -534,9 +534,9 @@ void main() {
               matching: secret),
           findsOneWidget);
       final input =
-          find.descendant(of: secret, matching: find.byType(TextField));
+          find.descendant(of: secret, matching: find.byType(EditableText));
       void check(bool obscure) {
-        final field = tester.widget<TextField>(input);
+        final field = tester.widget<EditableText>(input);
         expect(field.obscureText, obscure);
         expect(field.enableSuggestions, isFalse);
         expect(field.autocorrect, isFalse);
@@ -549,8 +549,8 @@ void main() {
       await tester.tap(find.byTooltip('显示密码'));
       await tester.pumpAndSettle();
       check(false);
-      expect(
-          tester.widget<TextField>(input).controller!.text, 'test passphrase');
+      expect(tester.widget<EditableText>(input).controller.text,
+          'test passphrase');
       await tester.tap(find.byTooltip('隐藏密码'));
       await tester.pumpAndSettle();
       check(true);

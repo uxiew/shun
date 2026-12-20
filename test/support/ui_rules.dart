@@ -108,6 +108,7 @@ const _transparentCalls = {'', 'localized'};
 /// 这些调用里的字是点了才看到、或者只闪一下的，不算常驻。
 const _transientCalls = {
   'AlertDialog',
+  'ShunAlertDialog',
   'SimpleDialog',
   'SnackBar',
   'showHint',
@@ -322,7 +323,7 @@ class UiCatalog {
     for (final (start, end) in cls.bodies) {
       final body = cls.source.blanked.substring(start, end);
       if (RegExp(
-              r'\b(?:Scaffold|AlertDialog|Dialog|SimpleDialog|BottomSheet)\(|'
+              r'\b(?:Scaffold|ShunSubPage|AlertDialog|ShunAlertDialog|Dialog|SimpleDialog|BottomSheet)\(|'
               r'\bshow\w*(?:Dialog|Sheet)\b')
           .hasMatch(body)) {
         return false;

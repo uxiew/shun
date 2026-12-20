@@ -1,3 +1,4 @@
+import 'dart:ui' show Tristate;
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,7 +114,8 @@ void main() {
     expect(r.service.calls, isEmpty);
 
     await openKill();
-    await tester.tap(find.widgetWithText(FilledButton, '结束会话'));
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('结束会话')));
     await tester.pumpAndSettle();
     expect(r.service.calls.single, r'kill $0 70');
   });
@@ -163,11 +165,8 @@ void main() {
       ),
     );
     expect(find.textContaining('这里不提供附着、新建和结束'), findsOneWidget);
-    expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, '新建'))
-            .onPressed,
-        isNull);
+    expect(tester.getSemantics(find.text('新建')).flagsCollection.isEnabled,
+        Tristate.isFalse);
   });
 
   testWidgets('输出不可信：只说明，不列会话、不给操作', (tester) async {

@@ -220,7 +220,8 @@ void main() {
     expect(commands, isEmpty);
     await tester.tap(find.byKey(const ValueKey('ai-command-execute')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '执行').last);
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('执行')));
     await tester.pumpAndSettle();
     expect(commands, [('pwd', true)]);
     expect(requests, 0);

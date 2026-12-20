@@ -235,7 +235,8 @@ void main() {
       await open(tester);
       await tester.enterText(field('WebDAV 地址'), 'https://dav.example.com/x');
       await tester.enterText(field('用户名'), 'me');
-      await tester.enterText(field('主密码'), _master);
+      await tester.enterText(
+          find.byKey(const ValueKey('cloud-master-password')), _master);
       await leave(tester);
 
       expect(find.text('launcher'), findsOneWidget);
@@ -257,7 +258,8 @@ void main() {
       await configure();
       await open(tester);
       await tester.enterText(field('WebDAV 地址'), 'https://dav.example.com/y');
-      await tester.enterText(field('主密码'), 'short');
+      await tester.enterText(
+          find.byKey(const ValueKey('cloud-master-password')), 'short');
       await leave(tester);
 
       expect(

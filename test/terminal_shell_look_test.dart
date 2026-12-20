@@ -130,11 +130,18 @@ void main() {
       'terminal-performance-monitor'
     ]) {
       final finder = find.byKey(ValueKey(key));
-      final button = tester.widget<IconButton>(find.descendant(
-          of: finder, matching: find.byType(IconButton), matchRoot: true));
-      expect(button.style!.shape!.resolve(const {}), isA<CircleBorder>(),
-          reason: key);
-      expect(button.style!.backgroundColor!.resolve(const {})!.a, 1.0);
+      if (key == 'terminal-performance-monitor') {
+        final button = tester.widget<IconButton>(finder);
+        expect(button.style!.shape!.resolve(const {}), isA<CircleBorder>(),
+            reason: key);
+        expect(button.style!.backgroundColor!.resolve(const {})!.a, 1.0);
+      } else {
+        final surface = tester.widget<prism.PressSurface>(find.descendant(
+            of: finder, matching: find.byType(prism.PressSurface)));
+        expect(surface.shape, prism.AppShape.full);
+        expect(surface.fill.a, 1.0);
+        expect(surface.look, prism.PressLook.tint);
+      }
       final size = tester.getSize(finder);
       expect(size.width, greaterThanOrEqualTo(48), reason: key);
       expect(size.height, greaterThanOrEqualTo(48), reason: key);

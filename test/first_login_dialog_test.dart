@@ -161,7 +161,7 @@ void main() {
         expect(password().autocorrect, isFalse);
         await tester.tap(find.descendant(
             of: find.byKey(const ValueKey('first-login-password')),
-            matching: find.byType(IconButton)));
+            matching: find.byTooltip(obscured ? '显示密码' : '隐藏密码')));
         await tester.pump();
       }
       // 点「凭据」：选中跟着换过去，原来那段报未选中（分段只认初始值时这里会错）。

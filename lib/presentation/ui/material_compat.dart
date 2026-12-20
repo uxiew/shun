@@ -61,14 +61,19 @@ ThemeData _build(ShunUiTheme ui, {required bool reduceMotion}) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: card,
-      border: OutlineInputBorder(
-        borderRadius: prism.AppRadius.md,
-        borderSide: BorderSide(color: colors.outline),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: prism.AppRadius.md,
-        borderSide: BorderSide(color: colors.outline),
-      ),
+      border: const ShapedInputBorder(
+          shape: prism.AppShape.md, borderSide: BorderSide.none),
+      enabledBorder: const ShapedInputBorder(
+          shape: prism.AppShape.md, borderSide: BorderSide.none),
+      focusedBorder: ShapedInputBorder(
+          shape: prism.AppShape.md,
+          borderSide: BorderSide(color: colors.primary, width: 2)),
+      errorBorder: ShapedInputBorder(
+          shape: prism.AppShape.md,
+          borderSide: BorderSide(color: colors.error, width: 2)),
+      focusedErrorBorder: ShapedInputBorder(
+          shape: prism.AppShape.md,
+          borderSide: BorderSide(color: colors.error, width: 2)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: sheet,

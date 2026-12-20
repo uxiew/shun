@@ -23,5 +23,6 @@ const prismTestDelegates = <LocalizationsDelegate<Object>>[
 Widget prismTestBuilder(BuildContext context, Widget? child) =>
     prism.MeasureScope(
       measure: prism.Measure.of(context, 1),
-      child: child!,
+      child: prism.ViewScope(
+          size: MediaQuery.sizeOf(context), isMobile: true, child: child!),
     );

@@ -337,8 +337,16 @@ void main() {
       expect(find.textContaining('uptime'), findsOneWidget);
       expect(find.text('db'), findsOneWidget); // 凭据不沿用
       expect(find.text('ci'), findsOneWidget); // 私钥要重新导入
-      expect(find.widgetWithText(FilledButton, '合并'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, '替换'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('vault-import-merge')),
+              matching: find.text('合并')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('vault-import-replace')),
+              matching: find.text('替换')),
+          findsOneWidget);
 
       expect(await pick(tester, plan, const ValueKey('vault-import-merge')),
           VaultImportMode.merge);
@@ -351,7 +359,11 @@ void main() {
     testWidgets('没有本机独有条目：只有取消和导入，没有替换', (tester) async {
       final same = planVaultImport(localVault(), localVault());
       await pick(tester, same, null);
-      expect(find.widgetWithText(FilledButton, '确认恢复'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('vault-import-merge')),
+              matching: find.text('确认恢复')),
+          findsOneWidget);
       expect(find.byKey(const ValueKey('vault-import-replace')), findsNothing);
     });
 
@@ -364,8 +376,16 @@ void main() {
             'will be updated from the backup.'),
         findsOneWidget,
       );
-      expect(find.widgetWithText(FilledButton, 'Merge'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Replace'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('vault-import-merge')),
+              matching: find.text('Merge')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('vault-import-replace')),
+              matching: find.text('Replace')),
+          findsOneWidget);
       expect(find.text('db'), findsOneWidget);
       expect(
         ShunLocalizations.text('恢复完成（合并）：新增主机 1 台，更新主机 2 台，本机独有的主机保留：1'),

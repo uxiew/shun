@@ -175,10 +175,12 @@ void main() {
         p.AppShape.md.copyWith(side: BorderSide(color: colors.outlineVariant)),
       );
       final input = material.inputDecorationTheme;
-      expect(
-          (input.border! as OutlineInputBorder).borderRadius, p.AppRadius.md);
-      expect((input.enabledBorder! as OutlineInputBorder).borderRadius,
-          p.AppRadius.md);
+      expect((input.border! as ShapedInputBorder).shape, p.AppShape.md);
+      expect((input.enabledBorder! as ShapedInputBorder).shape, p.AppShape.md);
+      expect(input.enabledBorder!.borderSide, BorderSide.none);
+      expect(input.focusedBorder!.borderSide,
+          BorderSide(color: colors.primary, width: 2));
+      expect(input.errorBorder!.borderSide.color, colors.error);
       expect(input.fillColor, p.SurfaceLevel.card.colorOf(colors));
       expect(material.dialogTheme.shape, p.AppShape.all(p.AppCorner.alert));
       expect(material.bottomSheetTheme.shape, p.AppShape.top(p.AppCorner.xxl));

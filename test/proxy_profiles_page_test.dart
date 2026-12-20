@@ -417,7 +417,7 @@ void main() {
         expect(field().autocorrect, isFalse);
         await tester.tap(find.descendant(
             of: find.byKey(const ValueKey('proxy-password')),
-            matching: find.byType(IconButton)));
+            matching: find.byTooltip(obscured ? '显示密码' : '隐藏密码')));
         await tester.pump();
       }
     });

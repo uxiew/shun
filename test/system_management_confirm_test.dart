@@ -42,7 +42,8 @@ void main() {
     await tester.tap(find.byTooltip('重启').first);
     await tester.pumpAndSettle();
     expect(find.text('重启服务？'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '重启'));
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('重启')));
     await tester.pumpAndSettle();
     expect(service.actions, [('ssh.service', RemoteServiceAction.restart)]);
 

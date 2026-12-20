@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 import 'dart:io' hide ProcessSignal;
 import 'dart:typed_data';
 
@@ -344,9 +345,12 @@ void portForwards(
       await show(tester, tab, const []);
       expect(find.byKey(const ValueKey('port-forward-disconnected')),
           findsOneWidget);
-      final start = tester.widget<FilledButton>(find.ancestor(
-          of: find.text('启动'), matching: find.byType(FilledButton)));
-      expect(start.onPressed, isNull);
+      expect(
+          tester
+              .getSemantics(find.byKey(const ValueKey('port-forward-start')))
+              .flagsCollection
+              .isEnabled,
+          Tristate.isFalse);
     });
 
     testWidgets('已停止的单独一节：写主机和停止原因', (tester) async {
@@ -464,9 +468,9 @@ void monitorAndSystem(
       await tester.pump();
       expect(
           find.byKey(const ValueKey('monitor-disconnected')), findsOneWidget);
-      final refresh = tester
-          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.refresh));
-      expect(refresh.onPressed, isNull);
+      final refresh = find.byKey(const ValueKey('server-panel-refresh'));
+      expect(tester.getSemantics(refresh).flagsCollection.isEnabled,
+          Tristate.isFalse);
       expect(find.byKey(const ValueKey('system-management-disconnected')),
           findsNothing,
           reason: '概览留着断开前的数，有自己的提示，不变灰');

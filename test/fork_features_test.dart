@@ -168,7 +168,7 @@ void main() {
     final requests = await launchAndVisitSettings(tester);
     await openCloudBackup(tester);
     await tester.enterText(
-      find.widgetWithText(TextField, '主密码'),
+      find.byKey(const ValueKey('cloud-master-password')),
       password,
     );
     // 夹具的安全存储是假的，启动时会弹一条「远控存储未就绪」。它不走，后面的提示只能排队，测试看不到。

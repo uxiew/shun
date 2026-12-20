@@ -77,6 +77,7 @@ class Fine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(children: [
         AlertDialog(content: Text('$long')),
+        ShunAlertDialog(title:'短',content:Text('$long')),
         HintButton(title: 'a', message: '$long'),
         HintTitle('短', hint: '$long'),
         TextField(),

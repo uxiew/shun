@@ -231,16 +231,24 @@ class ComponentGalleryState extends State<ComponentGallery> {
                   label: '删除',
                   kind: ShunButtonKind.outlined,
                   onPressed: () async {
-                    final value = await showDialog<bool>(
+                    final value = await showShunDialog<bool>(
+                      barrierDismissible: false,
                       context: context,
-                      builder: (context) => AlertDialog(
+                      builder: (context) => ShunAlertDialog(
+                        title: '删除',
+                        destructive: true,
                         content: const Text('删了不能撤销。'),
                         actions: [
-                          TextButton(
+                          ShunButton(
+                            kind: ShunButtonKind.text,
                             key: const ValueKey('gallery-confirm-no'),
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('取消'),
+                            label: '取消',
                           ),
+                          ShunButton(
+                              kind: ShunButtonKind.text,
+                              label: '删除',
+                              onPressed: () => Navigator.pop(context, true)),
                         ],
                       ),
                     );
