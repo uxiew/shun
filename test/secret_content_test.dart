@@ -383,6 +383,46 @@ void main() {
       expect((await repository.loadVault()).keys, isEmpty);
     });
 
+    testWidgets('只在点按钮后读纯文本，空剪贴板不覆盖草稿，粘贴不直接保存', (tester) async {
+      var reads = 0;
+      String? data;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method != 'Clipboard.getData') return null;
+        expect(call.arguments, Clipboard.kTextPlain);
+        reads++;
+        return data == null ? null : {'text': data};
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pump(tester, const KeychainSheet());
+      await tester.tap(find.byKey(const ValueKey('keychain-paste')));
+      await tester.pumpAndSettle();
+      final content = find.byKey(const ValueKey('ssh-key-import-content'));
+      final paste = find.byKey(const ValueKey('key-import-clipboard'));
+      final controller = tester.widget<TextField>(content).controller!;
+      expect(reads, 0);
+      expect(window.calls, [true]);
+      await tester.enterText(content, 'draft');
+      await tester.ensureVisible(paste);
+      await tester.tap(paste);
+      await tester.pumpAndSettle();
+      expect(reads, 1);
+      expect(find.text('剪贴板没有文本'), findsOneWidget);
+      expect(controller.text, 'draft');
+      data = 'example\nkey\n';
+      await tester.tap(paste);
+      await tester.pumpAndSettle();
+      expect(reads, 2);
+      expect(controller.text, data);
+      expect(controller.selection.extentOffset, data.length);
+      expect(find.text('剪贴板没有文本'), findsNothing);
+      expect((await repository.loadVault()).keys, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('ssh-key-import-cancel')));
+      await tester.pumpAndSettle();
+      expect(window.calls, [true, false]);
+    });
+
     testWidgets('粘贴临时密钥通过本机自验后才入库，普通偏好不含私钥', (tester) async {
       final pem = await tester.runAsync(() async {
         final dir = await Directory.systemTemp.createTemp('shun-import-');
@@ -485,14 +525,35 @@ void main() {
       expect(window.calls, [true]);
       expect(
           find.byKey(const ValueKey('ssh-key-import-label')), findsOneWidget);
-      final passphrase = tester.widget<TextField>(
-          find.byKey(const ValueKey('ssh-key-import-passphrase')));
-      expect(passphrase.obscureText, isTrue);
-      expect(passphrase.enableSuggestions, isFalse);
-      expect(passphrase.autocorrect, isFalse);
-      expect(passphrase.enableIMEPersonalizedLearning, isFalse);
-      // 口令框没有「显示」眼睛：口令不给切明文（要换 ShunSecretField 得先过这条）。
-      expect(find.byTooltip('显示密码'), findsNothing);
+      expect(find.byKey(const ValueKey('key-import-clipboard')), findsNothing);
+      final secret = find.byKey(const ValueKey('key-import-passphrase'));
+      expect(tester.widget(secret), isA<ShunSecretField>());
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('ssh-key-import-passphrase')),
+              matching: secret),
+          findsOneWidget);
+      final input =
+          find.descendant(of: secret, matching: find.byType(TextField));
+      void check(bool obscure) {
+        final field = tester.widget<TextField>(input);
+        expect(field.obscureText, obscure);
+        expect(field.enableSuggestions, isFalse);
+        expect(field.autocorrect, isFalse);
+        expect(field.enableIMEPersonalizedLearning, isFalse);
+        expect(window.calls, [true]);
+      }
+
+      check(true);
+      await tester.enterText(input, 'test passphrase');
+      await tester.tap(find.byTooltip('显示密码'));
+      await tester.pumpAndSettle();
+      check(false);
+      expect(
+          tester.widget<TextField>(input).controller!.text, 'test passphrase');
+      await tester.tap(find.byTooltip('隐藏密码'));
+      await tester.pumpAndSettle();
+      check(true);
       expect(
           find.byKey(const ValueKey('ssh-key-import-confirm')), findsOneWidget);
 

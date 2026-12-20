@@ -121,11 +121,17 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       final id = sourceHostIdOf(session.host);
       counts[id] = (counts[id] ?? 0) + (session.connected ? 1 : 0);
     }
-    final running = ref
-        .watch(portForwardControllerProvider)
-        .where((f) => f.running)
-        .toList();
+    final forwards = ref.watch(portForwardControllerProvider);
+    final running = forwards.where((f) => f.running);
     final count = running.length;
+    final targets = tabs.sessions.where(PortForwardSheet.canStartOn);
+    final forwardTarget = forwards.isEmpty
+        ? null
+        : targets
+                .where((s) => running.any((f) => f.sessionId == s.id))
+                .firstOrNull ??
+            targets.where((s) => s == tabs.active).firstOrNull ??
+            targets.firstOrNull;
     final vault = state.data;
     final recent = _recentAi;
     final recentHost = _recentAiHost;
@@ -297,21 +303,17 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   .colorOf(prism.Theme.of(context).colorScheme),
             ),
           ),
-          if (count > 0)
+          if (count > 0 || forwardTarget != null)
             ShunButton(
                 key: const ValueKey('vault-forwards'),
                 kind: ShunButtonKind.text,
                 icon: Icons.swap_horiz,
-                label: '$count 条端口转发运行中',
-                onPressed: () {
-                  final session = tabs.sessions
-                      .where((s) =>
-                          s.connected &&
-                          s.isSsh &&
-                          running.any((f) => f.sessionId == s.id))
-                      .firstOrNull;
-                  if (session != null) _forward(session);
-                }),
+                label: count > 0
+                    ? '$count 条端口转发运行中'
+                    : '${forwards.length} 条端口转发已停止',
+                onPressed: forwardTarget == null
+                    ? null
+                    : () => _forward(forwardTarget)),
           if (state.unreadableSecrets.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),

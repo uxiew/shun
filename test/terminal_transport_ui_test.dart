@@ -17,10 +17,22 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/infrastructure/tmux/tmux_protocol.dart';
+import 'package:shun/infrastructure/tmux/tmux_service.dart';
 import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:shun/presentation/screens/terminal_screen.dart';
 import 'package:shun/presentation/widgets/connection_transport_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/prism_test_host.dart';
+
+class _Tmux extends TmuxService {
+  final queries = <SSHClient>[];
+  @override
+  Future<TmuxProbe> probe(SSHClient client, TmuxSocketSpec socket) async {
+    queries.add(client);
+    return const TmuxProbe(availability: TmuxAvailability.noServer);
+  }
+}
 
 // R42：标签条上的 SSH / MOSH 徽标和它的菜单。控制器是记录调用的替身：这里只验界面说了什么、点了交给谁；
 // 切换本身的规矩见 connection_switch_test.dart。
@@ -40,6 +52,7 @@ void main() {
   ActiveTerminalSession tab(
     String id, {
     String protocol = 'ssh',
+    String hostId = 'h1',
     TmuxClientBinding? tmux,
     PluginTerminalLink? plugin,
     bool ssh = false,
@@ -47,7 +60,7 @@ void main() {
       ActiveTerminalSession(
         id: id,
         host: HostProfile({
-          'id': 'h1',
+          'id': hostId,
           'label': 'box',
           'hostname': 'box.example.com',
           'port': 22,
@@ -66,6 +79,7 @@ void main() {
 
   late _Controller controller;
   late _Forwards forwards;
+  late _Tmux tmux;
 
   Future<void> open(
       WidgetTester tester, List<ActiveTerminalSession> tabs) async {
@@ -84,8 +98,10 @@ void main() {
         ({required int priority, required SchedulerBinding scheduler}) => true;
     addTearDown(() => tester.binding.schedulingStrategy = strategy);
     forwards = _Forwards();
+    tmux = _Tmux();
     final container = ProviderContainer(overrides: [
       vaultRepositoryProvider.overrideWithValue(repository),
+      tmuxServiceProvider.overrideWithValue(tmux),
       portForwardControllerProvider.overrideWith((ref) => forwards),
       sessionControllerProvider.overrideWith((ref) => controller = _Controller(
           ref.read(vaultControllerProvider.notifier),
@@ -95,7 +111,11 @@ void main() {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: Scaffold(body: TerminalScreen()),
+      ),
     ));
     await tester.pump(const Duration(milliseconds: 500));
   }
@@ -106,6 +126,48 @@ void main() {
     await tester.tap(key('terminal-transport-badge'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('新建标签可从 Mosh 借同一主机的 SSH 选 tmux，不借同名主机', (tester) async {
+    final mosh = tab('m', protocol: 'mosh');
+    final other = tab('other', hostId: 'different', ssh: true);
+    final ssh = tab('s', ssh: true);
+    await open(tester, [mosh, other, ssh]);
+    await tester.tap(key('terminal-new-tab'));
+    await tester.pumpAndSettle();
+    expect(tmux.queries, isEmpty);
+    await tester.tap(key('terminal-new-tab-tmux'));
+    await tester.pumpAndSettle();
+    expect(find.text('新建会话'), findsNothing);
+    expect(tester.widget<TmuxPickerSheet>(find.byType(TmuxPickerSheet)).session,
+        same(ssh));
+    expect(tmux.queries, [ssh.sshClient]);
+    expect(controller.state.sessions, hasLength(3));
+  });
+
+  testWidgets('新建标签优先本标签；同主机 SSH 全断开时撤下 tmux 入口', (tester) async {
+    final first = tab('first', ssh: true);
+    final active = tab('active', ssh: true);
+    final other = tab('other', hostId: 'different', ssh: true);
+    await open(tester, [first, active, other]);
+    controller.activate(1);
+    await tester.pumpAndSettle();
+    await tester.tap(key('terminal-new-tab'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('terminal-new-tab-tmux'));
+    await tester.pumpAndSettle();
+    expect(tmux.queries, [active.sshClient]);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(key('terminal-new-tab'));
+    await tester.pumpAndSettle();
+    first.connected = false;
+    active.connected = false;
+    controller.publish(
+        SessionState(sessions: [first, active, other], activeIndex: 1));
+    await tester.pumpAndSettle();
+    expect(key('terminal-new-tab-tmux'), findsNothing);
+    expect(tmux.queries, hasLength(1));
+  });
 
   testWidgets('管理 tmux 只允许借同一台主机的 SSH 标签', (tester) async {
     await open(tester, [tab('a', ssh: true)]);

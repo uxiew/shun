@@ -1,4 +1,12 @@
 const englishTranslations = <String, String>{
+  '请填写命令': 'Enter a command',
+  '从剪贴板粘贴': 'Paste from clipboard',
+  '剪贴板没有文本': 'No text on the clipboard',
+  '无法读取剪贴板，请手动粘贴': 'Cannot read the clipboard. Paste manually.',
+  '新建转发的目标主机': 'Host for new forwards',
+  '没有已连接的 SSH 标签': 'No connected SSH tabs',
+  '连接已断开，请切换目标主机': 'Disconnected. Select another host.',
+  r'${forwards.length} 条端口转发已停止': r'${forwards.length} port forwards stopped',
   '文件与编辑器': 'Files and editor',
   r'${s.entries.length} 条连接': r'${s.entries.length} connections',
   '管理 APK 授权': 'Manage APK permissions',

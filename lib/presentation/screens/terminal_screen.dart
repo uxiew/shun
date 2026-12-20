@@ -562,7 +562,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                           key: const ValueKey('terminal-new-tab'),
                           icon: Icons.add,
                           tooltip: localized('新建会话'),
-                          onPressed: () => _newTab(keysHost)),
+                          onPressed: () => _newTab(visibleSession)),
                       if (visibleSession != null)
                         TransportBadge(session: visibleSession),
                       if (inputSession != null)
@@ -888,38 +888,51 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
             )));
   }
 
-  Future<void> _newTab(HostProfile? current) async {
+  Future<void> _newTab(ActiveTerminalSession? active) async {
+    final current = active == null ? null : _vaultHostOf(active);
     final recent = _recentHosts(except: current?.id).take(5);
     final host = await showModalBottomSheet<HostProfile>(
       context: context,
       useSafeArea: true,
-      builder: (sheet) => SafeArea(
-          child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              children: [
-            ShunSection(title: '新建会话', children: [
-              if (current != null && current.protocol != HostProtocol.unknown)
+      builder: (sheet) => Consumer(builder: (context, ref, _) {
+        final via = active == null
+            ? null
+            : sshTabOnSameHost(ref.watch(sessionControllerProvider), active);
+        return SafeArea(
+            child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+              ShunSection(title: '新建会话', children: [
+                if (current != null && current.protocol != HostProtocol.unknown)
+                  ShunListRow(
+                      key: const ValueKey('terminal-duplicate'),
+                      title: '当前主机再开一个标签',
+                      subtitle: current.label,
+                      leading: const Icon(Icons.add),
+                      onTap: () => Navigator.pop(sheet, current)),
+                if (via != null)
+                  ShunListRow(
+                    key: const ValueKey('terminal-new-tab-tmux'),
+                    title: '选 tmux 会话…',
+                    leading: const Icon(Icons.view_quilt_outlined),
+                    onTap: () => openTmuxPickerFromSheet(sheet, via),
+                  ),
                 ShunListRow(
-                    key: const ValueKey('terminal-duplicate'),
-                    title: '当前主机再开一个标签',
-                    subtitle: current.label,
-                    leading: const Icon(Icons.add),
-                    onTap: () => Navigator.pop(sheet, current)),
-              ShunListRow(
-                  title: '选择主机连接',
-                  leading: const Icon(Icons.dns_outlined),
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    ref.read(homeTabProvider.notifier).state = 0;
-                  }),
-            ]),
-            if (recent.isNotEmpty)
-              ShunSection(title: '最近连接', children: [
-                for (final host in recent)
-                  _hostRow(host, () => Navigator.pop(sheet, host)),
+                    title: '选择主机连接',
+                    leading: const Icon(Icons.dns_outlined),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      ref.read(homeTabProvider.notifier).state = 0;
+                    }),
               ]),
-          ])),
+              if (recent.isNotEmpty)
+                ShunSection(title: '最近连接', children: [
+                  for (final host in recent)
+                    _hostRow(host, () => Navigator.pop(sheet, host)),
+                ]),
+            ]));
+      }),
     );
     if (mounted && host != null) await connectHostFromList(context, host);
   }

@@ -14,6 +14,9 @@ class PortForwardSheet extends ConsumerStatefulWidget {
   const PortForwardSheet({super.key, required this.session});
   final ActiveTerminalSession session;
 
+  static bool canStartOn(ActiveTerminalSession session) =>
+      session.connected && session.sshClient?.isClosed == false;
+
   @override
   ConsumerState<PortForwardSheet> createState() => _PortForwardSheetState();
 }
@@ -22,6 +25,8 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
   final localPort = TextEditingController(text: '8080');
   final remoteHost = TextEditingController(text: '127.0.0.1');
   final remotePort = TextEditingController(text: '80');
+  // 绑定用户选中的连接对象。标签恢复时即使 id 不变，也不能把转发暗中改挂到新连接。
+  late ActiveTerminalSession _target = widget.session;
   var kind = ForwardKind.local;
   var busy = false;
   String? startError;
@@ -38,9 +43,10 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
   Widget build(BuildContext context) {
     final forwards = ref.watch(portForwardControllerProvider);
     // 标签断线、恢复成新连接时会话列表会变：跟着重画，面板开着时断了也能马上变成不可用。
-    ref.watch(sessionControllerProvider);
-    final client = widget.session.sshClient;
-    final live = widget.session.connected && client != null && !client.isClosed;
+    final sessions = ref.watch(sessionControllerProvider).sessions;
+    final targets = sessions.where(PortForwardSheet.canStartOn);
+    final live = targets.contains(_target);
+    final canChoose = targets.any((s) => s != _target);
     final running = forwards.where((item) => item.running).toList();
     final stopped = forwards.where((item) => !item.running).toList();
     return Padding(
@@ -67,14 +73,34 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
                       style: prism.AppTextStyle.title2
                           .of(context, emphasized: true)),
                 ),
-                ShunPill(localizedOf(context, widget.session.host.label)),
+                if (canChoose)
+                  Semantics(
+                    button: true,
+                    label: localizedOf(context, '新建转发的目标主机'),
+                    child: InkWell(
+                      key: const ValueKey('port-forward-target'),
+                      onTap: busy ? null : _chooseTarget,
+                      customBorder: prism.AppShape.full,
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(minHeight: 48, minWidth: 48),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Flexible(
+                              child: ShunPill(_targetName(_target, sessions))),
+                          const Icon(Icons.arrow_drop_down),
+                        ]),
+                      ),
+                    ),
+                  )
+                else
+                  ShunPill(_target.host.label),
               ],
             ),
             if (!live) ...[
               const SizedBox(height: 10),
               LText(
                 key: const ValueKey('port-forward-disconnected'),
-                '连接已断开，开不了新转发。重新连接后再从新连接打开。',
+                canChoose ? '连接已断开，请切换目标主机' : '连接已断开，开不了新转发。重新连接后再从新连接打开。',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
@@ -155,6 +181,52 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
     );
   }
 
+  String _targetName(
+      ActiveTerminalSession target, List<ActiveTerminalSession> sessions) {
+    final index = sessions.indexOf(target);
+    return index < 0
+        ? target.host.label
+        : '${target.host.label} · #${index + 1}';
+  }
+
+  Future<void> _chooseTarget() async {
+    final selected = await showModalBottomSheet<ActiveTerminalSession>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheet) => Consumer(builder: (context, ref, _) {
+        final sessions = ref.watch(sessionControllerProvider).sessions;
+        final targets = sessions.where(PortForwardSheet.canStartOn);
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              ShunSection(title: '新建转发的目标主机', children: [
+                if (targets.isEmpty)
+                  const ShunSectionItem(child: LText('没有已连接的 SSH 标签')),
+                for (final session in targets)
+                  ShunListRow(
+                    key: ValueKey('port-forward-target-${session.id}'),
+                    title: _targetName(session, sessions),
+                    localizeTitle: false,
+                    subtitle:
+                        '${session.host.username}@${session.host.hostname}:${session.host.port}',
+                    selected: session == _target,
+                    onTap: () => Navigator.pop(sheet, session),
+                  ),
+              ]),
+            ],
+          ),
+        );
+      }),
+    );
+    if (!mounted || selected == null || busy) return;
+    setState(() {
+      _target = selected;
+      startError = null;
+    });
+  }
+
   Widget _row(ActivePortForward item) {
     final running = item.running;
     final subtitle = [
@@ -198,6 +270,12 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
 
   Future<void> _start() async {
     if (busy) return;
+    final target = _target;
+    if (!ref.read(sessionControllerProvider).sessions.contains(target) ||
+        !PortForwardSheet.canStartOn(target)) {
+      setState(() {});
+      return;
+    }
     setState(() {
       busy = true;
       startError = null;
@@ -207,14 +285,14 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
       final controller = ref.read(portForwardControllerProvider.notifier);
       if (kind == ForwardKind.local) {
         await controller.startLocal(
-          session: widget.session,
+          session: target,
           localPort: int.tryParse(localPort.text) ?? 0,
           remoteHost: remoteHost.text.trim(),
           remotePort: int.tryParse(remotePort.text) ?? 80,
         );
       } else {
         await controller.startDynamic(
-          session: widget.session,
+          session: target,
           localPort: int.tryParse(localPort.text) ?? 0,
         );
       }

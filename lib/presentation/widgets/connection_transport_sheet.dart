@@ -147,7 +147,7 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
                     if (menu.setDefault case final option?)
                       _defaultTile(session, option),
                     _tmuxTile(session, state),
-                    if (_sshTabOnSameHost(state, session) case final via?)
+                    if (sshTabOnSameHost(state, session) case final via?)
                       ShunListRow(
                           key: const ValueKey('transport-manage-tmux'),
                           title: '管理 tmux 会话',
@@ -238,7 +238,7 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
   /// 「选 tmux 会话」：用这台主机上一个连着的 SSH 标签只读地列出会话，选了在新标签里附着（R21 规则）。
   /// Mosh 标签自己查不了（它没有 SSH 通道），有同主机的 SSH 标签就借它的。
   Widget _tmuxTile(ActiveTerminalSession session, SessionState state) {
-    final via = _sshTabOnSameHost(state, session);
+    final via = sshTabOnSameHost(state, session);
     return ShunListRow(
       key: const ValueKey('transport-pick-tmux'),
       enabled: via != null,
@@ -247,18 +247,7 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
       details: LText(
         via == null ? '要先有一个连着的 SSH 标签' : '选一个会话，在新标签里附着',
       ),
-      onTap: via == null
-          ? null
-          : () {
-              final navigator = Navigator.of(context);
-              navigator.pop();
-              unawaited(showModalBottomSheet<void>(
-                context: navigator.context,
-                useSafeArea: true,
-                isScrollControlled: true,
-                builder: (_) => TmuxPickerSheet(session: via),
-              ));
-            },
+      onTap: via == null ? null : () => openTmuxPickerFromSheet(context, via),
     );
   }
 
@@ -352,19 +341,29 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
 }
 
 /// 同一台保险库主机上一个连着的 SSH 标签：优先就是 [session] 自己。
-ActiveTerminalSession? _sshTabOnSameHost(
+ActiveTerminalSession? sshTabOnSameHost(
   SessionState state,
-  ActiveTerminalSession session, {
-  String? hostId,
-}) {
-  final id = hostId ?? sourceHostIdOf(session.host);
+  ActiveTerminalSession session,
+) {
+  if (!state.sessions.contains(session)) return null;
+  final id = sourceHostIdOf(session.host);
   bool usable(ActiveTerminalSession value) =>
       value.connected &&
-      value.isSsh &&
-      value.sshClient != null &&
+      value.sshClient?.isClosed == false &&
       sourceHostIdOf(value.host) == id;
   if (usable(session)) return session;
   return state.sessions.where(usable).firstOrNull;
+}
+
+void openTmuxPickerFromSheet(BuildContext context, ActiveTerminalSession via) {
+  final navigator = Navigator.of(context);
+  navigator.pop();
+  unawaited(showModalBottomSheet<void>(
+    context: navigator.context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (_) => TmuxPickerSheet(session: via),
+  ));
 }
 
 class _Facts extends StatelessWidget {

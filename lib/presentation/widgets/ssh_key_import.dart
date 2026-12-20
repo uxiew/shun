@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -17,6 +18,7 @@ import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
 import 'credential_field.dart' show CredentialFields;
 import 'form_gap.dart';
+import 'no_intrinsics.dart';
 import 'secret_content.dart';
 
 Future<SshKeyProfile?> importSshKey(BuildContext context, WidgetRef ref,
@@ -86,6 +88,7 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
   final contents = TextEditingController();
   final passphrase = TextEditingController();
   bool busy = false;
+  bool readingClipboard = false;
   String? error;
 
   @override
@@ -96,8 +99,37 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
     super.dispose();
   }
 
+  Future<void> _paste() async {
+    if (busy || readingClipboard) return;
+    final before = contents.text;
+    setState(() => readingClipboard = true);
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      // 系统可能先弹授权框：晚到的结果不能覆盖这期间手填的私钥。
+      if (!mounted ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          contents.text != before) {
+        return;
+      }
+      final text = data?.text;
+      if (text == null || text.trim().isEmpty) {
+        error = '剪贴板没有文本';
+        return;
+      }
+      contents.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      error = null;
+    } on PlatformException {
+      error = '无法读取剪贴板，请手动粘贴';
+    } finally {
+      if (mounted) setState(() => readingClipboard = false);
+    }
+  }
+
   Future<void> _confirm() async {
-    if (busy) return;
+    if (busy || readingClipboard) return;
     final privateKey =
         widget.file?.$2 ?? contents.text.trim().replaceAll('\r\n', '\n');
     if (label.text.trim().isEmpty) {
@@ -154,48 +186,58 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
           child: AlertDialog(
         title: LText(widget.file == null ? '粘贴私钥内容' : '导入 SSH 私钥'),
         scrollable: true,
-        content: CredentialFields(
-            inDialog: true,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                  key: const ValueKey('ssh-key-import-label'),
-                  enabled: !busy,
-                  controller: label,
-                  decoration: LInputDecoration(labelText: '名称')),
-              const FormGap(),
-              if (widget.file == null) ...[
-                TextField(
-                    key: const ValueKey('ssh-key-import-content'),
-                    controller: contents,
-                    enabled: !busy,
-                    enableIMEPersonalizedLearning: false,
-                    enableSuggestions: false,
-                    autocorrect: false,
-                    keyboardType: TextInputType.multiline,
-                    minLines: 4,
-                    maxLines: 8,
-                    smartDashesType: SmartDashesType.disabled,
-                    smartQuotesType: SmartQuotesType.disabled,
-                    style: const TextStyle(fontFamily: 'monospace'),
-                    decoration: LInputDecoration(labelText: '私钥内容')),
-                const FormGap(),
-              ],
-              TextField(
-                  key: const ValueKey('ssh-key-import-passphrase'),
-                  enabled: !busy,
-                  controller: passphrase,
-                  obscureText: true,
-                  enableIMEPersonalizedLearning: false,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  decoration: LInputDecoration(labelText: '口令（可选）')),
-              if (error != null)
-                Semantics(
-                    liveRegion: true,
-                    child: LText(error!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error))),
-            ])),
+        content: NoIntrinsics(
+            child: CredentialFields(
+                inDialog: true,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                      key: const ValueKey('ssh-key-import-label'),
+                      enabled: !busy,
+                      controller: label,
+                      decoration: LInputDecoration(labelText: '名称')),
+                  const FormGap(),
+                  if (widget.file == null) ...[
+                    TextField(
+                        key: const ValueKey('ssh-key-import-content'),
+                        controller: contents,
+                        enabled: !busy,
+                        enableIMEPersonalizedLearning: false,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        keyboardType: TextInputType.multiline,
+                        minLines: 4,
+                        maxLines: 8,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        style: const TextStyle(fontFamily: 'monospace'),
+                        decoration: LInputDecoration(labelText: '私钥内容')),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ShunButton(
+                        key: const ValueKey('key-import-clipboard'),
+                        kind: ShunButtonKind.text,
+                        icon: Icons.content_paste,
+                        label: '从剪贴板粘贴',
+                        busy: readingClipboard,
+                        onPressed: busy ? null : _paste,
+                      ),
+                    ),
+                    const FormGap(),
+                  ],
+                  KeyedSubtree(
+                      key: const ValueKey('ssh-key-import-passphrase'),
+                      child: ShunSecretField(
+                          key: const ValueKey('key-import-passphrase'),
+                          enabled: !busy,
+                          controller: passphrase,
+                          label: '口令（可选）')),
+                  if (error != null)
+                    Semantics(
+                        liveRegion: true,
+                        child: LText(error!,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error))),
+                ]))),
         actions: [
           ShunButton(
               key: const ValueKey('ssh-key-import-cancel'),
@@ -205,7 +247,7 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
           ShunButton(
               key: const ValueKey('ssh-key-import-confirm'),
               busy: busy,
-              onPressed: _confirm,
+              onPressed: readingClipboard ? null : _confirm,
               label: '导入'),
         ],
       ));

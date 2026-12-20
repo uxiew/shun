@@ -78,12 +78,26 @@ enum _Entry { direct, terminal, vault }
 
 Finder key(String name) => find.byKey(ValueKey(name));
 
+ActiveTerminalSession _tab(String id, {bool ssh = true}) =>
+    ActiveTerminalSession(
+      id: id,
+      host: HostProfile.create(
+          id: id, label: id, hostname: '$id.invalid', username: 'user'),
+      terminal: newTestTerminal(),
+      verifyHostKey: (_, __, ___) async => false,
+      keyboardInteractive: null,
+      sshClients: ssh ? [_Client()] : const [],
+    );
+
 Future<
-    ({
-      ActiveTerminalSession tab,
-      _Forwards forwards,
-      SessionController tabs
-    })> _open(WidgetTester tester, {_Entry entry = _Entry.direct}) async {
+        ({
+          ActiveTerminalSession tab,
+          _Forwards forwards,
+          SessionController tabs
+        })>
+    _open(WidgetTester tester,
+        {_Entry entry = _Entry.direct,
+        List<ActiveTerminalSession> others = const []}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.reset);
@@ -118,7 +132,7 @@ Future<
     sessionControllerProvider.overrideWith((ref) => UiGallerySessionController(
           ref.read(vaultControllerProvider.notifier),
           ref,
-          SessionState(sessions: [tab]),
+          SessionState(sessions: [tab, ...others]),
         )),
     portForwardControllerProvider.overrideWith((_) => forwards),
   ]);
@@ -200,6 +214,71 @@ void main() {
     expect(
         tester.widget<PortForwardSheet>(find.byType(PortForwardSheet)).session,
         same(rig.tab));
+  });
+
+  testWidgets('目标按 SSH 标签选择，两种转发都使用新目标，不改旧转发或终端焦点', (tester) async {
+    final db = _tab('db');
+    final rig = await _open(tester, others: [
+      db,
+      _tab('old')..connected = false,
+      _tab('local', ssh: false)
+    ]);
+    rig.forwards.seedRows();
+    await tester.pumpAndSettle();
+    expect(find.text('web · #1'), findsOneWidget);
+    await tester.enterText(key('port-forward-local-port'), '9001');
+    await tester.tap(key('port-forward-target'));
+    await tester.pumpAndSettle();
+    expect(key('port-forward-target-tab'), findsOneWidget);
+    expect(key('port-forward-target-old'), findsNothing);
+    expect(key('port-forward-target-local'), findsNothing);
+    await tester.tap(key('port-forward-target-db'));
+    await tester.pumpAndSettle();
+    expect(find.text('db · #2'), findsOneWidget);
+    expect(find.text('9001'), findsOneWidget);
+    expect(key('port-forward-running-live'), findsOneWidget);
+    expect(rig.tabs.state.active, same(rig.tab));
+    await tester.tap(key('port-forward-start'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('port-forward-dynamic'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('port-forward-start'));
+    await tester.pumpAndSettle();
+    expect(rig.forwards.starts,
+        [(db, 9001, '127.0.0.1', 80), (db, 9001, null, null)]);
+
+    db.connected = false;
+    rig.tabs.activate(0);
+    await tester.pumpAndSettle();
+    expect(key('port-forward-disconnected'), findsOneWidget);
+    await tester.tap(key('port-forward-start'));
+    expect(rig.forwards.starts, hasLength(2), reason: '不能静默切回另一台');
+    await tester.tap(key('port-forward-target'));
+    await tester.pumpAndSettle();
+    expect(key('port-forward-target-db'), findsNothing);
+    await tester.tap(key('port-forward-target-tab'));
+    await tester.pumpAndSettle();
+    expect(key('port-forward-disconnected'), findsNothing);
+    expect(key('port-forward-target'), findsNothing);
+  });
+
+  testWidgets('只剩停止记录，首页仍能管理并从当前 SSH 新建转发', (tester) async {
+    final db = _tab('db');
+    final rig = await _open(tester, entry: _Entry.vault, others: [db]);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    rig.tabs.activate(1);
+    rig.forwards.seedRows();
+    await rig.forwards.stop('live');
+    await tester.pumpAndSettle();
+    expect(find.text('1 条端口转发已停止'), findsOneWidget);
+    await tester.tap(key('vault-forwards'));
+    await tester.pumpAndSettle();
+    expect(key('port-forward-stopped-lost'), findsOneWidget);
+    expect(find.text('db · #2'), findsOneWidget);
+    await tester.tap(key('port-forward-start'));
+    await tester.pumpAndSettle();
+    expect(rig.forwards.starts.single.$1, same(db));
   });
 
   testWidgets('切换类型保留输入，启动期间不能重复提交，错误可读且可重试', (tester) async {

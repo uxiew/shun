@@ -1,4 +1,4 @@
-// 设置五组走查（F39、R79）：真 App、真 Android（UU、RustDesk、插件只在 Android 上有）。
+// 设置分组走查（F39、R79）：真 App、真 Android（UU、RustDesk、插件只在 Android 上有）。
 // 不连网。只用工具跑：
 //   SHUN_R39_AVD=shun-r39-a30 SHUN_R70_TARGET=integration_test/r79_settings_test.dart python3 tool/r70-device.py
 import 'package:flutter/material.dart';
@@ -80,19 +80,12 @@ void main() {
             of: find.byType(SettingsScreen), matching: find.byType(Scrollable))
         .first;
 
-    // 改前清单在 evidence/R79.md。从上往下滑，顺序对才算在组里。
+    // 只向下滑，顺序要和 UX-6 调整后的设置页一致。
     const walk = <(String, List<String>)>[
-      ('通用', ['界面主题', '自定义背景', 'SFTP 代码高亮']),
+      ('连接', ['凭据', '代理管理', 'Tailscale', '日志']),
+      ('通用', ['界面主题', '自定义背景']),
       ('终端', ['全屏程序里滑动翻页']),
-      (
-        '连接',
-        [
-          '代理管理',
-          '凭据',
-          'Tailscale',
-          '日志',
-        ]
-      ),
+      ('文件与编辑器', ['SFTP 代码高亮']),
       ('插件', ['UU 远程', 'RustDesk', '插件（实验）']),
       ('安全', ['应用锁', '可信主机密钥']),
       ('数据', ['云端备份', '备份到文件', '从文件恢复', '发到另一台手机', '从另一台手机接收']),

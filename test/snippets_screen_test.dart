@@ -25,6 +25,80 @@ class _Tabs extends SessionController {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('矮屏大字弹键盘：片段校验分别清除，滚动后能保存多行命令', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'shun_vault_v1': jsonEncode({
+        'snippets': [
+          {'id': 'draft', 'label': 'Old', 'command': 'pwd', 'noAutoRun': true}
+        ],
+      }),
+    });
+    final repository = await VaultRepository.open();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(740, 360);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: SnippetsScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    Finder key(String name) => find.byKey(ValueKey(name));
+    await tester.tap(key('snippet-actions-draft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑'));
+    await tester.pumpAndSettle();
+    final name = key('snippet-label');
+    final command = key('snippet-command');
+    final save = key('snippet-save');
+    expect(
+        find.descendant(of: name, matching: find.text('Old')), findsOneWidget);
+    await tester.showKeyboard(name);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 210);
+    await tester.pumpAndSettle();
+
+    Future<void> fill(Finder field, String value) async {
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submit() async {
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(save).dy, lessThanOrEqualTo(150));
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+    }
+
+    await fill(name, '  ');
+    await fill(command, '\n ');
+    expect(find.text('请填写名称'), findsNothing);
+    expect(find.text('请填写命令'), findsNothing);
+    await submit();
+    expect(find.text('请填写名称'), findsOneWidget);
+    expect(find.text('请填写命令'), findsOneWidget);
+    expect((await repository.loadVault()).snippets.single.command, 'pwd');
+    await fill(name, ' New ');
+    expect(find.text('请填写名称'), findsNothing);
+    expect(find.text('请填写命令'), findsOneWidget);
+    await fill(command, 'pwd\nls');
+    expect(find.text('请填写命令'), findsNothing);
+    await submit();
+    expect(save, findsNothing);
+    final updated = (await repository.loadVault()).snippets.single;
+    expect(updated.id, 'draft');
+    expect(updated.label, 'New');
+    expect(updated.command, 'pwd\nls');
+    expect(updated.autoRun, isFalse);
+  });
+
   testWidgets('切换目标，填入后看终端，确认才运行，断线不改发其他标签', (tester) async {
     SharedPreferences.setMockInitialValues({
       'shun_vault_v1': jsonEncode({
