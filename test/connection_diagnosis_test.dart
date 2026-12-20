@@ -32,6 +32,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fixtures/net/socks5_fixture.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 
+import 'support/prism_test_host.dart';
+
 // R10 / UX04：失败后给出对应真实失败类型的下一步；路线描述只写 App 自己做的事。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -293,7 +295,11 @@ void main() {
               SessionState(pendingConnections: [failed], activePendingId: 'p1'),
             )),
       ],
-      child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: Scaffold(body: TerminalScreen()),
+      ),
     ));
     await tester.pump();
     expect(find.text('连接失败'), findsOneWidget);

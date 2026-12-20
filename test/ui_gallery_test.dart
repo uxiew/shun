@@ -54,6 +54,7 @@ import 'package:shun/presentation/widgets/keychain_sheet.dart';
 import 'package:shun/presentation/widgets/proxy_profiles_page.dart';
 import 'package:shun/presentation/widgets/security_key_prompt.dart';
 import 'package:shun/presentation/ui/components.dart';
+import 'package:shun/presentation/widgets/vault_passphrase_dialog.dart';
 import 'package:shun/presentation/widgets/custom_background.dart';
 import 'package:shun/presentation/widgets/host_editor.dart';
 import 'package:shun/presentation/widgets/proxy_profile_editor.dart';
@@ -789,6 +790,76 @@ void main() {
         });
       }
 
+      testWidgets('UI-2 片段、行尾菜单、确认与表单', skip: skip != null, (tester) async {
+        await pumpPage(tester, const SnippetsScreen(),
+            height: 892,
+            seedVault: (vault) => vault.copyWith(snippets: [
+                  CommandSnippet(
+                      {'id': 'disk', 'label': '磁盘用量', 'command': 'df -h'}),
+                  CommandSnippet(
+                      {'id': 'who', 'label': '登录用户', 'command': 'who'}),
+                ]));
+        await save(tester, 'snippets-list');
+        await tapKey(tester, 'snippet-actions-disk');
+        await save(tester, 'snippets-popup');
+        await tester.tap(find.text('删除'));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('confirm-delete-snippet')),
+            findsOneWidget);
+        await save(tester, 'snippets-delete');
+        await tester.tap(find.text('取消'));
+        await settle(tester);
+        await tapKey(tester, 'snippet-add');
+        await tapKey(tester, 'snippet-save');
+        expect(find.text('请填写命令'), findsOneWidget);
+        await save(tester, 'snippets-editor');
+      });
+      testWidgets('UI-2 片段滚动置顶和执行确认', skip: skip != null, (tester) async {
+        await pumpPage(tester, const SnippetsScreen(),
+            height: 892,
+            hosts: uiGalleryHosts,
+            sessions: uiGallerySessions(),
+            seedVault: (vault) => vault.copyWith(snippets: [
+                  for (var i = 0; i < 24; i++)
+                    CommandSnippet({
+                      'id': 'line-$i',
+                      'label': '检查任务 ${i + 1}',
+                      'command': 'ls -la /srv/task-$i'
+                    }),
+                ]));
+        final target = find.byKey(const ValueKey('snippet-target'));
+        final before = tester.getTopLeft(target);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -367));
+        await settle(tester);
+        expect(tester.getTopLeft(target), before);
+        await save(tester, 'snippets-pinned');
+        await tester
+            .tap(find.byKey(const ValueKey('snippet-line-8')).hitTestable());
+        await settle(tester);
+        expect(
+            find.byKey(const ValueKey('snippet-confirm-run')), findsOneWidget);
+        await save(tester, 'snippets-confirm');
+        await tester.tap(find.text('取消'));
+        await settle(tester);
+      });
+
+      testWidgets('UI-2 备份口令弹窗', skip: skip != null, (tester) async {
+        await pumpPage(tester, const SettingsScreen(), height: 892);
+        unawaited(askNewBackupPassphrase(
+            tester.element(find.byType(SettingsScreen))));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('backup-passphrase-confirm')),
+            findsOneWidget);
+        await save(tester, 'backup-passphrase');
+      });
+      testWidgets('UI-2 设置进入日志和说明', skip: skip != null, (tester) async {
+        await pumpPage(tester, const SettingsScreen(), height: 892);
+        await tapKey(tester, 'settings-app-log');
+        await save(tester, 'log-page');
+        await tester.tap(find.byTooltip('「日志」说明'));
+        await save(tester, 'log-info');
+        expect(find.text('知道了'), findsOneWidget);
+      });
       testWidgets('设置页：数据', skip: skip != null, (tester) async {
         await pumpPage(tester, const SettingsScreen(), height: 900);
         final row = find.byKey(const ValueKey('settings-cloud-backup'));
@@ -1150,7 +1221,7 @@ void main() {
         await save(tester, 'host-actions-412x892-zh-s1');
         await tapKey(tester, 'host-menu-details');
         await save(tester, 'host-details-412x892-zh-s1');
-        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.byType(ShunAlertDialog), findsOneWidget);
       });
 
       testWidgets('自定义背景：全局的连接页、仅终端的终端页', skip: skip != null, (tester) async {

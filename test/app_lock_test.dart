@@ -15,6 +15,8 @@ import 'package:shun/presentation/ui/prism_localizations.dart';
 import 'package:shun/presentation/widgets/app_lock_gate.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'support/prism_test_host.dart';
+
 // R46 应用锁的规则和页面。系统验证框、最近任务在设备上测（integration_test/r46_app_lock_test.dart）。
 
 class FakeAuth implements DeviceAuth {
@@ -525,6 +527,7 @@ void main() {
         // 选项行弹的是 Prism 菜单，要 Prism 的文案；App 里由 ShunUiHost 提供。
         child: const MaterialApp(
           localizationsDelegates: [ShunPrismLocalizationsDelegate()],
+          builder: prismTestBuilder,
           home: AppLockSettingsScreen(),
         ),
       ));

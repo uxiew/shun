@@ -16,6 +16,8 @@ import 'package:shun/infrastructure/sync/lan_transfer.dart';
 import 'package:shun/presentation/screens/lan_transfer_screen.dart';
 import 'package:shun/presentation/widgets/secret_content.dart';
 
+import 'support/prism_test_host.dart';
+
 // SYN04 的页面部分：真 socket 走回环，扫码换成直接给内容。相机、两台手机、真局域网不在这里。
 
 VaultData vaultWith({String password = 'HOST-SECRET', String id = 'web'}) =>
@@ -93,6 +95,8 @@ void main() {
         if (scanner != null) qrScannerProvider.overrideWithValue(scanner),
       ],
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -197,7 +201,7 @@ void main() {
       await pumpPage(tester, const LanSendScreen(addresses: _loopback));
       await waitFor(tester, find.byType(LanQrCode));
       final pairing = parseLoopback(qrText(tester));
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('返回'));
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.runAsync(
@@ -404,6 +408,8 @@ void main() {
   testWidgets('二维码是白底黑块、带留白', (tester) async {
     final boundary = GlobalKey();
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: prismTestDelegates,
+      builder: prismTestBuilder,
       theme: ThemeData.dark(),
       home: Center(
         child: RepaintBoundary(

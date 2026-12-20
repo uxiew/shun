@@ -206,31 +206,27 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 width: 28,
                 height: 28),
             actions: [
-              prism.PopupAnchor(
+              ShunPopupMenuButton(
                 targetBuilder: (open) => ShunBarButton(
                   key: const ValueKey('vault-credentials'),
                   tooltip: localizedOf(context, '凭据与代理'),
                   icon: Icons.vpn_key_outlined,
                   onPressed: open,
                 ),
-                popupBuilder: (_) => prism.PopupMenu(items: [
+                items: [
                   prism.PopupMenuItem(
                       label: localizedOf(context, '凭据'),
-                      onPressed: () => showModalBottomSheet<void>(
+                      onPressed: () => showShunSheet<void>(
                           context: context,
-                          isScrollControlled: true,
-                          useSafeArea: true,
                           builder: (_) => const KeychainSheet())),
                   prism.PopupMenuItem(
                       label: localizedOf(context, '代理管理'),
-                      onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const ProxyProfilesPage()))),
-                ]),
+                      onPressed: () => pushShunPage<void>(
+                          context, (_) => const ProxyProfilesPage())),
+                ],
               ),
               // Prism 的弹出菜单（FlClash 同款），当前视图打勾；按钮图标跟着当前视图换。
-              prism.PopupAnchor(
+              ShunPopupMenuButton(
                 targetBuilder: (open) => ShunBarButton(
                   key: const ValueKey('vault-view-mode'),
                   tooltip: localizedOf(context, '服务器视图'),
@@ -241,22 +237,20 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                     _ => Icons.grid_view_outlined,
                   },
                 ),
-                popupBuilder: (_) => prism.PopupMenu(
-                  items: [
-                    for (final (value, label) in const [
-                      ('grid', '网格视图'),
-                      ('list', '列表视图'),
-                      ('tree', '树形视图'),
-                    ])
-                      prism.PopupMenuItem(
-                        label: localizedOf(context, label),
-                        checked: viewMode == value,
-                        onPressed: () => ref
-                            .read(settingsControllerProvider.notifier)
-                            .update(settings.copyWith(serverViewMode: value)),
-                      ),
-                  ],
-                ),
+                items: [
+                  for (final (value, label) in const [
+                    ('grid', '网格视图'),
+                    ('list', '列表视图'),
+                    ('tree', '树形视图'),
+                  ])
+                    prism.PopupMenuItem(
+                      label: localizedOf(context, label),
+                      checked: viewMode == value,
+                      onPressed: () => ref
+                          .read(settingsControllerProvider.notifier)
+                          .update(settings.copyWith(serverViewMode: value)),
+                    ),
+                ],
               ),
               ShunBarButton(
                 tooltip: localized('添加连接'),
@@ -317,22 +311,22 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           if (state.unreadableSecrets.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Card(
-                key: const ValueKey('vault-unreadable-secrets'),
-                margin: EdgeInsets.zero,
-                color: Theme.of(context).colorScheme.errorContainer,
-                child: ListTile(
-                  leading: Icon(
-                    Icons.key_off_outlined,
-                    color: Theme.of(context).colorScheme.onErrorContainer,
-                  ),
-                  title: HintTitle(
-                    '保存的凭据中有 ${state.unreadableSecrets.length} 条无法解密',
-                    hint: '设备密钥可能已失效，或数据被改动过。主机配置都还在；用到这些凭据的连接会被拒绝。',
-                  ),
-                  subtitle: const LText('到编辑器里重填密码或私钥'),
-                ),
-              ),
+              child: ShunSectionItem(
+                  key: const ValueKey('vault-unreadable-secrets'),
+                  child: Row(children: [
+                    Icon(Icons.key_off_outlined,
+                        color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          HintTitle(
+                              '保存的凭据中有 ${state.unreadableSecrets.length} 条无法解密',
+                              hint: '设备密钥可能已失效，或数据被改动过。主机配置都还在；用到这些凭据的连接会被拒绝。'),
+                          const LText('到编辑器里重填密码或私钥'),
+                        ])),
+                  ])),
             ),
           if (groups.isNotEmpty)
             SizedBox(
@@ -392,11 +386,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                           key: const ValueKey('vault-open-hidden'),
                           label: '查看隐藏的主机',
                           kind: ShunButtonKind.text,
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const HiddenHostsScreen(),
-                            ),
-                          ),
+                          onPressed: () => pushShunPage<void>(
+                              context, (_) => const HiddenHostsScreen()),
                         ),
                       ),
                     )
@@ -521,10 +512,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     await connectHostFromList(context, host);
   }
 
-  Future<void> _forward(ActiveTerminalSession session) =>
-      showModalBottomSheet<void>(
+  Future<void> _forward(ActiveTerminalSession session) => showShunSheet<void>(
         context: context,
-        isScrollControlled: true,
         builder: (_) => PortForwardSheet(session: session),
       );
 
@@ -607,16 +596,16 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
             proxyProfiles: vault.proxyProfiles,
             keys: vault.keys,
             identities: vaultIdentityMaps(vault));
-    final action = await showDialog<_HostAction>(
+    final action = await showShunDialog<_HostAction>(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: HostSystemIcon(host: host, size: 52),
-        title: LText(host.label),
+      builder: (context) => ShunAlertDialog(
+        title: host.label,
         content: SizedBox(
-          width: 440,
+          width: double.infinity,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              HostSystemIcon(host: host, size: 40),
               _DetailRow(
                 icon: Icons.link,
                 label: '连接地址',
@@ -679,21 +668,24 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
         actions: [
           // 和 ⋮ 菜单同一个条件：路线算不出来时工具列表只会报同一句错。
           if (host.protocol == HostProtocol.ssh && route?.error == null)
-            TextButton.icon(
+            ShunButton(
+              kind: ShunButtonKind.text,
               key: const ValueKey('host-ai-cli'),
               onPressed: () => Navigator.pop(context, _HostAction.aiCli),
-              icon: const Icon(Icons.terminal),
-              label: const LText('AI 工具'),
+              icon: Icons.terminal,
+              label: 'AI 工具',
             ),
-          TextButton.icon(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, _HostAction.edit),
-            icon: const Icon(Icons.edit_outlined),
-            label: const LText('编辑'),
+            icon: Icons.edit_outlined,
+            label: '编辑',
           ),
-          FilledButton.icon(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, _HostAction.connect),
-            icon: const Icon(Icons.terminal),
-            label: const LText('连接'),
+            icon: Icons.terminal,
+            label: '连接',
           ),
         ],
       ),
@@ -731,10 +723,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           .read(connectionEventLogProvider)
           .any((event) => event.hostId == host.id),
     );
-    final action = await showModalBottomSheet<HostMenuAction>(
+    final action = await showShunSheet<HostMenuAction>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
+      expanded: true,
       builder: (_) => HostActionsSheet(menu: menu, catalogOs: _catalogOs(host)),
     );
     if (action == null || !mounted) return;
@@ -769,10 +760,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       case HostMenuAction.monitor:
         await showServerPanel(context, ref, session!);
       case HostMenuAction.testConnection:
-        await showModalBottomSheet<void>(
+        await showShunSheet<void>(
           context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
           builder: (_) => ConnectionProbeSheet(
             host: host,
             plan: menu.probePlan!,
@@ -783,9 +772,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       case HostMenuAction.aiCli:
         await _showAiCli(host);
       case HostMenuAction.connectionLog:
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => AppLogScreen(hostId: host.id),
-        ));
+        await pushShunPage<void>(context, (_) => AppLogScreen(hostId: host.id));
       case HostMenuAction.edit:
         await _editHost(host);
       case HostMenuAction.hide:
@@ -912,10 +899,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   }
 
   Future<void> _showAiCli(HostProfile host) async {
-    await showModalBottomSheet<void>(
+    await showShunSheet<void>(
         context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
         builder: (_) => AiCliToolsSheet(
             host: host,
             verifyHostKey: _verifyHostKey,
@@ -955,13 +940,11 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           ? await ref.read(rustDeskProvider.notifier).createEntry(name)
           : await ref.read(uuRemoteProvider.notifier).createEntry(name);
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => rustdesk
+      await pushShunPage<void>(
+          context,
+          (_) => rustdesk
               ? RustDeskHostScreen(hostId: id)
-              : UuRemoteHostScreen(hostId: id),
-        ),
-      );
+              : UuRemoteHostScreen(hostId: id));
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -982,12 +965,10 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     if (!mounted) return;
     ConnectionTypeChoice? other;
     var connect = false;
-    final result = await showModalBottomSheet<HostProfile>(
+    final result = await showShunFormSheet<HostProfile>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      // 下滑关闭会直接 pop，绕过编辑器「有没保存的改动」的确认（R41）；关闭走 × 或返回键。
-      enableDrag: false,
+      expanded: true,
+      // Prism 拖动关闭走 maybePop，复用编辑器的未保存确认。
       builder: (_) => HostEditor(
         host: resolvedHost,
         onConnectRequested: () => connect = true,
@@ -1013,24 +994,25 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   }
 
   Future<bool> _confirmDeleteHost(HostProfile host) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            icon: const Icon(Icons.delete_outline),
-            title: const LText('删除服务器？'),
+          builder: (context) => ShunAlertDialog(
+            destructive: true, title: '删除服务器？',
             // 没开自动同步就不说「会传到其他设备」，那句是上游留下的。
             content: LText(ref.read(forkFeaturesProvider).cloudSync &&
                     ref.read(settingsControllerProvider).autoSyncEnabled
                 ? '将从保险库中删除“${host.label}”，此操作可通过云端备份传播到其他设备。'
                 : '将从保险库中删除“${host.label}”，删了不能撤销。'),
             actions: [
-              TextButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () => Navigator.pop(context, false),
-                child: const LText('取消'),
+                label: '取消',
               ),
-              FilledButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () => Navigator.pop(context, true),
-                child: const LText('删除'),
+                label: '删除',
               ),
             ],
           ),

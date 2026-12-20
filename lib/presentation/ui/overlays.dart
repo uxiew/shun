@@ -39,20 +39,27 @@ class ShunAlertDialog extends StatelessWidget {
       );
 }
 
+// 长菜单和整页编辑器首屏需要留出保存与取消动作，不能先缩到半屏再让人找。
+const _expandedSheet = prism.SheetProps(detents: [0.94]);
+
 Future<T?> showShunSheet<T>(
         {required BuildContext context,
         required WidgetBuilder builder,
+        bool expanded = false,
         String? title}) =>
     prism.showSheet<T>(
         context: context,
+        props: expanded ? _expandedSheet : const prism.SheetProps(),
         builder: (_) => _SheetSurface(title: title, builder: builder));
 
 Future<T?> showShunFormSheet<T>(
         {required BuildContext context,
         required WidgetBuilder builder,
+        bool expanded = false,
         String? title}) =>
     prism.showFormSheet<T>(
         context: context,
+        props: expanded ? _expandedSheet : const prism.SheetProps(),
         builder: (_) => _SheetSurface(title: title, builder: builder));
 
 /// SnapSheetRoute 和 FormSheetRoute 已经让出键盘高度；这里不再次加 viewInsets。

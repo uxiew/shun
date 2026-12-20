@@ -215,11 +215,14 @@ void main() {
       'edit',
       'hide'
     ]);
-    await tester.tap(find.byKey(const ValueKey('host-menu-connectionLog')));
+    final log = find.byKey(const ValueKey('host-menu-connectionLog'));
+    await tester.ensureVisible(log);
+    await tester.pumpAndSettle();
+    await tester.tap(log);
     await tester.pumpAndSettle();
     expect(find.byType(AppLogScreen), findsOneWidget);
     expect(find.textContaining('新开连接 · 连上了'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(
         await menuOf(tester, 'db'),

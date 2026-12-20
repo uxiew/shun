@@ -75,8 +75,8 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsControllerProvider);
-    return Scaffold(
-      appBar: ShunAppBar(title: const LText('应用锁')),
+    return ShunSubPage(
+      title: const LText('应用锁'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [

@@ -35,65 +35,63 @@ Future<VaultImportMode?> confirmVaultImport(
     ('命令片段', [for (final value in plan.localOnlySnippets) value.label]),
   ].where((row) => row.$2.isNotEmpty);
   final keys = [for (final value in plan.keysWithoutMaterial) value.label];
-  return showDialog<VaultImportMode>(
+  return showShunDialog<VaultImportMode>(
     context: context,
-    builder: (context) => AlertDialog(
-      icon: const Icon(Icons.settings_backup_restore),
-      title: const LText('恢复备份'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LText(summary),
-            if (plan.hasLocalOnly) ...[
-              const SizedBox(height: 12),
-              const LText(
-                '本机有、备份里没有的：',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              for (final (label, names) in localOnly)
-                _NamedCount(label: label, names: names),
-              const SizedBox(height: 4),
-              LText(
-                '选「合并」会保留它们。选「替换」会把它们连同密码和私钥一起删除，删了找不回来。',
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            ],
-            if (plan.credentialsNotCarried.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const LText('这些条目的地址、端口或用户名和本机不同，本机存的密码不会沿用，恢复后要重新填：'),
-              Text(plan.credentialsNotCarried.join('、')),
-            ],
-            if (keys.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const LText('这些私钥在备份里只有名字、没有内容，恢复后要重新导入私钥：'),
-              Text(keys.join('、')),
-            ],
-            if (plan.fingerprintsNotImported > 0) ...[
-              const SizedBox(height: 12),
-              const LText('服务器指纹不恢复：本机没核对过的服务器，第一次连接时会请你重新核对。'),
-            ],
+    builder: (context) => ShunAlertDialog(
+      title: '恢复备份',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LText(summary),
+          if (plan.hasLocalOnly) ...[
+            const SizedBox(height: 12),
+            const LText(
+              '本机有、备份里没有的：',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            for (final (label, names) in localOnly)
+              _NamedCount(label: label, names: names),
+            const SizedBox(height: 4),
+            LText(
+              '选「合并」会保留它们。选「替换」会把它们连同密码和私钥一起删除，删了找不回来。',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
           ],
-        ),
+          if (plan.credentialsNotCarried.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const LText('这些条目的地址、端口或用户名和本机不同，本机存的密码不会沿用，恢复后要重新填：'),
+            Text(plan.credentialsNotCarried.join('、')),
+          ],
+          if (keys.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const LText('这些私钥在备份里只有名字、没有内容，恢复后要重新导入私钥：'),
+            Text(keys.join('、')),
+          ],
+          if (plan.fingerprintsNotImported > 0) ...[
+            const SizedBox(height: 12),
+            const LText('服务器指纹不恢复：本机没核对过的服务器，第一次连接时会请你重新核对。'),
+          ],
+        ],
       ),
       actions: [
-        TextButton(
+        ShunButton(
+          kind: ShunButtonKind.text,
           key: const ValueKey('vault-import-cancel'),
           onPressed: () => Navigator.pop(context),
-          child: const LText('取消'),
+          label: '取消',
         ),
         if (plan.hasLocalOnly)
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             key: const ValueKey('vault-import-replace'),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-            ),
             onPressed: () => Navigator.pop(context, VaultImportMode.replace),
-            child: const LText('替换'),
+            label: '替换',
+            danger: true,
           ),
         ShunButton(
           key: const ValueKey('vault-import-merge'),
+          kind: ShunButtonKind.text,
           onPressed: () => Navigator.pop(context, VaultImportMode.merge),
           label: plan.hasLocalOnly ? '合并' : '确认恢复',
         ),

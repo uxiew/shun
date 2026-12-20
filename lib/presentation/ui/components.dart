@@ -28,6 +28,7 @@ class ShunButton extends StatelessWidget {
     this.kind = ShunButtonKind.filled,
     this.icon,
     this.busy = false,
+    this.danger = false,
     this.focusNode,
     this.autofocus = false,
   });
@@ -38,6 +39,9 @@ class ShunButton extends StatelessWidget {
   final ShunButtonKind kind;
   final IconData? icon;
   final bool busy;
+
+  /// 非末项的危险动作（恢复时的「替换」）不能抢走「合并」的默认样式。
+  final bool danger;
   final FocusNode? focusNode;
   final bool autofocus;
 
@@ -65,7 +69,10 @@ class ShunButton extends StatelessWidget {
         : icon == null
             ? null
             : Icon(icon);
-    final child = LText(label);
+    final child = LText(label,
+        style: danger && action != null
+            ? TextStyle(color: prism.Theme.of(context).colorScheme.error)
+            : null);
     final tonal =
         kind == ShunButtonKind.neutral || kind == ShunButtonKind.tonal;
     // TonalButton 只接受 Glyph；已有图标和忙碌态用相同的 TonalButtonTheme 画底。
@@ -339,7 +346,7 @@ class ShunListRow extends StatelessWidget {
 
 /// 开关行（放在 [ShunSection] 里）：点整行切换，右边是 Prism 的开关，有 [hint] 时开关左边一个 ⓘ。
 ///
-/// 读屏上和 HintSwitchTile 一样是两个节点：带标题的开关（整行就是它），和能单独点的 ⓘ。
+/// 读屏分两个节点：带标题的开关（整行就是它），和能单独点的 ⓘ。
 /// Prism 的开关自己的语义排除掉，免得一个开关念两遍。
 /// [onChanged] 为 null 时整行变灰、不响应，ⓘ 照样能开。
 class ShunSwitchRow extends StatelessWidget {

@@ -36,7 +36,7 @@
 不只认上表这几个名字（R84）：Prism 控件（`prism.NullStatus(description: …)`、`prism.ListRow(subtitle: …)`），和本地包了几层的控件（`EmptyState(title: …)`、你自己写的 `Note('…')`），测试从源码里追出它把参数画成正文、副标题还是提示，按同样的上限查。经 `localized(…)` 再交给 `Text` 的也查。
 
 - 只数汉字，英文、数字、变量不算。
-- 不算的地方：确认框（`AlertDialog`）、`SnackBar`、`Tooltip`、ⓘ 里的字，都是点了才看到或者只闪一下。
+- 不算的地方：确认框（`ShunAlertDialog`）、`SnackBar`、`Tooltip`、ⓘ 里的字，都是点了才看到或者只闪一下。
 - 测试看不到的：先放进局部变量再显示的、用 `+` 或 `${…}` 拼出来的句子。这些靠自觉，按同样的上限写；写公共控件时把参数直接交给 `LText`，别先存进变量，不然调用处的长字就查不到了。
 
 超了别改上限，按顺序问：
@@ -64,14 +64,14 @@ SHUN_UI_GALLERY=/绝对路径/目录 flutter test --no-pub test/ui_gallery_test.
 
 ## 用哪个组件
 
-都在 `lib/presentation/widgets/hint.dart`：
+说明入口在 `lib/presentation/widgets/hint.dart`，表单、开关和弹层从 `lib/presentation/ui/components.dart` 引入：
 
 - `HintButton(title:, message:)`：单独一个 ⓘ。点按区 48dp，读屏读作「「X」说明」。
 - `HintTitle(title, hint:)`：标题 + ⓘ，给 `ListTile.title`、分组标题用。
-- `HintSwitchTile(title:, hint:, value:, onChanged:)`：带 ⓘ 的开关行，外观和 `SwitchListTile` 一样。
+- `ui/components.dart` 的 `ShunSwitchRow(title:, hint:, value:, onChanged:)`：把开关放在 `ShunSection` 中，ⓘ 和开关各有一个读屏节点。
 
 **别把 ⓘ 塞进 `SwitchListTile`、`CheckboxListTile`。** 它们用 `MergeSemantics` 把整行合成一个读屏节点，
-ⓘ 看得见、手指点得到，但 TalkBack 用户永远打不开它。开关用 `HintSwitchTile`，`test/hint_test.dart` 查了读屏上是两个节点。
+ⓘ 看得见、手指点得到，但 TalkBack 用户永远打不开它。`test/hint_test.dart` 查了这两个节点不能合并。
 
 ## 改字时要连带改的
 

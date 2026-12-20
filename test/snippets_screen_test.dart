@@ -11,6 +11,7 @@ import 'support/test_terminal.dart';
 import 'support/prism_test_host.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/screens/snippets_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -187,7 +188,10 @@ void main() {
         overrides: [
           vaultRepositoryProvider.overrideWithValue(repository),
         ],
-        child: const MaterialApp(home: SnippetsScreen()),
+        child: const MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
+            home: SnippetsScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -206,7 +210,7 @@ void main() {
     await tester.tap(find.text('Disk usage'));
     await tester.pumpAndSettle();
     expect(clipboard, 'df -h');
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ShunAlertDialog), findsNothing);
     await tester.tap(find.byKey(const ValueKey('snippet-actions-snippet-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('delete-snippet-snippet-1')));

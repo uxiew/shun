@@ -136,16 +136,14 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) unawaited(_leave());
         },
-        child: Scaffold(
-          appBar: ShunAppBar(
-            title: const LText('云端备份'),
-            actions: const [
-              HintButton(
-                title: '云端备份',
-                message: '填好才会外连。密码和私钥加密后才传上去，靠主密码保护，忘了就解不开。备份时会先和云端那份合并。',
-              ),
-            ],
-          ),
+        child: ShunSubPage(
+          title: const LText('云端备份'),
+          actions: const [
+            HintButton(
+              title: '云端备份',
+              message: '填好才会外连。密码和私钥加密后才传上去，靠主密码保护，忘了就解不开。备份时会先和云端那份合并。',
+            ),
+          ],
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
@@ -170,18 +168,16 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
               const FormGap(),
               if (provider == SyncProviderType.webdav) ...[
                 _BackupFields(children: [
-                  TextField(
+                  ShunTextField(
                     controller: endpoint,
                     keyboardType: TextInputType.url,
-                    decoration: LInputDecoration(
-                      labelText: 'WebDAV 地址',
-                      hintText: 'https://dav.example.com/shun',
-                    ),
+                    label: 'WebDAV 地址',
+                    hintText: 'https://dav.example.com/shun',
                   ),
                   const FormGap(),
-                  TextField(
+                  ShunTextField(
                     controller: username,
-                    decoration: LInputDecoration(labelText: '用户名'),
+                    label: '用户名',
                   ),
                   const FormGap(),
                   ShunSecretField(
@@ -192,43 +188,35 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
                 ]),
               ] else if (provider == SyncProviderType.s3) ...[
                 _BackupFields(children: [
-                  TextField(
+                  ShunTextField(
                     controller: endpoint,
                     keyboardType: TextInputType.url,
-                    decoration: LInputDecoration(
-                      labelText: 'S3 Endpoint',
-                      hintText: 'https://s3.example.com',
-                    ),
+                    label: 'S3 Endpoint',
+                    hintText: 'https://s3.example.com',
                   ),
                   const FormGap(),
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
+                        child: ShunTextField(
                           controller: s3Region,
-                          decoration: LInputDecoration(
-                            labelText: 'Region',
-                            hintText: 'us-east-1',
-                          ),
+                          label: 'Region',
+                          hintText: 'us-east-1',
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: TextField(
+                        child: ShunTextField(
                           controller: s3Bucket,
-                          decoration: LInputDecoration(
-                            labelText: 'Bucket',
-                          ),
+                          label: 'Bucket',
                         ),
                       ),
                     ],
                   ),
                   const FormGap(),
-                  TextField(
+                  ShunTextField(
                     controller: s3AccessKeyId,
-                    decoration: LInputDecoration(
-                      labelText: 'Access Key ID',
-                    ),
+                    label: 'Access Key ID',
                   ),
                   const FormGap(),
                   ShunSecretField(
@@ -244,12 +232,10 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
                     label: 'Session Token（可选）',
                   ),
                   const FormGap(),
-                  TextField(
+                  ShunTextField(
                     controller: s3Prefix,
-                    decoration: LInputDecoration(
-                      labelText: '对象前缀（可选）',
-                      hintText: 'shun',
-                    ),
+                    label: '对象前缀（可选）',
+                    hintText: 'shun',
                   ),
                 ]),
                 ShunSection(
@@ -571,7 +557,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       final auth = GitHubAuthService(client: ref.read(httpClientProvider));
       final authorization = await auth.start();
       if (!mounted) return;
-      final token = await showDialog<String>(
+      final token = await showShunDialog<String>(
         context: context,
         barrierDismissible: false,
         builder: (_) => _GitHubDeviceFlowDialog(
@@ -630,18 +616,21 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       _message(result.message);
     } on SyncShrinkException catch (error) {
       if (!mounted) return;
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('确认大量删除'),
+        builder: (context) => ShunAlertDialog(
+          destructive: true,
+          title: '确认大量删除',
           content: Text('$error\n\n仅当你确认这些删除是本人操作时才继续。'),
           actions: [
-            TextButton(
+            ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消')),
-            TextButton(
+                label: '取消'),
+            ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('确认删除并备份')),
+                label: '确认删除并备份'),
           ],
         ),
       );
@@ -683,20 +672,20 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
                       version: versions?.cloudVersion,
                     ),
                   ),
-                  IconButton(
-                    tooltip: localized('刷新版本'),
-                    onPressed: _busy ||
-                            _checkingSyncVersions ||
-                            providerSecret.text.isEmpty
-                        ? null
-                        : () => _refreshSyncVersions(saveConfiguration: true),
-                    icon: _checkingSyncVersions
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.refresh),
-                  ),
+                  if (_checkingSyncVersions)
+                    const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                  else
+                    ShunBarButton(
+                      tooltip: localized('刷新版本'),
+                      onPressed: _busy ||
+                              _checkingSyncVersions ||
+                              providerSecret.text.isEmpty
+                          ? null
+                          : () => _refreshSyncVersions(saveConfiguration: true),
+                      icon: Icons.refresh,
+                    ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -823,25 +812,9 @@ class _BackupFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = ShunSectionItem(
-      child: Builder(builder: (context) {
-        final fill = prism.SurfaceContext(context)
-            .raisedSurfaceLevel
-            .colorOf(prism.Theme.of(context).colorScheme);
-        return InputDecorationTheme(
-          data: InputDecorationTheme.of(context).copyWith(
-            filled: true,
-            fillColor: fill,
-            enabledBorder: const OutlineInputBorder(
-              borderRadius: prism.AppRadius.md,
-              borderSide: BorderSide.none,
-            ),
-          ),
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children),
-        );
-      }),
-    );
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children));
     // 单独一块时没有分组给它首尾位置，要自己包一层才有圆角。
     if (prism.ItemPositionProvider.of(context) != null) return item;
     return prism.generateGroup([item]);
@@ -906,9 +879,8 @@ class _GitHubDeviceFlowDialogState extends State<_GitHubDeviceFlowDialog> {
       );
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        icon: const Icon(Icons.code, size: 34),
-        title: const LText('登录 GitHub'),
+  Widget build(BuildContext context) => ShunAlertDialog(
+        title: '登录 GitHub',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -949,11 +921,13 @@ class _GitHubDeviceFlowDialogState extends State<_GitHubDeviceFlowDialog> {
           ],
         ),
         actions: [
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context),
-            child: const LText('取消'),
+            label: '取消',
           ),
           ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: _openGitHub,
             icon: Icons.open_in_browser,
             label: '打开 GitHub',

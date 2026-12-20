@@ -94,7 +94,7 @@ void main() {
     );
     report('enabled', true);
     await settle(tester);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await settle(tester);
     container.read(homeTabProvider.notifier).state = 0;
     await settle(tester);

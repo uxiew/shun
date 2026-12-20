@@ -188,7 +188,7 @@ void main() {
       await settle(tester);
       report('$name.log', texts(key('app-log-list')));
       await shot('$name-2-log');
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byKey(const ValueKey('shun-page-back')));
       await settle(tester);
       final pending = controller.state.pendingConnections
           .where((p) => p.host.id == host.id)

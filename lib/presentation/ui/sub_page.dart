@@ -35,14 +35,23 @@ class ShunSubPage extends StatelessWidget {
               child: prism.AppBar(
                 leading: leading ??
                     (navigator.canPop()
-                        ? ShunBarButton(
+                        ? Center(
+                            child: ShunBarButton(
+                            key: const ValueKey('shun-page-back'),
                             icon: Icons.arrow_back_ios_new,
                             tooltip: localizedOf(context, '返回'),
                             onPressed: () => navigator.maybePop(),
-                          )
+                          ))
                         : null),
-                title: title,
-                actions: actions,
+                title: navigator.canPop() || leading != null
+                    ? title
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 8),
+                        child: title),
+                actions: [
+                  ...actions,
+                  if (actions.isNotEmpty) const SizedBox(width: 8)
+                ],
               ),
             ),
           ),

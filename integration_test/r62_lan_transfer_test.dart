@@ -22,6 +22,8 @@ import 'package:shun/infrastructure/sync/lan_transfer.dart';
 import 'package:shun/presentation/screens/lan_transfer_screen.dart';
 import 'package:shun/presentation/screens/settings_screen.dart';
 
+import '../test/support/prism_test_host.dart';
+
 void report(String key, Object? value) => debugPrint('R62 $key=$value');
 
 Future<void> settle(WidgetTester tester, [int ms = 600]) async {
@@ -183,7 +185,7 @@ void main() {
     report('secrets.readBack', true);
 
     // 退回发送页：显示已传完。
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await settle(tester, 1000);
     expect(find.byType(LanReceiveScreen), findsNothing);
     expect(find.text('已传完'), findsOneWidget);
@@ -196,7 +198,7 @@ void main() {
     expect(again, isA<LanTransferUnreachable>());
     report('secondScan', again.runtimeType);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await settle(tester, 1000);
     expect(find.byType(LanSendScreen), findsNothing);
   });
@@ -209,7 +211,11 @@ void main() {
     ]);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: _Opener()),
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: _Opener(),
+      ),
     ));
     await settle(tester);
     await tester.tap(find.text('open'));
@@ -223,7 +229,7 @@ void main() {
     )!;
     final probe = await Socket.connect(addresses.first, pairing.port);
     probe.destroy();
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await settle(tester, 1200);
     Object? refused;
     await Socket.connect(addresses.first, pairing.port)

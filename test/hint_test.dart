@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:shun/presentation/widgets/hint.dart';
+import 'package:shun/presentation/ui/components.dart';
+
+import 'support/prism_test_host.dart';
 
 // 功能提示（docs/dev/ui-text.md）：ⓘ 要能单独点开，开关要带标题，否则读屏用户既听不到说明、
 // 也不知道开关管什么。
@@ -12,15 +15,20 @@ void main() {
       {bool enabled = true}) async {
     final changes = <bool>[];
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: prismTestDelegates,
+      builder: prismTestBuilder,
       home: Scaffold(
         body: StatefulBuilder(
-          builder: (context, setState) => HintSwitchTile(
-            title: '敏感页面允许截屏',
-            hint: '关着时截屏是黑的。',
-            value: changes.isNotEmpty && changes.last,
-            onChanged:
-                enabled ? (value) => setState(() => changes.add(value)) : null,
-          ),
+          builder: (context, setState) => ShunSection(children: [
+            ShunSwitchRow(
+              title: '敏感页面允许截屏',
+              hint: '关着时截屏是黑的。',
+              value: changes.isNotEmpty && changes.last,
+              onChanged: enabled
+                  ? (value) => setState(() => changes.add(value))
+                  : null,
+            )
+          ]),
         ),
       ),
     ));
@@ -53,6 +61,7 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel('敏感页面允许截屏')),
       matchesSemantics(
         label: '敏感页面允许截屏',
+        isButton: true,
         hasToggledState: true,
         hasEnabledState: true,
         isEnabled: true,
@@ -102,6 +111,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: prismTestDelegates,
+      builder: prismTestBuilder,
       home: Scaffold(
         body: HintButton(
           title: 'AI 命令行工具',
@@ -122,6 +133,8 @@ void main() {
   testWidgets('英文界面的 ⓘ 读作 About …', (tester) async {
     ShunLocalizations.use('en');
     await tester.pumpWidget(const MaterialApp(
+      localizationsDelegates: prismTestDelegates,
+      builder: prismTestBuilder,
       home: Scaffold(
         body: HintTitle('敏感页面允许截屏', hint: '关着时截屏是黑的。'),
       ),

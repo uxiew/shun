@@ -69,19 +69,15 @@ Future<VaultData?> askAndDecodeBackup(
 Future<T> _whileWorking<T>(BuildContext context, Future<T> work) async {
   final navigator = Navigator.of(context);
   unawaited(
-    showDialog<void>(
+    showShunDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const PopScope(
         canPop: false,
-        child: AlertDialog(
-          content: Row(
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(width: 16),
-              Expanded(child: LText('正在计算…')),
-            ],
-          ),
+        child: ShunAlertDialog(
+          title: '正在计算…',
+          actions: [],
+          content: Center(child: CircularProgressIndicator()),
         ),
       ),
     ),
@@ -95,7 +91,7 @@ Future<T> _whileWorking<T>(BuildContext context, Future<T> work) async {
 
 /// 备份到文件前定口令：输两遍，短了不让过。返回 null 表示取消。口令不存。
 Future<String?> askNewBackupPassphrase(BuildContext context) =>
-    showDialog<String>(
+    showShunDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (context) => const _NewPassphraseDialog(),
@@ -103,7 +99,7 @@ Future<String?> askNewBackupPassphrase(BuildContext context) =>
 
 /// 从文件恢复时问口令。[problem] 是上一次为什么没成功。返回 null 表示取消。
 Future<String?> askBackupPassphrase(BuildContext context, {String? problem}) =>
-    showDialog<String>(
+    showShunDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (context) => _PassphraseDialog(problem: problem),
@@ -146,10 +142,9 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
 
   @override
   Widget build(BuildContext context) => SecretContent(
-        child: AlertDialog(
-          scrollable: true,
-          icon: const Icon(Icons.lock_outline),
-          title: const LText('备份口令'),
+        child: ShunAlertDialog(
+          title: '备份口令',
+          hasFields: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,12 +168,14 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
             ],
           ),
           actions: [
-            TextButton(
+            ShunButton(
+              kind: ShunButtonKind.text,
               onPressed: () => Navigator.pop(context),
-              child: const LText('取消'),
+              label: '取消',
             ),
             ShunButton(
               key: const ValueKey('backup-passphrase-confirm'),
+              kind: ShunButtonKind.text,
               onPressed: _submit,
               label: '备份',
             ),
@@ -212,10 +209,9 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
 
   @override
   Widget build(BuildContext context) => SecretContent(
-        child: AlertDialog(
-          scrollable: true,
-          icon: const Icon(Icons.lock_open_outlined),
-          title: const LText('备份口令'),
+        child: ShunAlertDialog(
+          title: '备份口令',
+          hasFields: true,
           content: ShunSecretField(
             key: const ValueKey('backup-passphrase'),
             controller: _passphrase,
@@ -225,12 +221,14 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
             errorText: widget.problem,
           ),
           actions: [
-            TextButton(
+            ShunButton(
+              kind: ShunButtonKind.text,
               onPressed: () => Navigator.pop(context),
-              child: const LText('取消'),
+              label: '取消',
             ),
             ShunButton(
               key: const ValueKey('backup-passphrase-confirm'),
+              kind: ShunButtonKind.text,
               onPressed: _submit,
               label: '解密',
             ),

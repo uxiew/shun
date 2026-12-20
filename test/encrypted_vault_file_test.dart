@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/application/vault_import.dart';
 import 'package:shun/domain/models/vault.dart';
@@ -12,6 +13,8 @@ import 'package:shun/infrastructure/storage/vault_export_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/sync/vault_crypto.dart';
 import 'package:shun/presentation/widgets/vault_passphrase_dialog.dart';
+
+import 'support/prism_test_host.dart';
 
 // SYN01：加密备份导出再导入。PBKDF2 60 万次，每次加解密都要算一会，文件复用一份。
 void main() {
@@ -334,6 +337,8 @@ void main() {
       final result = <String?>[];
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () async => result.add(await ask(context)),
@@ -434,13 +439,13 @@ void main() {
       await submit('right');
       expect(tried, ['bad', 'right']);
       expect(decoded.single, same(good));
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ShunAlertDialog), findsNothing);
 
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await submit('rounds');
       expect(thrown, isA<FormatException>());
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ShunAlertDialog), findsNothing);
     });
 
     testWidgets('导入时：上次的问题写在框下；空的不提交', (tester) async {

@@ -111,12 +111,10 @@ class _LanSendScreenState extends ConsumerState<LanSendScreen>
 
   @override
   Widget build(BuildContext context) => SecretContent(
-        child: Scaffold(
-          appBar: ShunAppBar(
-            title: const HintTitle(
-              '发到另一台手机',
-              hint: '另一台在「从另一台手机接收」里扫这个码。内容含密码和私钥，扫到码就能解开，别给别人看。离开这页就作废。',
-            ),
+        child: ShunSubPage(
+          title: const HintTitle(
+            '发到另一台手机',
+            hint: '另一台在「从另一台手机接收」里扫这个码。内容含密码和私钥，扫到码就能解开，别给别人看。离开这页就作废。',
           ),
           body: SafeArea(child: Center(child: _body(context))),
         ),
@@ -429,8 +427,8 @@ class _LanReceiveScreenState extends ConsumerState<LanReceiveScreen> {
   Widget build(BuildContext context) {
     final failure = _failure;
     final done = _done;
-    return Scaffold(
-      appBar: ShunAppBar(title: const LText('从另一台手机接收')),
+    return ShunSubPage(
+      title: const LText('从另一台手机接收'),
       body: SafeArea(
         child: Center(
           child: _busy

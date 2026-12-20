@@ -22,12 +22,10 @@ class KnownHostsScreen extends ConsumerWidget {
     final entries = sortedKnownHosts(
       extras == null ? const [] : knownHostsFromExtras(extras),
     );
-    return Scaffold(
-      appBar: ShunAppBar(
-        title: const HintTitle(
-          '可信主机密钥',
-          hint: '这里是你核对后接受过的服务器。删一条后，下次连这台要重新核对。只记在这台手机上，同步和导入都不带。',
-        ),
+    return ShunSubPage(
+      title: const HintTitle(
+        '可信主机密钥',
+        hint: '这里是你核对后接受过的服务器。删一条后，下次连这台要重新核对。只记在这台手机上，同步和导入都不带。',
       ),
       body: entries.isEmpty
           ? const EmptyState(
@@ -54,19 +52,23 @@ class _KnownHostTile extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final name = knownHostLabel(entry);
     final vault = ref.read(vaultControllerProvider.notifier);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: LText('删除 $name 的指纹？'),
+      builder: (context) => ShunAlertDialog(
+        destructive: true,
+        title: '删除 $name 的指纹？',
         content: const LText('下次连这台要重新核对。'),
         actions: [
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, false),
-            child: const LText('取消'),
+            label: '取消',
           ),
-          FilledButton(
+          ShunButton(
+            key: const ValueKey('known-host-confirm-delete'),
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, true),
-            child: const LText('删除'),
+            label: '删除',
           ),
         ],
       ),

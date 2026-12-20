@@ -11,6 +11,8 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/screens/app_log_screen.dart';
 
+import 'support/prism_test_host.dart';
+
 // R25 / UX10、SEC12、UX02：连接记录页。名字按保险库查、导出先预览且不带名字、清除要确认。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -116,7 +118,10 @@ void main() {
     await container.read(connectionEventLogProvider.notifier).ready;
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(home: AppLogScreen(hostId: hostId)),
+      child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
+          home: AppLogScreen(hostId: hostId)),
     ));
     await tester.pumpAndSettle();
   }

@@ -100,44 +100,41 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
         : all.where((row) => row.filter == _filter).toList();
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
-    return Scaffold(
-      appBar: ShunAppBar(
-        title: hostId == null
-            ? const LText('日志')
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const LText('连接日志'),
-                  Text(
-                    hosts[hostId] ?? localized('已删除的主机'),
-                    style: small,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-        actions: [
-          HintButton(
-            title: '日志',
-            message:
-                '${localized(_logHint)}\n\n${localized(connectionTimingNote)}',
-          ),
-          IconButton(
-            key: const ValueKey('app-log-export'),
-            tooltip: localized('导出'),
-            onPressed: all.isEmpty ? null : () => _export(entries, events),
-            icon: const Icon(Icons.ios_share),
-          ),
-          IconButton(
-            key: const ValueKey('app-log-clear'),
-            tooltip: localized('清除'),
-            onPressed: all.isEmpty
-                ? null
-                : () => _clear(entries.length, events.length),
-            icon: const Icon(Icons.delete_outline),
-          ),
-        ],
-      ),
+    return ShunSubPage(
+      title: hostId == null
+          ? const LText('日志')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const LText('连接日志'),
+                Text(
+                  hosts[hostId] ?? localized('已删除的主机'),
+                  style: small,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+      actions: [
+        HintButton(
+          title: '日志',
+          message:
+              '${localized(_logHint)}\n\n${localized(connectionTimingNote)}',
+        ),
+        ShunBarButton(
+          key: const ValueKey('app-log-export'),
+          tooltip: localized('导出'),
+          onPressed: all.isEmpty ? null : () => _export(entries, events),
+          icon: Icons.ios_share,
+        ),
+        ShunBarButton(
+          key: const ValueKey('app-log-clear'),
+          tooltip: localized('清除'),
+          onPressed:
+              all.isEmpty ? null : () => _clear(entries.length, events.length),
+          icon: Icons.delete_outline,
+        ),
+      ],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -150,25 +147,12 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
                   for (final filter in _Filter.values)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: ChoiceChip(
+                      child: ShunFilterChip(
                         key: ValueKey('app-log-filter-${filter.name}'),
-                        shape: prism.AppShape.full,
-                        side: BorderSide.none,
-                        backgroundColor: prism.SurfaceContext(context)
-                            .raisedSurfaceLevel
-                            .colorOf(prism.Theme.of(context).colorScheme),
-                        selectedColor: theme.colorScheme.primaryContainer,
-                        checkmarkColor: theme.colorScheme.onPrimaryContainer,
-                        labelStyle: TextStyle(
-                            color: _filter == filter
-                                ? theme.colorScheme.onPrimaryContainer
-                                : theme.colorScheme.onSurfaceVariant),
-                        label: Text(
-                          '${localized(_filterLabel(filter))} '
-                          '${filter == _Filter.all ? all.length : all.where((r) => r.filter == filter).length}',
-                        ),
+                        label: '${localized(_filterLabel(filter))} '
+                            '${filter == _Filter.all ? all.length : all.where((r) => r.filter == filter).length}',
                         selected: _filter == filter,
-                        onSelected: (_) => setState(() => _filter = filter),
+                        onPressed: () => setState(() => _filter = filter),
                       ),
                     ),
                 ],
@@ -269,43 +253,37 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
     );
   }
 
-  Future<void> _details(AppLogEntry entry) => showModalBottomSheet<void>(
+  Future<void> _details(AppLogEntry entry) => showShunSheet<void>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
         builder: (context) {
           final text = formatAppLogEntry(entry);
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.7,
-            builder: (context, controller) => ListView(
-              controller: controller,
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(localized(entry.title),
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 8),
-                SelectableText(
-                  key: const ValueKey('app-log-details'),
-                  text,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(localized(entry.title),
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              SelectableText(
+                key: const ValueKey('app-log-details'),
+                text,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ShunButton(
+                  key: const ValueKey('app-log-copy-one'),
+                  kind: ShunButtonKind.tonal,
+                  icon: Icons.copy,
+                  label: '复制这条',
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: text));
+                    if (context.mounted) Navigator.pop(context);
+                  },
                 ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ShunButton(
-                    key: const ValueKey('app-log-copy-one'),
-                    kind: ShunButtonKind.tonal,
-                    icon: Icons.copy,
-                    label: '复制这条',
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: text));
-                      if (context.mounted) Navigator.pop(context);
-                    },
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       );
@@ -317,10 +295,10 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
     final text = widget.hostId == null
         ? exportAppLog(entries, events, now: now)
         : exportConnectionEvents(events, now: now);
-    final copy = await showDialog<bool>(
+    final copy = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const LText('导出前预览'),
+      builder: (context) => ShunAlertDialog(
+        title: '导出前预览',
         content: SizedBox(
           width: double.maxFinite,
           child: Column(
@@ -329,29 +307,26 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
             children: [
               const LText('复制的就是下面这些。地址、用户名、令牌已经换成记号，主机只写编号。发给别人之前再看一眼。'),
               const SizedBox(height: 8),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: SelectableText(
-                    key: const ValueKey('app-log-export-preview'),
-                    text,
-                    style:
-                        const TextStyle(fontFamily: 'monospace', fontSize: 11),
-                  ),
-                ),
+              SelectableText(
+                key: const ValueKey('app-log-export-preview'),
+                text,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, false),
-            child: const LText('取消'),
+            label: '取消',
           ),
-          FilledButton.icon(
+          ShunButton(
+            kind: ShunButtonKind.text,
             key: const ValueKey('app-log-copy'),
             onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.copy),
-            label: const LText('复制到剪贴板'),
+            icon: Icons.copy,
+            label: '复制到剪贴板',
           ),
         ],
       ),
@@ -371,10 +346,11 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
 
   Future<void> _clear(int logCount, int connectionCount) async {
     final hostId = widget.hostId;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: LText(hostId == null ? '清除全部日志？' : '清除这台主机的连接日志？'),
+      builder: (context) => ShunAlertDialog(
+        destructive: true,
+        title: hostId == null ? '清除全部日志？' : '清除这台主机的连接日志？',
         content: Text(
           hostId == null
               ? localized('会删掉崩溃、出错、备份 {a} 条和连接 {b} 条，删了找不回来。主机和连着的标签都不动。')
@@ -385,18 +361,17 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
         ),
         actions: [
           // 取消在前、是默认；删除不是默认动作（UX03）。
-          FilledButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const LText('取消'),
+            label: '取消',
           ),
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             key: const ValueKey('app-log-clear-confirm'),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
             onPressed: () => Navigator.pop(context, true),
-            child: const LText('清除'),
+            label: '清除',
           ),
         ],
       ),

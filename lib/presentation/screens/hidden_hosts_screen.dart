@@ -55,8 +55,8 @@ class _HiddenHostsScreenState extends ConsumerState<HiddenHostsScreen> {
       ..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
     final devices =
         hiddenCatalogDevices(ref.watch(catalogOverviewProvider), allHosts);
-    return Scaffold(
-      appBar: ShunAppBar(title: const LText('隐藏的主机')),
+    return ShunSubPage(
+      title: const LText('隐藏的主机'),
       body: hosts.isEmpty && devices.isEmpty
           ? const EmptyState(
               icon: Icons.visibility_outlined,

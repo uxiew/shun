@@ -17,7 +17,6 @@ import '../../domain/models/host.dart';
 import '../ui/components.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/form_gap.dart';
-import '../widgets/hint.dart';
 
 class SnippetsScreen extends ConsumerWidget {
   const SnippetsScreen({super.key});
@@ -49,22 +48,27 @@ class SnippetsScreen extends ConsumerWidget {
         // 编辑时键盘也会压缩背后的页面。目标条不能挤爆剩余高度，列表滚动时仍要看见发送目标。
         body: CustomScrollView(slivers: [
           PinnedHeaderSliver(
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ShunSection(children: [
-                    if (target == null)
-                      const ShunSectionItem(child: LText('当前无活动终端，点片段只复制命令'))
-                    else if (live.length == 1)
-                      ShunSectionItem(child: LText('发送到：${target.host.label}'))
-                    else
-                      ShunListRow(
-                          key: const ValueKey('snippet-target'),
-                          title: '发送到：${_name(target, state)}',
-                          leading: const Icon(Icons.terminal),
-                          chevron: true,
-                          onTap: () =>
-                              _chooseTarget(context, ref, state, live, target)),
-                  ]))),
+              child: ColoredBox(
+                  color: prism.SurfaceLevel.page
+                      .colorOf(prism.Theme.of(context).colorScheme),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ShunSection(children: [
+                        if (target == null)
+                          const ShunSectionItem(
+                              child: LText('当前无活动终端，点片段只复制命令'))
+                        else if (live.length == 1)
+                          ShunSectionItem(
+                              child: LText('发送到：${target.host.label}'))
+                        else
+                          ShunListRow(
+                              key: const ValueKey('snippet-target'),
+                              title: '发送到：${_name(target, state)}',
+                              leading: const Icon(Icons.terminal),
+                              chevron: true,
+                              onTap: () => _chooseTarget(
+                                  context, ref, state, live, target)),
+                      ])))),
           if (snippets.isEmpty)
             SliverFillRemaining(
                 hasScrollBody: false,
@@ -100,50 +104,24 @@ class SnippetsScreen extends ConsumerWidget {
                         ),
                         onTap: () =>
                             _send(context, ref, snippet, target, state),
-                        trailing: PopupMenuButton<_SnippetAction>(
+                        trailing: ShunPopupMenuButton(
                           key: ValueKey('snippet-actions-${snippet.id}'),
-                          tooltip: localized('片段操作'),
-                          onSelected: (action) async {
-                            switch (action) {
-                              case _SnippetAction.edit:
-                                await _edit(context, ref, snippet);
-                                break;
-                              case _SnippetAction.delete:
-                                await _delete(context, ref, snippet);
-                                break;
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: _SnippetAction.edit,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.edit_outlined),
-                                  SizedBox(width: 12),
-                                  LText('编辑'),
-                                ],
-                              ),
-                            ),
-                            PopupMenuItem(
-                              key: ValueKey('delete-snippet-${snippet.id}'),
-                              value: _SnippetAction.delete,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.delete_outline,
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  LText(
-                                    '删除',
-                                    style: TextStyle(
-                                      color:
-                                          Theme.of(context).colorScheme.error,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          // 冻结版 Prism 的菜单项是数据而不是 Widget；保留每条片段自己的菜单定位点。
+                          menuKey: ValueKey('delete-snippet-${snippet.id}'),
+                          targetBuilder: (open) => ShunBarButton(
+                            icon: Icons.more_horiz,
+                            tooltip: localizedOf(context, '片段操作'),
+                            onPressed: open,
+                          ),
+                          items: [
+                            prism.PopupMenuItem(
+                                label: localizedOf(context, '编辑'),
+                                onPressed: () => _edit(context, ref, snippet)),
+                            prism.PopupMenuItem(
+                                label: localizedOf(context, '删除'),
+                                danger: true,
+                                onPressed: () =>
+                                    _delete(context, ref, snippet)),
                           ],
                         ),
                       ),
@@ -166,9 +144,8 @@ class SnippetsScreen extends ConsumerWidget {
       SessionState state,
       List<ActiveTerminalSession> live,
       ActiveTerminalSession target) async {
-    final picked = await showModalBottomSheet<ActiveTerminalSession>(
+    final picked = await showShunSheet<ActiveTerminalSession>(
         context: context,
-        useSafeArea: true,
         builder: (sheet) => SafeArea(
                 child: ListView(
                     shrinkWrap: true,
@@ -218,11 +195,10 @@ class SnippetsScreen extends ConsumerWidget {
       return;
     }
     if (snippet.autoRun) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (dialog) => AlertDialog(
-                scrollable: true,
-                title: const LText('确认执行命令'),
+          builder: (dialog) => ShunAlertDialog(
+                title: '确认执行命令',
                 content: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -239,6 +215,7 @@ class SnippetsScreen extends ConsumerWidget {
                       onPressed: () => Navigator.pop(dialog, false)),
                   ShunButton(
                       key: const ValueKey('snippet-confirm-run'),
+                      kind: ShunButtonKind.text,
                       label: '发送并执行',
                       onPressed: () => Navigator.pop(dialog, true)),
                 ],
@@ -259,83 +236,73 @@ class SnippetsScreen extends ConsumerWidget {
     var label = snippet?.label ?? '';
     var command = snippet?.command ?? '';
     var autoRun = snippet?.autoRun ?? true;
-    final result = await showModalBottomSheet<CommandSnippet>(
+    final result = await showShunFormSheet<CommandSnippet>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: Form(
-                child: StatefulBuilder(
-              builder: (context, setState) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  LText(
-                    snippet == null ? '新建命令片段' : '编辑命令片段',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const FormGap(),
-                  TextFormField(
-                    key: const ValueKey('snippet-label'),
-                    initialValue: snippet?.label,
-                    onChanged: (value) => label = value,
-                    autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? localizedOf(context, '请填写名称')
-                        : null,
-                    decoration: LInputDecoration(labelText: '名称'),
-                  ),
-                  const FormGap(),
-                  TextFormField(
-                    key: const ValueKey('snippet-command'),
-                    initialValue: snippet?.command,
-                    onChanged: (value) => command = value,
-                    autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? localizedOf(context, '请填写命令')
-                        : null,
-                    minLines: 4,
-                    maxLines: 10,
-                    style: const TextStyle(fontFamily: 'monospace'),
-                    decoration: LInputDecoration(labelText: '命令'),
-                  ),
-                  HintSwitchTile(
-                    key: const ValueKey('snippet-auto-run'),
-                    contentPadding: EdgeInsets.zero,
-                    title: '发送后立即执行',
-                    value: autoRun,
-                    onChanged: (value) => setState(() => autoRun = value),
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ShunButton(
-                      key: const ValueKey('snippet-save'),
-                      label: '保存',
-                      onPressed: () {
-                        if (!Form.of(context).validate()) return;
-                        Navigator.pop(
-                          context,
-                          CommandSnippet({
-                            ...?snippet?.data,
-                            'id': snippet?.id ?? const Uuid().v4(),
-                            'label': label.trim(),
-                            'command': command,
-                            'noAutoRun': !autoRun,
-                            'kind': 'snippet',
-                          }),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+      title: snippet == null ? '新建命令片段' : '编辑命令片段',
+      builder: (context) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        child: Form(
+            child: StatefulBuilder(
+          builder: (context, setState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ShunTextFormField(
+                key: const ValueKey('snippet-label'),
+                initialValue: snippet?.label,
+                onChanged: (value) => label = value,
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? localizedOf(context, '请填写名称')
+                    : null,
+                label: '名称',
               ),
-            )),
+              const FormGap(),
+              ShunTextFormField(
+                key: const ValueKey('snippet-command'),
+                initialValue: snippet?.command,
+                onChanged: (value) => command = value,
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? localizedOf(context, '请填写命令')
+                    : null,
+                minLines: 4,
+                maxLines: 10,
+                style: const TextStyle(fontFamily: 'monospace'),
+                label: '命令',
+              ),
+              ShunSection(children: [
+                ShunSwitchRow(
+                  key: const ValueKey('snippet-auto-run'),
+                  title: '发送后立即执行',
+                  value: autoRun,
+                  onChanged: (value) => setState(() => autoRun = value),
+                )
+              ]),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ShunButton(
+                  key: const ValueKey('snippet-save'),
+                  label: '保存',
+                  onPressed: () {
+                    if (!Form.of(context).validate()) return;
+                    Navigator.pop(
+                      context,
+                      CommandSnippet({
+                        ...?snippet?.data,
+                        'id': snippet?.id ?? const Uuid().v4(),
+                        'label': label.trim(),
+                        'command': command,
+                        'noAutoRun': !autoRun,
+                        'kind': 'snippet',
+                      }),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ),
+        )),
       ),
     );
     if (result == null || !context.mounted) return;
@@ -347,14 +314,10 @@ class SnippetsScreen extends ConsumerWidget {
     WidgetRef ref,
     CommandSnippet snippet,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            icon: Icon(
-              Icons.delete_outline,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: const LText('删除命令片段？'),
+          builder: (context) => ShunAlertDialog(
+            title: '删除命令片段？', destructive: true,
             // 没开自动同步就不说「会传到其他设备」。
             content: LText(
               ref.read(forkFeaturesProvider).cloudSync &&
@@ -363,18 +326,16 @@ class SnippetsScreen extends ConsumerWidget {
                   : '将删除“${snippet.label}”，删了不能撤销。',
             ),
             actions: [
-              TextButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () => Navigator.pop(context, false),
-                child: const LText('取消'),
+                label: '取消',
               ),
-              FilledButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 key: const ValueKey('confirm-delete-snippet'),
                 onPressed: () => Navigator.pop(context, true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Theme.of(context).colorScheme.onError,
-                ),
-                child: const LText('删除'),
+                label: '删除',
               ),
             ],
           ),
@@ -385,5 +346,3 @@ class SnippetsScreen extends ConsumerWidget {
     await controller.deleteSnippet(snippet.id);
   }
 }
-
-enum _SnippetAction { edit, delete }

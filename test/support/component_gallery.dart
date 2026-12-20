@@ -152,12 +152,14 @@ class ComponentGalleryState extends State<ComponentGallery> {
                     enabled: false,
                     onTap: () => count('row-disabled'),
                   ),
-                  HintSwitchTile(
-                    title: '敏感页面允许截屏',
-                    hint: '关着时截屏是黑的。',
-                    value: notify,
-                    onChanged: (value) => setState(() => notify = value),
-                  ),
+                  ShunSection(children: [
+                    ShunSwitchRow(
+                      title: '敏感页面允许截屏',
+                      hint: '关着时截屏是黑的。',
+                      value: notify,
+                      onChanged: (value) => setState(() => notify = value),
+                    )
+                  ]),
                 ],
               ),
             ),

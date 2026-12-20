@@ -116,12 +116,12 @@ void main() {
     await tester.tap(
         find.descendant(of: row, matching: find.byIcon(Icons.delete_outline)));
     await settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.tap(find.byKey(const ValueKey('known-host-confirm-delete')));
     await waitFor(tester, () => known().isEmpty, what: '删掉记录');
     await settle(tester);
     expect(find.text('还没有接受过服务器'), findsOneWidget);
     report('deleted', true);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await settle(tester);
 
     // 删完再连：又弹核对框。点拒绝就连不上，也不记。

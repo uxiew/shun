@@ -12,6 +12,8 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/screens/app_log_screen.dart';
 
+import 'support/prism_test_host.dart';
+
 // R26 F24：日志页。崩溃、出错、同步和连接记录合在一起、新的在上；按类筛；详情能复制；
 // 导出先预览、里面没有地址和主机名；清除要确认、两边一起清。
 void main() {
@@ -84,7 +86,10 @@ void main() {
     await appLog.ready;
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: AppLogScreen()),
+      child: const MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
+          home: AppLogScreen()),
     ));
     await tester.pumpAndSettle();
   }

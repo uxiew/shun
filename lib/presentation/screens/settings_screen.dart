@@ -26,7 +26,6 @@ import '../theme.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
 import '../widgets/choice_segments.dart';
-import '../widgets/form_gap.dart';
 import '../widgets/keychain_sheet.dart';
 import '../widgets/proxy_profiles_page.dart';
 import '../widgets/terminal_engine_status.dart';
@@ -174,10 +173,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: '凭据',
                     subtitle: '账号密码、SSH 密钥、安全密钥',
                     chevron: true,
-                    onTap: () => showModalBottomSheet<void>(
+                    onTap: () => showShunSheet<void>(
                       context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
                       builder: (_) => const KeychainSheet(),
                     ),
                   ),
@@ -186,10 +183,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     leading: const Icon(Icons.public),
                     title: '代理管理',
                     chevron: true,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const ProxyProfilesPage())),
+                    onTap: () => pushShunPage<void>(
+                        context, (_) => const ProxyProfilesPage()),
                   ),
                   ShunListRow(
                     key: const ValueKey('settings-tailscale-catalog'),
@@ -203,11 +198,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     leading: const Icon(Icons.receipt_long_outlined),
                     title: '日志',
                     chevron: true,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AppLogScreen(),
-                      ),
-                    ),
+                    onTap: () => pushShunPage<void>(
+                        context, (_) => const AppLogScreen()),
                   ),
                 ],
               ),
@@ -312,12 +304,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                               if (customBackgroundPath.isNotEmpty) ...[
                                 const SizedBox(width: 8),
-                                IconButton.outlined(
+                                ShunBarButton(
                                   key: const ValueKey(
                                       'custom-background-remove'),
                                   tooltip: localized('移除背景图片'),
                                   onPressed: _removeBackgroundImage,
-                                  icon: const Icon(Icons.delete_outline),
+                                  icon: Icons.delete_outline,
                                 ),
                               ],
                             ],
@@ -541,11 +533,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: ref.watch(uuRemoteProvider.select(
                           (s) => s.loaded ? '${s.entries.length} 条连接' : null)),
                       chevron: true,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const UuRemoteSettingsScreen(),
-                        ),
-                      ),
+                      onTap: () => pushShunPage<void>(
+                          context, (_) => const UuRemoteSettingsScreen()),
                     ),
                     ShunListRow(
                       key: const ValueKey('settings-rustdesk'),
@@ -554,11 +543,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: ref.watch(rustDeskProvider.select(
                           (s) => s.loaded ? '${s.entries.length} 条连接' : null)),
                       chevron: true,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const RustDeskSettingsScreen(),
-                        ),
-                      ),
+                      onTap: () => pushShunPage<void>(
+                          context, (_) => const RustDeskSettingsScreen()),
                     ),
                     ShunListRow(
                       key: const ValueKey('settings-plugins'),
@@ -566,11 +552,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       title: '插件（实验）',
                       subtitle: '管理 APK 授权',
                       chevron: true,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const PluginsScreen(),
-                        ),
-                      ),
+                      onTap: () => pushShunPage<void>(
+                          context, (_) => const PluginsScreen()),
                     ),
                   ],
                 ),
@@ -598,33 +581,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ? appLockGraceLabel(lockSettings.appLockGraceSeconds)
                           : '关',
                       chevron: true,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AppLockSettingsScreen(),
-                        ),
-                      ),
+                      onTap: () => pushShunPage<void>(
+                          context, (_) => const AppLockSettingsScreen()),
                     ),
                   ShunListRow(
                     key: const ValueKey('settings-hidden-hosts'),
                     leading: const Icon(Icons.visibility_off_outlined),
                     title: '隐藏的主机',
                     chevron: true,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const HiddenHostsScreen(),
-                      ),
-                    ),
+                    onTap: () => pushShunPage<void>(
+                        context, (_) => const HiddenHostsScreen()),
                   ),
                   ShunListRow(
                     key: const ValueKey('settings-known-hosts'),
                     leading: const Icon(Icons.verified_user_outlined),
                     title: '可信主机密钥',
                     chevron: true,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const KnownHostsScreen(),
-                      ),
-                    ),
+                    onTap: () => pushShunPage<void>(
+                        context, (_) => const KnownHostsScreen()),
                   ),
                 ],
               ),
@@ -641,11 +615,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: _backupStatus(lockSettings),
                       chevron: true,
                       onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CloudBackupScreen(),
-                          ),
-                        );
+                        await pushShunPage<void>(
+                            context, (_) => const CloudBackupScreen());
                         await _loadBackup();
                       },
                     ),
@@ -667,22 +638,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       leading: const Icon(Icons.qr_code_2),
                       title: '发到另一台手机',
                       chevron: true,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const LanSendScreen(),
-                        ),
-                      ),
+                      onTap: () => pushShunPage<void>(
+                          context, (_) => const LanSendScreen()),
                     ),
                     ShunListRow(
                       key: const ValueKey('lan-receive'),
                       leading: const Icon(Icons.qr_code_scanner),
                       title: '从另一台手机接收',
                       chevron: true,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const LanReceiveScreen(),
-                        ),
-                      ),
+                      onTap: () => pushShunPage<void>(
+                          context, (_) => const LanReceiveScreen()),
                     ),
                   ],
                 ],
@@ -793,8 +758,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           await repository.loadSettings(),
           await repository.readAiApiKey() ?? '');
       if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => AiProvidersPage(workspace: repository.aiWorkspace)));
+      await pushShunPage<void>(
+          context, (_) => AiProvidersPage(workspace: repository.aiWorkspace));
     } catch (error) {
       if (mounted) _message('$error');
     }
@@ -1000,10 +965,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _selectTheme(Brightness brightness) async {
-    final selected = await showModalBottomSheet<String>(
+    final selected = await showShunSheet<String>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
+      expanded: true,
+      title: brightness == Brightness.dark ? '选择深色主题' : '选择浅色主题',
       builder: (_) => _ThemePicker(
         brightness: brightness,
         selectedId: uiThemeId,

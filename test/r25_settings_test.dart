@@ -159,6 +159,28 @@ void main() {
       expect(saved.sftpSyntaxHighlight, isFalse);
     });
 
+    testWidgets('主题面板按名称搜索，选中后关闭并写回主题', (tester) async {
+      final repository = await openSettings(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('settings-ui-theme')));
+      await settle();
+      final search = find.byKey(const ValueKey('theme-search'));
+      await tester.enterText(search, 'pure b');
+      await settle();
+      expect(find.text('Midnight'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('theme-option-pure-black')));
+      await settle();
+      expect(search, findsNothing);
+      expect((await repository.loadSettings()).uiThemeId, 'pure-black');
+    });
+
     testWidgets('390dp 设置首屏可直接点凭据、代理、Tailscale、日志', (tester) async {
       await openSettings(tester);
       tester.view.physicalSize = const Size(390, 740);

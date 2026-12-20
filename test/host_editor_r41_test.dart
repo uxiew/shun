@@ -13,6 +13,7 @@ import 'package:shun/domain/plugins/mosh_route.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/tmux/tmux_protocol.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/widgets/connection_probe_sheet.dart';
 import 'package:shun/presentation/widgets/connection_route_editor.dart';
 import 'package:shun/presentation/widgets/host_editor.dart';
@@ -122,7 +123,7 @@ void main() {
     await tester.pumpAndSettle();
     final text = tester
         .widgetList<Text>(find.descendant(
-            of: find.byType(BottomSheet), matching: find.byType(Text)))
+            of: find.byType(ShunAlertDialog), matching: find.byType(Text)))
         .map((t) => t.data)
         .join('\n');
     await tester.tap(find.text('知道了'));
@@ -373,10 +374,10 @@ void main() {
     expect(find.textContaining('改由 Mosh 插件经 UDP 直连'), findsNothing);
     await tester.tap(key('protocol-advice'));
     await tester.pumpAndSettle();
-    Finder inSheet(String text) => find.descendant(
-        of: find.byType(BottomSheet), matching: find.textContaining(text));
-    expect(inSheet('改由 Mosh 插件经 UDP 直连'), findsOneWidget);
-    expect(inSheet('能切到 Mosh'), findsOneWidget);
+    Finder inHint(String text) => find.descendant(
+        of: find.byType(ShunAlertDialog), matching: find.textContaining(text));
+    expect(inHint('改由 Mosh 插件经 UDP 直连'), findsOneWidget);
+    expect(inHint('能切到 Mosh'), findsOneWidget);
   });
 
   /// 点开「连接类型」旁的 ⓘ，返回弹层里的字，再关掉弹层。
@@ -385,7 +386,7 @@ void main() {
     await tester.pumpAndSettle();
     final text = tester
         .widgetList<Text>(find.descendant(
-            of: find.byType(BottomSheet), matching: find.byType(Text)))
+            of: find.byType(ShunAlertDialog), matching: find.byType(Text)))
         .map((t) => t.data)
         .join('\n');
     await tester.tap(find.text('知道了'));

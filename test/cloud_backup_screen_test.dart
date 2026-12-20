@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,8 @@ import 'package:shun/infrastructure/http_client_provider.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/sync/vault_crypto.dart';
 import 'package:shun/presentation/screens/cloud_backup_screen.dart';
+
+import 'support/prism_test_host.dart';
 
 // 云端备份页：恢复走真的解密和确认框（服务器是假的，真 WebDAV、S3 没试过），离开页面时表单不丢。
 const _master = 'long-enough-master';
@@ -119,6 +122,8 @@ void main() {
         httpClientProvider.overrideWithValue(client),
       ],
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -223,10 +228,10 @@ void main() {
   });
 
   group('离开这页', () {
-    Finder field(String label) => find.widgetWithText(TextField, label);
+    Finder field(String label) => find.widgetWithText(ShunTextField, label);
 
     Future<void> leave(WidgetTester tester) async {
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('返回'));
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
     }
@@ -310,7 +315,7 @@ void main() {
     testWidgets('连按两次返回：只关这一页，不把首页也关掉', (tester) async {
       await open(tester);
       await tester.enterText(field('用户名'), 'me');
-      final back = find.byType(BackButton);
+      final back = find.byTooltip('返回');
       await tester.tap(back);
       await tester.tap(back, warnIfMissed: false);
       await tester.pump(const Duration(seconds: 1));

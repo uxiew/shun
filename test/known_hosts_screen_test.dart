@@ -7,6 +7,8 @@ import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/screens/known_hosts_screen.dart';
 import 'package:shun/presentation/widgets/connection_event_text.dart';
 
+import 'support/prism_test_host.dart';
+
 // SEC14 的页面和规则部分：列出来、删一条、删完按第一次见重新核对；页面不能改、不能加。
 
 const acceptedAt = 1767225600000;
@@ -62,7 +64,10 @@ void main() {
     }));
     await tester.pumpWidget(ProviderScope(
       overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
-      child: const MaterialApp(home: KnownHostsScreen()),
+      child: const MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
+          home: KnownHostsScreen()),
     ));
     await tester.pumpAndSettle();
     return repository;
@@ -177,7 +182,7 @@ void main() {
       await tester.tap(delete);
       await tester.pumpAndSettle();
       expect(find.text('删除 web.example.com:22 的指纹？'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, '删除'));
+      await tester.tap(find.byKey(const ValueKey('known-host-confirm-delete')));
       await tester.pumpAndSettle();
 
       final left = knownHostsFromExtras(repository.stored.extras);

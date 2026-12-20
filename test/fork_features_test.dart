@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shun/app.dart';
@@ -125,10 +126,10 @@ void main() {
 
     await openCloudBackup(tester);
     await tester.enterText(
-      find.widgetWithText(TextField, 'WebDAV 地址'),
+      find.widgetWithText(ShunTextField, 'WebDAV 地址'),
       'https://dav.example.com/x',
     );
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byTooltip('返回'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
 

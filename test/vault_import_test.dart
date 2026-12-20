@@ -10,6 +10,8 @@ import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:shun/presentation/widgets/vault_import_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/prism_test_host.dart';
+
 // 导入保险库文件：以前直接整库替换、不问一句，文件里没有的主机连同密码私钥被删。
 // 现在先算清楚会新增、更新、删除什么，默认合并；替换要在确认框里明确选。
 Map<String, dynamic> host(
@@ -307,6 +309,8 @@ void main() {
       // 先清掉上一次的组件树：同类型的 MaterialApp 会被复用，上一次开着的确认框还在。
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async {

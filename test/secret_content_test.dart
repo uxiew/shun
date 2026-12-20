@@ -247,7 +247,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(window.calls, [true]);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byTooltip('返回'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(window.calls, [true, false]);

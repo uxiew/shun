@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shun/app.dart';
@@ -175,7 +176,7 @@ void main() {
     await settle(tester);
     report('failure.page', texts(key('app-log-list')));
     await shot('02-failure-log');
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await settle(tester);
 
     // 断开：杀掉 ssh-edge 上的会话。直连和跳板两个标签都经它，都会断、都会自己恢复。
@@ -229,7 +230,7 @@ void main() {
     final copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     report('export.copiedMatchesPreview', copied == preview);
     expect(copied, preview);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await settle(tester);
 
     // 文件：真的写了盘、里面没有不该有的
@@ -298,7 +299,7 @@ void main() {
     await shot('05-all-hosts');
     await tester.tap(key('app-log-clear'));
     await settle(tester);
-    report('clear.dialog', texts(find.byType(AlertDialog)));
+    report('clear.dialog', texts(find.byType(ShunAlertDialog)));
     await shot('06-clear-confirm');
     await tester.tap(key('app-log-clear-confirm'));
     await waitFor(tester, () => key('app-log-empty').evaluate().isNotEmpty,
