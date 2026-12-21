@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -323,6 +324,77 @@ void main() {
 
       expect(find.text('launcher'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('首帧无闪烁', () {
+    testWidgets('已配 S3（含冷启动安全存储未返回）：打开第一帧就是 S3，不会先闪出 WebDAV', (tester) async {
+      await repository.saveSyncConnection(const SyncConnection(
+        type: SyncProviderType.s3,
+        endpoint: 'https://minio.example.com',
+        region: 'ap-northeast-1',
+        bucket: 'shun-backup',
+        accessKeyId: 'AKIAEXAMPLE',
+        secret: 's3-secret-key',
+      ));
+      await repository.saveMasterPassword(_master);
+
+      // 用 Completer 卡住安全存储读取，证明在 Keystore 返回之前首帧就已是 S3。
+      final releaseKeystore = Completer<void>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'read') {
+          await releaseKeystore.future;
+        }
+        final args = (call.arguments as Map?) ?? const {};
+        final key = args['key'] as String?;
+        return call.method == 'read' ? secure[key] : null;
+      });
+      final coldRepository = await VaultRepository.open();
+
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final client = MockClient((_) async => http.Response('', 404));
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          vaultRepositoryProvider.overrideWithValue(coldRepository),
+          httpClientProvider.overrideWithValue(client),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => pushShunPage<void>(
+                  context,
+                  (_) => const CloudBackupScreen(),
+                ),
+                child: const Text('launcher'),
+              ),
+            ),
+          ),
+        ),
+      ));
+
+      await tester.tap(find.text('launcher'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      // Keystore 仍未返回，云端备份页进入动画第 1 帧：直接是 S3 表单，绝不出现 WebDAV 字段。
+      expect(find.byType(CloudBackupScreen), findsOneWidget);
+      expect(find.widgetWithText(ShunTextField, 'S3 Endpoint'), findsOneWidget);
+      expect(find.text('https://minio.example.com'), findsOneWidget);
+      expect(find.text('shun-backup'), findsOneWidget);
+      expect(find.widgetWithText(ShunTextField, 'WebDAV 地址'), findsNothing);
+      expect(find.text('正在读取本地与云端版本…'), findsOneWidget);
+
+      // 放行安全存储解密后仍保持 S3，无任何跳变。
+      releaseKeystore.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.widgetWithText(ShunTextField, 'S3 Endpoint'), findsOneWidget);
+      expect(find.widgetWithText(ShunTextField, 'WebDAV 地址'), findsNothing);
     });
   });
 }

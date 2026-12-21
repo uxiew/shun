@@ -59,14 +59,25 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
   var _checkingSyncVersions = false;
   var _loaded = false;
   var _leaving = false;
+  var _hasSavedProviderSecret = false;
+  var _hasSavedMasterPassword = false;
+  List<Object?> _previewForm = const [];
   List<Object?> _savedForm = const [];
   String? _githubUser;
   CloudSyncVersions? _syncVersions;
   Object? _syncVersionsError;
 
+  bool get _hasProviderSecret =>
+      providerSecret.text.isNotEmpty || (!_loaded && _hasSavedProviderSecret);
+
+  bool get _loadingSyncVersions =>
+      _checkingSyncVersions ||
+      (!_loaded && _hasSavedProviderSecret && _hasSavedMasterPassword);
+
   @override
   void initState() {
     super.initState();
+    _applyPreview();
     unawaited(_load());
   }
 
@@ -85,6 +96,84 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
     super.dispose();
   }
 
+  /// 首帧同步填入已存的存储类型（WebDAV / S3 / GitHub）与非凭据字段：
+  /// 避免在安全存储异步解密那几十毫秒里先画出默认的 WebDAV 再跳回 S3。
+  void _applyPreview() {
+    final repository = ref.read(vaultRepositoryProvider);
+    final sync = repository.loadSyncConnectionPreview();
+    final settings = repository.loadSettingsPreview();
+    final password = repository.readMasterPasswordPreview() ?? '';
+    final features = ref.read(forkFeaturesProvider);
+    _hasSavedProviderSecret = sync?.secret?.isNotEmpty == true ||
+        repository.hasSavedSecret('sync.provider.secret');
+    _hasSavedMasterPassword = password.isNotEmpty ||
+        repository.hasSavedSecret('shun.sync.masterPassword');
+    _applySnapshot(
+      sync: sync,
+      settings: settings,
+      password: password,
+      features: features,
+    );
+    _previewForm = _formValues();
+  }
+
+  SyncProviderType _resolvedProvider(
+    SyncConnection? sync,
+    ForkFeatures features,
+  ) {
+    final github = sync?.type == SyncProviderType.githubGist;
+    // 存着 GitHub 配置但这个版本没有那一项：选中一个不存在的分段会触发断言。
+    return github && !features.githubSync
+        ? SyncProviderType.webdav
+        : sync?.type ?? SyncProviderType.webdav;
+  }
+
+  List<Object?> _snapshotValues(
+    SyncConnection? sync,
+    String password,
+    ForkFeatures features,
+  ) =>
+      [
+        _resolvedProvider(sync, features),
+        sync?.endpoint ?? '',
+        sync?.username ?? '',
+        sync?.secret ?? '',
+        sync?.resourceId ?? '',
+        sync?.region?.isNotEmpty == true ? sync!.region! : 'us-east-1',
+        sync?.bucket ?? '',
+        sync?.accessKeyId ?? '',
+        sync?.sessionToken ?? '',
+        sync?.prefix ?? '',
+        sync?.forcePathStyle ?? true,
+        sync?.allowInsecure ?? false,
+        password,
+      ];
+
+  void _applySnapshot({
+    required SyncConnection? sync,
+    required AppSettings settings,
+    required String password,
+    required ForkFeatures features,
+  }) {
+    final github = sync?.type == SyncProviderType.githubGist;
+    endpoint.text = sync?.endpoint ?? '';
+    username.text = sync?.username ?? '';
+    providerSecret.text = sync?.secret ?? '';
+    resourceId.text = sync?.resourceId ?? '';
+    s3Region.text =
+        sync?.region?.isNotEmpty == true ? sync!.region! : 'us-east-1';
+    s3Bucket.text = sync?.bucket ?? '';
+    s3AccessKeyId.text = sync?.accessKeyId ?? '';
+    s3SessionToken.text = sync?.sessionToken ?? '';
+    s3Prefix.text = sync?.prefix ?? '';
+    s3ForcePathStyle = sync?.forcePathStyle ?? true;
+    s3AllowInsecure = sync?.allowInsecure ?? false;
+    masterPassword.text = password;
+    autoSyncEnabled = settings.autoSyncEnabled;
+    _githubUser = github ? sync?.username : null;
+    provider = _resolvedProvider(sync, features);
+  }
+
   Future<void> _load() async {
     final repository = ref.read(vaultRepositoryProvider);
     final sync = await repository.loadSyncConnection();
@@ -93,30 +182,31 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
     if (!mounted) return;
     final features = ref.read(forkFeaturesProvider);
     final github = sync?.type == SyncProviderType.githubGist;
+    final untouched = listEquals(_formValues(), _previewForm);
     setState(() {
-      endpoint.text = sync?.endpoint ?? '';
-      username.text = sync?.username ?? '';
-      providerSecret.text = sync?.secret ?? '';
-      resourceId.text = sync?.resourceId ?? '';
-      s3Region.text =
-          sync?.region?.isNotEmpty == true ? sync!.region! : 'us-east-1';
-      s3Bucket.text = sync?.bucket ?? '';
-      s3AccessKeyId.text = sync?.accessKeyId ?? '';
-      s3SessionToken.text = sync?.sessionToken ?? '';
-      s3Prefix.text = sync?.prefix ?? '';
-      s3ForcePathStyle = sync?.forcePathStyle ?? true;
-      s3AllowInsecure = sync?.allowInsecure ?? false;
-      masterPassword.text = password;
-      autoSyncEnabled = settings.autoSyncEnabled;
-      _githubUser = github ? sync?.username : null;
-      // 存着 GitHub 配置但这个版本没有那一项：选中一个不存在的分段会触发断言。
-      provider = github && !features.githubSync
-          ? SyncProviderType.webdav
-          : sync?.type ?? SyncProviderType.webdav;
-      _savedForm = _formValues();
+      if (untouched) {
+        _applySnapshot(
+          sync: sync,
+          settings: settings,
+          password: password,
+          features: features,
+        );
+      } else {
+        if (providerSecret.text.isEmpty) {
+          providerSecret.text = sync?.secret ?? '';
+        }
+        if (s3SessionToken.text.isEmpty) {
+          s3SessionToken.text = sync?.sessionToken ?? '';
+        }
+        if (masterPassword.text.isEmpty) {
+          masterPassword.text = password;
+        }
+      }
+      _savedForm = _snapshotValues(sync, password, features);
       _loaded = true;
     });
-    if (((github && features.githubSync) ||
+    if (untouched &&
+        ((github && features.githubSync) ||
             sync?.type == SyncProviderType.s3) &&
         sync?.secret?.isNotEmpty == true &&
         password.isNotEmpty) {
@@ -276,12 +366,10 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
                     ShunListRow(
                       key: const ValueKey('cloud-github-status'),
                       leading: Icon(
-                        providerSecret.text.isEmpty ? Icons.login : Icons.check,
+                        !_hasProviderSecret ? Icons.login : Icons.check,
                         size: 22,
                       ),
-                      title: providerSecret.text.isEmpty
-                          ? '尚未登录 GitHub'
-                          : '已连接 GitHub',
+                      title: !_hasProviderSecret ? '尚未登录 GitHub' : '已连接 GitHub',
                       subtitle: _githubUser == null
                           ? '登录后自动查找或创建 Gist'
                           : '@$_githubUser · 自动同步私有 Gist',
@@ -291,7 +379,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: providerSecret.text.isEmpty
+                  child: !_hasProviderSecret
                       ? ShunButton(
                           key: const ValueKey('cloud-github-login'),
                           icon: Icons.login,
@@ -672,7 +760,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
                       version: versions?.cloudVersion,
                     ),
                   ),
-                  if (_checkingSyncVersions)
+                  if (_loadingSyncVersions)
                     const SizedBox.square(
                         dimension: 20,
                         child: CircularProgressIndicator(strokeWidth: 2))
@@ -680,6 +768,7 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
                     ShunBarButton(
                       tooltip: localized('刷新版本'),
                       onPressed: _busy ||
+                              !_loaded ||
                               _checkingSyncVersions ||
                               providerSecret.text.isEmpty
                           ? null
@@ -736,12 +825,12 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       );
 
   String _syncVersionStatus() {
-    if (providerSecret.text.isEmpty) {
+    if (!_hasProviderSecret) {
       return provider == SyncProviderType.s3
           ? '填写 S3 凭据后查看版本'
           : '登录 GitHub 后查看版本';
     }
-    if (_checkingSyncVersions) return '正在读取本地与云端版本…';
+    if (_loadingSyncVersions) return '正在读取本地与云端版本…';
     if (_syncVersionsError != null) {
       return '版本信息读取失败：$_syncVersionsError';
     }

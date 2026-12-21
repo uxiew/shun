@@ -74,6 +74,12 @@ class VaultRepository {
   VaultData? _cachedVault;
   Future<VaultData>? _vaultLoad;
   bool _vaultSecretsLoaded = false;
+  SyncConnection? _cachedSyncConnection;
+  Future<SyncConnection?>? _syncConnectionLoad;
+  bool _syncConnectionLoaded = false;
+  String? _cachedMasterPassword;
+  Future<String?>? _masterPasswordLoad;
+  bool _masterPasswordLoaded = false;
 
   static Future<VaultRepository> open({
     BackgroundImageService? backgroundImageService,
@@ -441,25 +447,87 @@ class VaultRepository {
     await _preferences.setString(_settingsKey, jsonEncode(persisted.toJson()));
   }
 
-  Future<SyncConnection?> loadSyncConnection() async {
+  /// 同步读一份云端备份配置的非凭据部分（已加载过凭据则直接带凭据返回）。
+  /// 给云端备份页和设置页首帧用，避免等安全存储解密期间先画出默认的 WebDAV 再闪烁跳到 S3。
+  SyncConnection? loadSyncConnectionPreview() {
+    if (_syncConnectionLoaded) return _cachedSyncConnection;
+    try {
+      final raw = _preferences.getString(_syncKey);
+      if (raw == null) return null;
+      return SyncConnection.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  bool hasSavedSecret(String key) =>
+      (_savedSecretKeys ??= _loadSecretIndex())?.contains(key) ?? false;
+
+  Future<SyncConnection?> loadSyncConnection() {
+    if (_syncConnectionLoaded) return Future.value(_cachedSyncConnection);
+    final active = _syncConnectionLoad;
+    if (active != null) return active;
+    final operation = _loadSyncConnectionWithSecrets();
+    _syncConnectionLoad = operation;
+    return operation.whenComplete(() {
+      if (identical(_syncConnectionLoad, operation)) {
+        _syncConnectionLoad = null;
+      }
+    });
+  }
+
+  Future<SyncConnection?> _loadSyncConnectionWithSecrets() async {
     final raw = _preferences.getString(_syncKey);
-    if (raw == null) return null;
+    if (raw == null) {
+      _cachedSyncConnection = null;
+      _syncConnectionLoaded = true;
+      return null;
+    }
     final connection = SyncConnection.fromJson(
       jsonDecode(raw) as Map<String, dynamic>,
     );
-    final secret = await _secureStorage.read(key: 'sync.provider.secret');
-    final sessionToken =
-        await _secureStorage.read(key: 'sync.provider.sessionToken');
-    return connection.copyWith(secret: secret, sessionToken: sessionToken);
+    final secrets = await Future.wait([
+      _secureStorage.read(key: 'sync.provider.secret'),
+      _secureStorage.read(key: 'sync.provider.sessionToken'),
+    ]);
+    final hydrated = connection.copyWith(
+      secret: secrets[0],
+      sessionToken: secrets[1],
+    );
+    _cachedSyncConnection = hydrated;
+    _syncConnectionLoaded = true;
+    return hydrated;
   }
 
   Future<void> saveSyncConnection(SyncConnection connection) async {
+    final active = _syncConnectionLoad;
+    if (active != null) await active;
     await _preferences.setString(_syncKey, jsonEncode(connection.toJson()));
     await _writeSecret('sync.provider.secret', connection.secret);
     await _writeSecret(
       'sync.provider.sessionToken',
       connection.sessionToken,
     );
+    await _persistSecretIndex();
+    _cachedSyncConnection = SyncConnection(
+      type: connection.type,
+      endpoint: connection.endpoint,
+      username: connection.username,
+      secret: (connection.secret?.isEmpty ?? true) ? null : connection.secret,
+      resourceId: connection.resourceId,
+      region: connection.region,
+      bucket: connection.bucket,
+      accessKeyId: connection.accessKeyId,
+      sessionToken: (connection.sessionToken?.isEmpty ?? true)
+          ? null
+          : connection.sessionToken,
+      prefix: connection.prefix,
+      forcePathStyle: connection.forcePathStyle,
+      allowInsecure: connection.allowInsecure,
+    );
+    _syncConnectionLoaded = true;
   }
 
   Future<SyncVersionCheckpoint?> loadSyncVersionCheckpoint() async {
@@ -504,10 +572,36 @@ class VaultRepository {
   Future<void> clearPendingSyncReplica() =>
       _preferences.remove(_syncReplicaKey);
 
-  Future<String?> readMasterPassword() =>
-      _secureStorage.read(key: _masterPasswordKey);
-  Future<void> saveMasterPassword(String? value) =>
-      _writeSecret(_masterPasswordKey, value);
+  String? readMasterPasswordPreview() =>
+      _masterPasswordLoaded ? _cachedMasterPassword : null;
+
+  Future<String?> readMasterPassword() {
+    if (_masterPasswordLoaded) return Future.value(_cachedMasterPassword);
+    final active = _masterPasswordLoad;
+    if (active != null) return active;
+    final operation =
+        _secureStorage.read(key: _masterPasswordKey).then((value) {
+      _cachedMasterPassword = value;
+      _masterPasswordLoaded = true;
+      return value;
+    });
+    _masterPasswordLoad = operation;
+    return operation.whenComplete(() {
+      if (identical(_masterPasswordLoad, operation)) {
+        _masterPasswordLoad = null;
+      }
+    });
+  }
+
+  Future<void> saveMasterPassword(String? value) async {
+    final active = _masterPasswordLoad;
+    if (active != null) await active;
+    await _writeSecret(_masterPasswordKey, value);
+    await _persistSecretIndex();
+    _cachedMasterPassword = (value == null || value.isEmpty) ? null : value;
+    _masterPasswordLoaded = true;
+  }
+
   Future<String?> readAiApiKey() => _secureStorage.read(key: _aiApiKey);
   Future<void> saveAiApiKey(String? value) => _writeSecret(_aiApiKey, value);
 

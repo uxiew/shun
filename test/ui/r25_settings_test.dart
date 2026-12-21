@@ -22,6 +22,9 @@ class _FlakyRepository implements VaultRepository {
   var failNextSave = false;
 
   @override
+  AppSettings loadSettingsPreview() => stored;
+
+  @override
   Future<AppSettings> loadSettings() async => stored;
 
   @override
@@ -36,6 +39,9 @@ class _FlakyRepository implements VaultRepository {
   }
 
   // 设置页打开时还会读云端备份配置：没有就是 null（R86 页面级测试用）。
+  @override
+  SyncConnection? loadSyncConnectionPreview() => null;
+
   @override
   Future<SyncConnection?> loadSyncConnection() async => null;
 

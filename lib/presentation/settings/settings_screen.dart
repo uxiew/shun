@@ -98,6 +98,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.didChangeDependencies();
     if (!_loaded) {
       _loaded = true;
+      final repository = ref.read(vaultRepositoryProvider);
+      final preview = repository.loadSettingsPreview();
+      terminalSecureKeyboard = preview.terminalSecureKeyboard;
+      terminalFullscreenSwipe = preview.terminalFullscreenSwipe;
+      allowSensitiveScreenshots = preview.allowSensitiveScreenshots;
+      _showSaved(preview);
+      _backup = repository.loadSyncConnectionPreview();
       _load();
     }
   }
