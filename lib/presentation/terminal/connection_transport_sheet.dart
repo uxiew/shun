@@ -10,18 +10,18 @@ import '../../application/connection/connection_switch.dart';
 import '../../application/connection/port_forward_controller.dart';
 import '../../application/connection/session_controller.dart';
 import '../../application/vault/vault_controller.dart';
-import '../../domain/vault/host_identity.dart';
 import '../../domain/models/host.dart';
 import '../../domain/plugins/mosh_bootstrap.dart';
 import '../../domain/plugins/mosh_install_hint.dart';
 import '../../domain/plugins/mosh_route.dart';
 import '../../domain/tmux/tmux_target.dart';
+import '../../domain/vault/host_identity.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/tmux/tmux_protocol.dart';
 import '../../infrastructure/tmux/tmux_service.dart';
+import '../server/server_panel_sheet.dart';
 import '../ui/components.dart';
 import '../vault/connection_prompts.dart';
-import '../server/server_panel_sheet.dart';
 
 /// 标签条右侧的连接方式徽标（R42）：当前标签走 SSH 还是 Mosh，点开是「连接方式」菜单。
 /// Telnet、第三方插件标签不显示。
@@ -70,10 +70,8 @@ Future<void> showTransportSheet(
   BuildContext context,
   ActiveTerminalSession session,
 ) =>
-    showModalBottomSheet<void>(
+    showShunSheet<void>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
       builder: (_) => TransportSheet(sessionId: session.id),
     );
 
@@ -195,12 +193,13 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
       details: LText(how),
       trailing: progress == null
           ? null
-          : TextButton(
+          : ShunButton(
               key: const ValueKey('transport-switch-cancel'),
+              kind: ShunButtonKind.text,
               onPressed: () => ref
                   .read(sessionControllerProvider.notifier)
                   .cancelSwitch(session.id),
-              child: const LText('取消'),
+              label: '取消',
             ),
       onTap: () => unawaited(_switch(session, option)),
     );
@@ -269,12 +268,12 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
       final forwards =
           ref.read(portForwardControllerProvider.notifier).forwardsOn(session);
       if (forwards.isNotEmpty) {
-        final ok = await showDialog<bool>(
+        final ok = await showShunDialog<bool>(
               context: context,
-              builder: (context) => AlertDialog(
+              builder: (context) => ShunAlertDialog(
                 key: const ValueKey('transport-forwards-confirm'),
-                icon: const Icon(Icons.warning_amber_outlined),
-                title: const LText('这些端口转发会停掉'),
+                title: '这些端口转发会停掉',
+                destructive: true,
                 content: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,13 +288,14 @@ class _TransportSheetState extends ConsumerState<TransportSheet> {
                   ],
                 ),
                 actions: [
-                  TextButton(
+                  ShunButton(
+                    kind: ShunButtonKind.text,
                     onPressed: () => Navigator.pop(context, false),
-                    child: const LText('取消'),
+                    label: '取消',
                   ),
-                  FilledButton(
+                  ShunButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const LText('停掉并切换'),
+                    label: '停掉并切换',
                   ),
                 ],
               ),
@@ -358,10 +358,8 @@ ActiveTerminalSession? sshTabOnSameHost(
 void openTmuxPickerFromSheet(BuildContext context, ActiveTerminalSession via) {
   final navigator = Navigator.of(context);
   navigator.pop();
-  unawaited(showModalBottomSheet<void>(
+  unawaited(showShunSheet<void>(
     context: navigator.context,
-    useSafeArea: true,
-    isScrollControlled: true,
     builder: (_) => TmuxPickerSheet(session: via),
   ));
 }
@@ -554,10 +552,8 @@ Future<void> showMoshInstallHint(
   required MoshInstallHint hint,
   required String hostId,
 }) =>
-    showModalBottomSheet<void>(
+    showShunSheet<void>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
       builder: (_) => MoshInstallHintSheet(hint: hint, hostId: hostId),
     );
 
@@ -629,17 +625,18 @@ class MoshInstallHintSheet extends ConsumerWidget {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
-                runSpacing: 4,
+                runSpacing: 6,
                 children: [
-                  FilledButton.icon(
+                  ShunButton(
                     key: const ValueKey('mosh-install-run'),
                     onPressed: () =>
                         _install(context, ref, command, uninstall, ports),
-                    icon: const Icon(Icons.download_outlined),
-                    label: const LText('安装…'),
+                    icon: Icons.download_outlined,
+                    label: '安装…',
                   ),
-                  OutlinedButton.icon(
+                  ShunButton(
                     key: const ValueKey('mosh-install-copy'),
+                    kind: ShunButtonKind.tonal,
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
                       await Clipboard.setData(ClipboardData(text: command));
@@ -647,12 +644,13 @@ class MoshInstallHintSheet extends ConsumerWidget {
                         const SnackBar(content: LText('已复制安装命令')),
                       );
                     },
-                    icon: const Icon(Icons.copy),
-                    label: const LText('复制'),
+                    icon: Icons.copy,
+                    label: '复制',
                   ),
                   if (target != null)
-                    OutlinedButton.icon(
+                    ShunButton(
                       key: const ValueKey('mosh-install-paste'),
+                      kind: ShunButtonKind.tonal,
                       onPressed: () {
                         final controller =
                             ref.read(sessionControllerProvider.notifier);
@@ -675,8 +673,8 @@ class MoshInstallHintSheet extends ConsumerWidget {
                               .showSnackBar(SnackBar(content: LText('$error')));
                         }
                       },
-                      icon: const Icon(Icons.keyboard_outlined),
-                      label: const LText('填进 SSH 标签（不回车）'),
+                      icon: Icons.keyboard_outlined,
+                      label: '填进 SSH 标签（不回车）',
                     ),
                 ],
               ),
@@ -730,12 +728,11 @@ class MoshInstallHintSheet extends ConsumerWidget {
         .firstOrNull;
     final label = host?.label ?? '';
     final small = Theme.of(context).textTheme.bodySmall;
-    final ok = await showDialog<bool>(
+    final ok = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => ShunAlertDialog(
             key: const ValueKey('mosh-install-confirm'),
-            icon: const Icon(Icons.download_outlined),
-            title: const LText('在服务器上安装 mosh？'),
+            title: '在服务器上安装 mosh？',
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -772,14 +769,15 @@ class MoshInstallHintSheet extends ConsumerWidget {
               ),
             ),
             actions: [
-              TextButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () => Navigator.pop(context, false),
-                child: const LText('取消'),
+                label: '取消',
               ),
-              FilledButton(
+              ShunButton(
                 key: const ValueKey('mosh-install-confirm-run'),
                 onPressed: () => Navigator.pop(context, true),
-                child: const LText('打开 SSH 标签并安装'),
+                label: '打开 SSH 标签并安装',
               ),
             ],
           ),

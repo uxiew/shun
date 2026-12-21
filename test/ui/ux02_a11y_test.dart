@@ -114,7 +114,11 @@ void main() {
       addTearDown(container.dispose);
       await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+        child: const MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
+          home: Scaffold(body: TerminalScreen()),
+        ),
       ));
       await tester.pump(const Duration(milliseconds: 500));
     }

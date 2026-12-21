@@ -149,8 +149,8 @@ class ShunTextField extends StatelessWidget {
       );
 }
 
-/// 无外框的纯文本/代码编辑区（SFTP 代码编辑器、终端大输入框）：
-/// 统一收口到 fields.dart，继承 Prism 的文本选择菜单与放大镜，同时关闭输入法联想与自动纠错。
+/// 无外框的纯文本/代码编辑区（SFTP 代码编辑器、终端大输入框、屏幕文字快照）：
+/// 统一收口到 fields.dart，继承 Prism 的文本选择菜单与放大镜。
 class ShunBareTextField extends StatelessWidget {
   const ShunBareTextField({
     super.key,
@@ -161,10 +161,19 @@ class ShunBareTextField extends StatelessWidget {
     this.strutStyle,
     this.maxLines,
     this.minLines,
+    this.expands = false,
+    this.readOnly = false,
+    this.showCursor,
+    this.textAlignVertical,
     this.keyboardType,
     this.textInputAction,
     this.autofocus = false,
     this.enabled = true,
+    this.allowImeSuggestions = false,
+    this.filled = false,
+    this.fillColor,
+    this.borderRadius,
+    this.focusedBorderSide = BorderSide.none,
     this.hintText,
     this.contentPadding = const EdgeInsets.fromLTRB(6, 12, 8, 12),
     this.onChanged,
@@ -178,46 +187,74 @@ class ShunBareTextField extends StatelessWidget {
   final StrutStyle? strutStyle;
   final int? maxLines;
   final int? minLines;
+  final bool expands;
+  final bool readOnly;
+  final bool? showCursor;
+  final TextAlignVertical? textAlignVertical;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final bool autofocus;
   final bool enabled;
+  final bool allowImeSuggestions;
+  final bool filled;
+  final Color? fillColor;
+  final BorderRadius? borderRadius;
+  final BorderSide focusedBorderSide;
   final String? hintText;
   final EdgeInsetsGeometry contentPadding;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
   @override
-  Widget build(BuildContext context) => prism.TextField(
-        controller: controller,
-        focusNode: focusNode,
-        undoController: undoController,
-        maxLines: maxLines,
-        minLines: minLines,
-        autocorrect: false,
-        enableSuggestions: false,
-        enableIMEPersonalizedLearning: false,
-        autofocus: autofocus,
-        enabled: enabled,
-        style: style,
-        strutStyle: strutStyle,
-        keyboardType: keyboardType,
-        textInputAction: textInputAction,
-        onChanged: onChanged,
-        onSubmitted: onSubmitted,
-        decoration: prism.InputDecoration(
-          hintText: hintText == null ? null : localizedOf(context, hintText!),
-          border: const prism.NoInputBorder(),
-          enabledBorder: const prism.NoInputBorder(),
-          focusedBorder: const prism.NoInputBorder(),
-          disabledBorder: const prism.NoInputBorder(),
-          errorBorder: const prism.NoInputBorder(),
-          focusedErrorBorder: const prism.NoInputBorder(),
-          filled: false,
-          isDense: true,
-          contentPadding: contentPadding,
-        ),
-      );
+  Widget build(BuildContext context) {
+    final idleBorder = borderRadius == null
+        ? const prism.NoInputBorder()
+        : prism.AppShape.input.copyWith(
+            borderRadius: borderRadius,
+            borderSide: BorderSide.none,
+          );
+    final activeBorder = borderRadius == null
+        ? const prism.NoInputBorder()
+        : prism.AppShape.input.copyWith(
+            borderRadius: borderRadius,
+            borderSide: focusedBorderSide,
+          );
+    return prism.TextField(
+      controller: controller,
+      focusNode: focusNode,
+      undoController: undoController,
+      maxLines: maxLines,
+      minLines: minLines,
+      expands: expands,
+      readOnly: readOnly,
+      showCursor: showCursor,
+      textAlignVertical: textAlignVertical,
+      autocorrect: allowImeSuggestions,
+      enableSuggestions: allowImeSuggestions,
+      enableIMEPersonalizedLearning: allowImeSuggestions,
+      autofocus: autofocus,
+      enabled: enabled,
+      style: style,
+      strutStyle: strutStyle,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      decoration: prism.InputDecoration(
+        hintText: hintText == null ? null : localizedOf(context, hintText!),
+        border: idleBorder,
+        enabledBorder: idleBorder,
+        focusedBorder: activeBorder,
+        disabledBorder: idleBorder,
+        errorBorder: idleBorder,
+        focusedErrorBorder: activeBorder,
+        filled: filled,
+        fillColor: fillColor,
+        isDense: true,
+        contentPadding: contentPadding,
+      ),
+    );
+  }
 }
 
 /// 密码、口令、token 的输入框：一直关着输入法学习、联想、自动更正（切成明文也关），

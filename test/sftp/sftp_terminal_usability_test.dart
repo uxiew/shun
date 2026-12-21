@@ -15,6 +15,7 @@ import 'package:shun/infrastructure/ssh/zip_selection.dart';
 import 'package:shun/presentation/home_shell.dart';
 import 'package:shun/presentation/sftp/sftp_screen.dart';
 import 'package:shun/presentation/ui/components.dart';
+import 'package:shun/presentation/terminal/terminal_key_button.dart';
 import 'package:shun/presentation/terminal/terminal_special_keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
@@ -627,7 +628,9 @@ void main() {
     expect(x('PgUp'), closeTo(x('PgDn'), 1));
     for (final label in ['Esc', 'PgUp', 'Shift']) {
       final button = find.ancestor(
-          of: find.text(label), matching: find.byType(TextButton));
+        of: find.text(label),
+        matching: find.byType(TerminalKeyButton),
+      );
       expect(tester.getSize(button).width, greaterThanOrEqualTo(48));
     }
   });
@@ -662,11 +665,11 @@ void main() {
     }
     final escButton = find.ancestor(
       of: find.text('Esc'),
-      matching: find.byType(TextButton),
+      matching: find.byType(TerminalKeyButton),
     );
     final homeButton = find.ancestor(
       of: find.text('Home'),
-      matching: find.byType(TextButton),
+      matching: find.byType(TerminalKeyButton),
     );
     expect(
       tester.getSize(escButton).width,

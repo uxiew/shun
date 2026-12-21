@@ -260,32 +260,12 @@ class _TerminalInputPanelState extends State<TerminalInputPanel> {
                       for (final (page, label) in pages)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: ChoiceChip(
+                          child: _KeyPagePill(
                             key: ValueKey('terminal-key-page-${page.name}'),
-                            label: LText(label),
+                            label: label,
                             selected: _keyPage == page,
-                            showCheckmark: false,
-                            // 分页是没有描边的胶囊：选中的那个用主色，其余和键帽同一层。
-                            side: BorderSide.none,
-                            shape: prism.AppShape.full,
-                            color: WidgetStateProperty.resolveWith(
-                              (states) => states.contains(WidgetState.selected)
-                                  ? colors.primary
-                                  : raised,
-                            ),
-                            labelStyle: prism.AppTextStyle.subheadline
-                                .of(context, emphasized: true)
-                                .copyWith(
-                                  color: _keyPage == page
-                                      ? colors.onPrimary
-                                      : colors.onSurface,
-                                ),
-                            // 四个分页在 411dp 宽的手机上要一眼都看得见，不要藏到横向滚动里去：字两边少留点白。
-                            labelPadding:
-                                const EdgeInsets.symmetric(horizontal: 4),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize: MaterialTapTargetSize.padded,
-                            onSelected: (_) => setState(() => _keyPage = page),
+                            raisedColor: raised,
+                            onPressed: () => setState(() => _keyPage = page),
                           ),
                         ),
                     ],
@@ -513,3 +493,56 @@ final _functionRows = <List<TerminalKeySpec?>>[
   [insertKey, deleteKey, homeKey, endKey, pageUpKey, pageDownKey],
   [ctrlKey, altKey, shiftKey, escapeKey, tabKey, enterKey],
 ];
+
+/// 按键面板顶上的分页胶囊：没有描边，选中的用主色，其余和键帽同一层；点按范围不小于 48dp。
+class _KeyPagePill extends StatelessWidget {
+  const _KeyPagePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.raisedColor,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool selected;
+  final Color raisedColor;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = prism.Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: selected ? colors.primary : raisedColor,
+                shape: prism.AppShape.full,
+              ),
+              // 四个分页在 411dp 宽的手机上要一眼都看得见，不要藏到横向滚动里去：字两边少留点白。
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: LText(
+                  label,
+                  style: prism.AppTextStyle.subheadline
+                      .of(context, emphasized: true)
+                      .copyWith(
+                        color: selected ? colors.onPrimary : colors.onSurface,
+                      ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

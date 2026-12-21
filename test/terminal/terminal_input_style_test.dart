@@ -6,6 +6,8 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/terminal/terminal_key_button.dart';
 import 'package:shun/presentation/terminal/terminal_keys.dart';
 
+import '../support/prism_test_host.dart';
+
 /// 终端输入这一批（R94）的外观约定。只查外观：按键发什么、发给谁在
 /// terminal_input_panel_test、terminal_input_routing_test 里。
 void main() {
@@ -44,6 +46,8 @@ void main() {
       double cell = 49,
     }) =>
         tester.pumpWidget(MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
@@ -82,10 +86,7 @@ void main() {
 
     testWidgets('360dp 宽的手机上（一格 49dp）：点按范围是整个格子，相邻的键帽不连成一片', (tester) async {
       await pumpKeys(tester, ctrlLit: false);
-      final ctrlTarget = tester.getRect(find.descendant(
-        of: find.byKey(const ValueKey('Ctrl')),
-        matching: find.byType(TextButton),
-      ));
+      final ctrlTarget = tester.getRect(find.byKey(const ValueKey('Ctrl')));
       expect(ctrlTarget.size, const Size(49, 48), reason: '点按范围没有跟着键帽缩小（UX02）');
       final ctrlCap = tester.getRect(capOf('Ctrl'));
       final tabCap = tester.getRect(capOf('Tab'));

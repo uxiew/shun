@@ -396,12 +396,10 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
         widget.onFullscreen
       ),
     ];
-    final action = await showModalBottomSheet<VoidCallback>(
+    final action = await showShunSheet<VoidCallback>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-          child: SingleChildScrollView(
+      expanded: true,
+      builder: (sheet) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: ShunSection(title: '更多', children: [
           for (final (id, label, icon, callback) in actions)
@@ -430,7 +428,7 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
                         ],
                       ))),
         ]),
-      )),
+      ),
     );
     if (mounted) action?.call();
   }

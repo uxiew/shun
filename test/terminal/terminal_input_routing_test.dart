@@ -277,8 +277,12 @@ void main() {
         expect(compactBar(), findsOneWidget);
         expect(tester.getSize(find.byType(engineView)).height, greaterThan(48));
 
-        // 「更多」里的操作照样能用。
+        // 「更多」里的操作照样能用（横屏假键盘占掉 261dp 后弹层自动避让在键盘上方，先滚入可视区再点）。
         await tester.tap(find.byKey(const ValueKey('terminal-action-more')));
+        await page.settle();
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('terminal-action-split')),
+        );
         await page.settle();
         await tester.tap(find.byKey(const ValueKey('terminal-action-split')));
         await page.settle();

@@ -95,8 +95,114 @@ Widget _tabLabel(String text, double stripWidth) => ConstrainedBox(
 /// 连着、断开的小圆点和叹号。状态色只落在图标上，标签和横幅的底不染色。
 Color _linkColor(bool connected) => ShunStatusColors.link(connected: connected);
 
-/// 标签条上的一个标签：仍是 InputChip（选中、× 的读屏名字、48dp 点按范围都是它的），
-/// 只换样子：没有描边，底是卡片那一层，当前标签的底和字带主色。
+/// 标签条上的一个标签：没有描边的 Prism 超椭圆，底是卡片那一层，当前标签的底和字带主色；
+/// 看着 38dp，切标签和 × 关闭的点按范围都不小于 48dp（UX02）。
+class TerminalTabChip extends StatelessWidget {
+  const TerminalTabChip({
+    super.key,
+    required this.selected,
+    required this.fillColor,
+    required this.labelStyle,
+    required this.deleteIconColor,
+    required this.avatar,
+    required this.label,
+    required this.onPressed,
+    required this.closeTooltip,
+    required this.onDeleted,
+    this.shape = prism.AppShape.md,
+    this.side = BorderSide.none,
+  });
+
+  final bool selected;
+  final Color fillColor;
+  final TextStyle labelStyle;
+  final Color deleteIconColor;
+  final Widget avatar;
+  final Widget label;
+  final VoidCallback onPressed;
+  final String closeTooltip;
+  final VoidCallback? onDeleted;
+  final OutlinedBorder shape;
+  final BorderSide side;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasClose = onDeleted != null;
+    return Stack(
+      alignment: Alignment.centerLeft,
+      children: [
+        Positioned(
+          left: 0,
+          right: hasClose ? 6 : 0,
+          top: 5,
+          bottom: 5,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: fillColor,
+                shape: shape.copyWith(side: side),
+              ),
+            ),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                selected: selected,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onPressed,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: kMinInteractiveDimension,
+                      minHeight: kMinInteractiveDimension,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: 10,
+                        right: hasClose ? 2 : 12,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          avatar,
+                          const SizedBox(width: 6),
+                          DefaultTextStyle.merge(
+                            style: labelStyle,
+                            child: label,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (hasClose)
+              SizedBox(
+                width: kMinInteractiveDimension,
+                height: kMinInteractiveDimension,
+                child: IconButton(
+                  padding: const EdgeInsets.only(right: 6),
+                  tooltip: closeTooltip,
+                  onPressed: onDeleted,
+                  icon: Icon(
+                    Icons.close,
+                    size: 17,
+                    color: deleteIconColor,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 Widget _tabChip(
   BuildContext context, {
   required double stripWidth,
@@ -109,27 +215,21 @@ Widget _tabChip(
 }) {
   final colors = prism.Theme.of(context).colorScheme;
   final card = prism.SurfaceContext(context).raisedSurfaceLevel.colorOf(colors);
-  return InputChip(
-    // 看着 38dp，能点的是 48dp（UX02）。
-    materialTapTargetSize: MaterialTapTargetSize.padded,
+  final tint = selected ? colors.primary : colors.onSurfaceVariant;
+  return TerminalTabChip(
     selected: selected,
-    showCheckmark: false,
-    shape: prism.AppShape.md,
-    side: BorderSide.none,
     // 不透明：自定义背景铺到终端页时标签名仍读得清。
-    color: WidgetStatePropertyAll(
-      selected
-          ? Color.alphaBlend(colors.primary.withValues(alpha: .16), card)
-          : card,
-    ),
+    fillColor: selected
+        ? Color.alphaBlend(colors.primary.withValues(alpha: .16), card)
+        : card,
     labelStyle: prism.AppTextStyle.subheadline
         .of(context, emphasized: selected)
-        .copyWith(color: selected ? colors.primary : colors.onSurfaceVariant),
-    deleteIconColor: selected ? colors.primary : colors.onSurfaceVariant,
+        .copyWith(color: tint),
+    deleteIconColor: tint,
     avatar: avatar,
     label: _tabLabel(label, stripWidth),
     onPressed: onPressed,
-    deleteButtonTooltipMessage: closeTooltip,
+    closeTooltip: closeTooltip,
     onDeleted: onDeleted,
   );
 }
@@ -755,18 +855,16 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                   // 对的是正在打字的那一格，和快捷键、粘贴、AI 工具一样：分屏时以前对的是上面那格，
                   // 在下面那格打完字点开会是另一台主机（里面能停服务）。
                   onPortForward: inputSession.isSsh && inputSession.connected
-                      ? () => showModalBottomSheet<void>(
+                      ? () => showShunSheet<void>(
                             context: context,
-                            isScrollControlled: true,
                             builder: (_) =>
                                 PortForwardSheet(session: inputSession),
                           )
                       : null,
                   onAiCli: inputSession.connected && inputSession.isSsh
-                      ? () => showModalBottomSheet<void>(
+                      ? () => showShunSheet<void>(
                             context: context,
-                            useSafeArea: true,
-                            isScrollControlled: true,
+                            expanded: true,
                             builder: (_) => AiCliToolsSheet(
                               host: inputSession.host,
                               session: inputSession,
@@ -891,18 +989,16 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
   Future<void> _newTab(ActiveTerminalSession? active) async {
     final current = active == null ? null : _vaultHostOf(active);
     final recent = _recentHosts(except: current?.id).take(5);
-    final host = await showModalBottomSheet<HostProfile>(
+    final host = await showShunSheet<HostProfile>(
       context: context,
-      useSafeArea: true,
       builder: (sheet) => Consumer(builder: (context, ref, _) {
         final via = active == null
             ? null
             : sshTabOnSameHost(ref.watch(sessionControllerProvider), active);
-        return SafeArea(
-            child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                children: [
+        return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
               ShunSection(title: '新建会话', children: [
                 if (current != null && current.protocol != HostProtocol.unknown)
                   ShunListRow(
@@ -931,7 +1027,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                   for (final host in recent)
                     _hostRow(host, () => Navigator.pop(sheet, host)),
                 ]),
-            ]));
+            ]);
       }),
     );
     if (mounted && host != null) await connectHostFromList(context, host);
@@ -939,12 +1035,9 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
 
   Future<void> _chooseSnippet(
       ActiveTerminalSession target, List<CommandSnippet> snippets) async {
-    final choice = await showModalBottomSheet<(CommandSnippet, bool)>(
+    final choice = await showShunSheet<(CommandSnippet, bool)>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-          child: SingleChildScrollView(
+      builder: (sheet) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: ShunSection(title: '命令片段', children: [
           if (snippets.isEmpty)
@@ -980,7 +1073,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                   ]),
                 ])),
         ]),
-      )),
+      ),
     );
     if (!mounted || choice == null) return;
     final (snippet, enter) = choice;
@@ -1250,8 +1343,10 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
       var profiles = await workspace.profiles();
       if (profiles.isEmpty) {
         if (!mounted) return;
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => AiProvidersPage(workspace: workspace)));
+        await pushShunPage<void>(
+          context,
+          (_) => AiProvidersPage(workspace: workspace),
+        );
         profiles = await workspace.profiles();
         if (profiles.isEmpty) return;
       }
@@ -1265,12 +1360,8 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
       final remember = await workspace.remembersHistory(session.host.id);
       final history = await workspace.conversation(session.host.id);
       if (!mounted) return;
-      await showModalBottomSheet<void>(
+      await showShunResizableSheet<void>(
         context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        enableDrag: false,
         builder: (context) => ResizableAiPanel(
           builder: (onResize) => AiChatSheet(
             onResize: onResize,

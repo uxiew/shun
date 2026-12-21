@@ -51,16 +51,6 @@ class ShunButton extends StatelessWidget {
   final FocusNode? focusNode;
   final bool autofocus;
 
-  /// 尚未迁移的终端工具需要保持原来的焦点与按键分发，只共享次按钮颜色。
-  static ButtonStyle neutralStyleOf(BuildContext context) {
-    final colors = prism.Theme.of(context).colorScheme;
-    return FilledButton.styleFrom(
-      backgroundColor:
-          prism.SurfaceContext(context).raisedSurfaceLevel.colorOf(colors),
-      foregroundColor: colors.onSurface,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final action = busy ? null : onPressed;
@@ -119,6 +109,15 @@ class ShunButton extends StatelessWidget {
         );
       }
       button = prism.ElasticPress(enabled: action != null, child: button);
+    }
+    if (tonal) {
+      button = ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: kMinInteractiveDimension,
+          minHeight: kMinInteractiveDimension,
+        ),
+        child: Align(widthFactor: 1, heightFactor: 1, child: button),
+      );
     }
     // 冻结版 Prism 切换 disabled 时会在 didUpdateWidget 内通知自身重建；
     // 只换内层按压状态，保留外层业务 key 和可访问名称。

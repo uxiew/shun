@@ -9,6 +9,7 @@ import '../../domain/terminal/terminal_link.dart';
 import '../../infrastructure/terminal/ghostty_terminal_adapter.dart';
 import '../../infrastructure/terminal/terminal_session_adapter.dart';
 import '../localization/localized_widgets.dart';
+import '../ui/components.dart';
 import 'terminal_link_sheet.dart';
 import 'terminal_view.dart';
 
@@ -343,23 +344,25 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (link != null) ...[
-          FilledButton.tonalIcon(
+          ShunButton(
             key: const ValueKey('open-terminal-link'),
+            kind: ShunButtonKind.tonal,
             onPressed: () => unawaited(showTerminalLinkSheet(
               context,
               shownText: link.shown,
               address: link.address,
             )),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: const LText('打开链接'),
+            icon: Icons.open_in_new,
+            label: '打开链接',
           ),
           const SizedBox(width: 8),
         ],
-        FilledButton.tonalIcon(
+        ShunButton(
           key: const ValueKey('copy-terminal-selection'),
+          kind: ShunButtonKind.tonal,
           onPressed: _copySelection,
-          icon: const Icon(Icons.copy_outlined, size: 18),
-          label: const LText('复制'),
+          icon: Icons.copy_outlined,
+          label: '复制',
         ),
       ],
     );

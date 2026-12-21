@@ -13,6 +13,8 @@ import 'package:shun/presentation/terminal/terminal_view.dart';
 import 'package:shun/presentation/tailscale/tailscale_check_card.dart'
     show externalLinkLauncherProvider;
 
+import '../support/prism_test_host.dart';
+
 // R19 / TER08、SEC08：终端里的链接。10-07 起点一下终端只叫键盘；长按选字时选中的是链接（或长按落在
 // Ghostty 认出的链接上），选字菜单里多「打开链接」，点了只弹确认框，能交给浏览器的只有 http/https；
 // 拖动、长按本身不弹框也不打开；远端发不出任何东西。
@@ -132,6 +134,8 @@ void main() {
             }),
           ],
           child: MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
             home: Scaffold(body: terminalViewFor(terminal, _options)),
           ),
         ));

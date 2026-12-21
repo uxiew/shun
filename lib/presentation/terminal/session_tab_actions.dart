@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../application/connection/session_controller.dart';
-import '../../domain/vault/host_identity.dart';
 import '../../domain/models/host.dart';
 import '../../domain/plugins/mosh_install_hint.dart';
+import '../../domain/vault/host_identity.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../localization/localized_widgets.dart';
+import '../ui/components.dart';
 import '../vault/connection_prompts.dart';
 import 'connection_transport_sheet.dart';
 
@@ -20,17 +21,15 @@ Future<bool> confirmCloseSession(
   BuildContext context,
   ActiveTerminalSession session,
 ) async {
-  return await showDialog<bool>(
+  return await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_outlined),
-          title: LText(
-            session.plugin == null
-                ? '关闭 SSH 标签页？'
-                : session.host.protocol == HostProtocol.plugin
-                    ? '关闭插件标签页？'
-                    : '关闭 Mosh 标签页？',
-          ),
+        builder: (context) => ShunAlertDialog(
+          title: session.plugin == null
+              ? '关闭 SSH 标签页？'
+              : session.host.protocol == HostProtocol.plugin
+                  ? '关闭插件标签页？'
+                  : '关闭 Mosh 标签页？',
+          destructive: true,
           // 不承诺普通 shell 里的程序还活着（TMX08）：断开时它们通常会收到挂断信号一起结束；
           // tmux 标签只是分离客户端，会话和里面的程序还在。
           // 已经断开的标签什么都不会再发：不能再说「会话留在远端」——恢复时可能已经查明它不在了。
@@ -65,13 +64,14 @@ Future<bool> confirmCloseSession(
             },
           ),
           actions: [
-            TextButton(
+            ShunButton(
+              kind: ShunButtonKind.text,
               onPressed: () => Navigator.pop(context, false),
-              child: const LText('取消'),
+              label: '取消',
             ),
-            FilledButton(
+            ShunButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const LText('断开并关闭'),
+              label: '断开并关闭',
             ),
           ],
         ),
@@ -131,21 +131,22 @@ Future<bool> _confirmClose(
   required String content,
   required String action,
 }) async =>
-    await showDialog<bool>(
+    await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_outlined),
-        title: LText(title),
+      builder: (context) => ShunAlertDialog(
+        title: title,
+        destructive: true,
         content: Text(content),
         actions: [
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, false),
-            child: const LText('取消'),
+            label: '取消',
           ),
-          FilledButton(
+          ShunButton(
             key: const ValueKey('overview-close-confirm'),
             onPressed: () => Navigator.pop(context, true),
-            child: LText(action),
+            label: action,
           ),
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../infrastructure/terminal/ghostty_terminal_adapter.dart';
 import '../../infrastructure/terminal/terminal_session_adapter.dart';
 import '../localization/localized_widgets.dart';
+import '../ui/components.dart';
 import 'ghostty_terminal_view.dart';
 
 /// 终端视图的显示选项，和引擎无关。
@@ -171,10 +172,9 @@ const terminalMinimumContrast = 3.0;
 
 /// 全屏程序（vim、tmux、less）里没法直接选字：弹出整屏文字的快照，在里面选了复制。
 Future<void> showTerminalCopySheet(BuildContext context, String text) =>
-    showModalBottomSheet<void>(
+    showShunSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+      expanded: true,
       builder: (_) => _TerminalCopySheet(text: text),
     );
 
@@ -202,8 +202,9 @@ class _TerminalCopySheetState extends State<_TerminalCopySheet> {
             const Expanded(child: LText('选择并复制')),
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: _text,
-              builder: (_, value, child) => TextButton(
+              builder: (_, value, child) => ShunButton(
                 key: const ValueKey('copy-terminal-snapshot'),
+                kind: ShunButtonKind.text,
                 onPressed: () async {
                   final selection = value.selection;
                   final text = selection.isValid && !selection.isCollapsed
@@ -212,10 +213,9 @@ class _TerminalCopySheetState extends State<_TerminalCopySheet> {
                   await Clipboard.setData(ClipboardData(text: text));
                   if (context.mounted) Navigator.pop(context);
                 },
-                child: LText(
-                    value.selection.isValid && !value.selection.isCollapsed
-                        ? '复制'
-                        : '复制全部'),
+                label: value.selection.isValid && !value.selection.isCollapsed
+                    ? '复制'
+                    : '复制全部',
               ),
             ),
             IconButton(
@@ -226,7 +226,7 @@ class _TerminalCopySheetState extends State<_TerminalCopySheet> {
           Expanded(
               child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
+            child: ShunBareTextField(
               key: const ValueKey('terminal-copy-snapshot'),
               controller: _text,
               readOnly: true,
@@ -235,7 +235,7 @@ class _TerminalCopySheetState extends State<_TerminalCopySheet> {
               maxLines: null,
               minLines: null,
               style: const TextStyle(fontFamily: 'monospace'),
-              decoration: const InputDecoration(border: InputBorder.none),
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
             ),
           )),
         ]),

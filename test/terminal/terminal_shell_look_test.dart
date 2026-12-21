@@ -15,6 +15,7 @@ import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/terminal/terminal_screen.dart';
 import 'package:shun/presentation/ui/components.dart';
 
+import '../support/prism_test_host.dart';
 import '../support/test_terminal.dart';
 
 /// FL-8（R93）：终端外壳换样子以后还得成立的几条。只看外观怎么搭，不看具体颜色值：
@@ -70,17 +71,24 @@ void main() {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: Scaffold(body: TerminalScreen()),
+      ),
     ));
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  InputChip chipOf(WidgetTester tester, String key) => tester.widget<InputChip>(
+  TerminalTabChip chipOf(WidgetTester tester, String key) =>
+      tester.widget<TerminalTabChip>(
         find.descendant(
-            of: find.byKey(ValueKey(key)), matching: find.byType(InputChip)),
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(TerminalTabChip),
+        ),
       );
 
-  Color fillOf(InputChip chip) => chip.color!.resolve(const {})!;
+  Color fillOf(TerminalTabChip chip) => chip.fillColor;
 
   testWidgets('标签：不描边、超椭圆、底不透明；同一时刻只有一个标签是选中的样子', (tester) async {
     await open(
@@ -97,16 +105,24 @@ void main() {
     final a = chipOf(tester, 'terminal-tab-a');
     final b = chipOf(tester, 'terminal-tab-b');
     final p = chipOf(tester, 'pending-terminal-tab-p');
-    for (final chip in [a, b, p]) {
+    for (final (key, chip) in [
+      ('terminal-tab-a', a),
+      ('terminal-tab-b', b),
+      ('pending-terminal-tab-p', p),
+    ]) {
       expect(chip.side, BorderSide.none);
       expect(chip.shape, isA<RoundedSuperellipseBorder>());
       expect(fillOf(chip).a, 1.0, reason: '自定义背景下标签名要读得清');
-      expect(chip.materialTapTargetSize, MaterialTapTargetSize.padded);
+      expect(
+        tester.getSize(find.byKey(ValueKey(key))).height,
+        greaterThanOrEqualTo(48),
+        reason: key,
+      );
     }
     expect([a.selected, b.selected, p.selected], [true, false, false]);
     expect(fillOf(a), isNot(fillOf(b)));
     expect(fillOf(b), fillOf(p), reason: '没选中的标签同一种中性底');
-    expect(a.labelStyle!.color, isNot(b.labelStyle!.color));
+    expect(a.labelStyle.color, isNot(b.labelStyle.color));
 
     // 切到还在连的标签：原来的会话标签不再是选中的样子。
     controller.publish(controller.state.copyWith(activePendingId: 'p'));

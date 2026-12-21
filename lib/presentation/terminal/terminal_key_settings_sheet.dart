@@ -31,10 +31,9 @@ Future<TerminalKeySettingsResult?> showTerminalKeySettings(
   String? hostLabel,
   List<String>? hostOrder,
 }) =>
-    showModalBottomSheet<TerminalKeySettingsResult>(
+    showShunSheet<TerminalKeySettingsResult>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
+      expanded: true,
       // 底部面板是抬起后的页面层：里面的卡片、胶囊从这一层再往上数，深色下不然会和面板同色。
       builder: (context) => prism.Theme(
         data: prism.Theme.of(context).elevated,
@@ -96,6 +95,32 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
           ..addAll(order);
       });
 
+  Future<void> _pickKeyToAdd(BuildContext context, List<String> addable) async {
+    final chosen = await showShunSheet<String>(
+      context: context,
+      title: '添加按键',
+      builder: (sheet) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          ShunSection(
+            children: [
+              for (final id in addable)
+                ShunListRow(
+                  key: ValueKey('terminal-keys-add-$id'),
+                  title: _labelFor(id),
+                  onTap: () => Navigator.pop(sheet, id),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (chosen != null && mounted) {
+      setState(() => _working.add(chosen));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -121,7 +146,7 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
             padding: const EdgeInsets.all(16),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: ShunButton(
                 key: const ValueKey('terminal-keys-save'),
                 onPressed: () => Navigator.pop(
                   context,
@@ -131,7 +156,7 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
                     hostScope: _hostScope,
                   ),
                 ),
-                child: const LText('保存快捷键'),
+                label: '保存快捷键',
               ),
             ),
           ),
@@ -144,13 +169,11 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
     final hostLabel = widget.hostLabel;
     final addable = _addable;
     final colors = prism.Theme.of(context).colorScheme;
-    final raised =
-        prism.SurfaceContext(context).raisedSurfaceLevel.colorOf(colors);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+          padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
           child: Row(
             children: [
               Expanded(
@@ -175,7 +198,8 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
                   ],
                 ),
               ),
-              TextButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () => setState(() {
                   _working
                     ..clear()
@@ -183,7 +207,7 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
                   // 专用布局只管这台主机，不能顺手把所有主机共用的自定义键清了。
                   if (!_hostScope) _custom.clear();
                 }),
-                child: const LText('恢复默认'),
+                label: '恢复默认',
               ),
             ],
           ),
@@ -216,14 +240,13 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
               for (final template in terminalKeyTemplates)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    key: ValueKey('terminal-keys-template-${template.id}'),
-                    label: LText(template.label),
-                    // 模板是没有描边的中性胶囊。
-                    side: BorderSide.none,
-                    shape: prism.AppShape.full,
-                    backgroundColor: raised,
-                    onPressed: () => _replace(template.keys),
+                  child: Center(
+                    child: ShunFilterChip(
+                      key: ValueKey('terminal-keys-template-${template.id}'),
+                      label: template.label,
+                      selected: false,
+                      onPressed: () => _replace(template.keys),
+                    ),
                   ),
                 ),
             ],
@@ -234,29 +257,18 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MenuAnchor(
-                menuChildren: [
-                  for (final id in addable)
-                    MenuItemButton(
-                      key: ValueKey('terminal-keys-add-$id'),
-                      onPressed: () => setState(() => _working.add(id)),
-                      child: LText(_labelFor(id)),
-                    ),
-                ],
-                // 两个「添加」是中性的：高一层的底、正文色的字，不描边，主色留给「保存快捷键」。
-                builder: (context, menu, _) => FilledButton.tonalIcon(
-                  key: const ValueKey('terminal-keys-add'),
-                  style: ShunButton.neutralStyleOf(context),
-                  onPressed: addable.isEmpty
-                      ? null
-                      : () => menu.isOpen ? menu.close() : menu.open(),
-                  icon: const Icon(Icons.add),
-                  label: const LText('添加按键'),
-                ),
+              ShunButton(
+                key: const ValueKey('terminal-keys-add'),
+                kind: ShunButtonKind.tonal,
+                onPressed: addable.isEmpty
+                    ? null
+                    : () => _pickKeyToAdd(context, addable),
+                icon: Icons.add,
+                label: '添加按键',
               ),
-              const SizedBox(height: 4),
-              FilledButton.tonalIcon(
-                style: ShunButton.neutralStyleOf(context),
+              const SizedBox(height: 6),
+              ShunButton(
+                kind: ShunButtonKind.tonal,
                 onPressed: () async {
                   final key = await _editCustomKey(context);
                   if (key == null) return;
@@ -265,8 +277,8 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
                     _working.add(key.id);
                   });
                 },
-                icon: const Icon(Icons.add),
-                label: const LText('添加自定义快捷键'),
+                icon: Icons.add,
+                label: '添加自定义快捷键',
               ),
             ],
           ),
@@ -281,7 +293,6 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
         padding: const EdgeInsets.fromLTRB(16, 3, 16, 3),
         child: DecoratedBox(
           decoration: ShapeDecoration(color: color, shape: prism.AppShape.md),
-          // ListTile 要有 Material 祖先才画得出来；这一层透明，底色是上面的卡片。
           child: Material(type: MaterialType.transparency, child: child),
         ),
       );
@@ -297,49 +308,53 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
   }
 
   Widget _rowTile(String id, int customIndex) {
-    return ListTile(
-      leading: const Icon(Icons.drag_handle),
-      title: LText(_labelFor(id)),
-      subtitle: customIndex < 0
-          ? const LText('内置按键')
-          : LText('发送：${_custom[customIndex].value}'),
-      trailing: customIndex < 0
-          ? IconButton(
-              key: ValueKey('terminal-key-remove-$id'),
-              tooltip: localized('拿掉'),
-              // 一个键都没有的话，读回来会当成没设置、变回默认，少一路会意外。
-              onPressed: _working.length <= 1
-                  ? null
-                  : () => setState(() => _working.remove(id)),
-              icon: const Icon(Icons.remove_circle_outline),
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: localized('编辑'),
-                  onPressed: () async {
-                    final key = await _editCustomKey(
-                      context,
-                      initial: _custom[customIndex],
-                    );
-                    if (key == null) return;
-                    setState(() => _custom[customIndex] = key);
-                  },
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-                IconButton(
-                  tooltip: localized('删除'),
-                  onPressed: _working.length <= 1
-                      ? null
-                      : () => setState(() {
-                            _custom.removeAt(customIndex);
-                            _working.remove(id);
-                          }),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: prism.ListRow(
+        minHeight: 40,
+        leading: const Icon(Icons.drag_handle),
+        title: LText(_labelFor(id)),
+        subtitle: customIndex < 0
+            ? const LText('内置按键')
+            : LText('发送：${_custom[customIndex].value}'),
+        trailing: customIndex < 0
+            ? IconButton(
+                key: ValueKey('terminal-key-remove-$id'),
+                tooltip: localized('拿掉'),
+                // 一个键都没有的话，读回来会当成没设置、变回默认，少一路会意外。
+                onPressed: _working.length <= 1
+                    ? null
+                    : () => setState(() => _working.remove(id)),
+                icon: const Icon(Icons.remove_circle_outline),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: localized('编辑'),
+                    onPressed: () async {
+                      final key = await _editCustomKey(
+                        context,
+                        initial: _custom[customIndex],
+                      );
+                      if (key == null) return;
+                      setState(() => _custom[customIndex] = key);
+                    },
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                  IconButton(
+                    tooltip: localized('删除'),
+                    onPressed: _working.length <= 1
+                        ? null
+                        : () => setState(() {
+                              _custom.removeAt(customIndex);
+                              _working.remove(id);
+                            }),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 
@@ -349,38 +364,37 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
   }) async {
     final label = TextEditingController(text: initial?.label);
     final value = TextEditingController(text: initial?.value);
-    return showDialog<TerminalCustomKey>(
+    return showShunDialog<TerminalCustomKey>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: LText(initial == null ? '添加自定义快捷键' : '编辑自定义快捷键'),
+      builder: (context) => ShunAlertDialog(
+        hasFields: true,
+        title: initial == null ? '添加自定义快捷键' : '编辑自定义快捷键',
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            ShunTextField(
               controller: label,
               autofocus: true,
-              decoration: LInputDecoration(
-                labelText: '显示名称',
-                hintText: '例如：清屏',
-              ),
+              label: '显示名称',
+              hintText: '例如：清屏',
             ),
             const FormGap(),
-            TextField(
+            ShunTextField(
               controller: value,
-              decoration: LInputDecoration(
-                labelText: '发送内容',
-                hintText: r'例如：clear\n 或 \x03',
-                helperText: r'支持 \n、\t、\e 和 \xNN 转义',
-              ),
+              label: '发送内容',
+              hintText: r'例如：clear\n 或 \x03',
+              helperText: r'支持 \n、\t、\e 和 \xNN 转义',
             ),
           ],
         ),
         actions: [
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context),
-            child: const LText('取消'),
+            label: '取消',
           ),
-          FilledButton(
+          ShunButton(
             onPressed: () {
               final keyLabel = label.text.trim();
               final keyValue = value.text;
@@ -395,7 +409,7 @@ class _TerminalKeySettingsSheetState extends State<_TerminalKeySettingsSheet> {
                 ),
               );
             },
-            child: const LText('确定'),
+            label: '确定',
           ),
         ],
       ),

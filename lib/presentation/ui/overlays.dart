@@ -73,6 +73,34 @@ Future<T?> showShunFormSheet<T>(
         props: expanded ? _expandedSheet : const prism.SheetProps(),
         builder: (_) => _SheetSurface(title: title, builder: builder));
 
+/// 自带独立高度拖拽手柄的底部浮层（如 ResizableAiPanel）：保持单 Navigator 入栈以受 AppLockGate 保护。
+Future<T?> showShunResizableSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) =>
+    Navigator.of(context).push<T>(
+      PageRouteBuilder<T>(
+        opaque: false,
+        barrierDismissible: true,
+        barrierColor: Colors.black54,
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        pageBuilder: (routeContext, _, __) =>
+            SafeArea(top: true, bottom: false, child: builder(routeContext)),
+        transitionsBuilder: (_, animation, __, child) => SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          )),
+          child: child,
+        ),
+      ),
+    );
+
 /// SnapSheetRoute 和 FormSheetRoute 已经让出键盘高度；这里不再次加 viewInsets。
 class _SheetSurface extends StatelessWidget {
   const _SheetSurface({required this.title, required this.builder});

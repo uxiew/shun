@@ -11,7 +11,10 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/presentation/terminal/terminal_screen.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/prism_test_host.dart';
 
 // R22：断开的标签顶上那一条——在恢复、为什么停了、「重新连接」；连着的标签不挂，也不改终端尺寸。
 void main() {
@@ -58,7 +61,11 @@ void main() {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: Scaffold(body: TerminalScreen()),
+      ),
     ));
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -73,6 +80,7 @@ void main() {
     await tester.pump();
     expect(controller.closed, [0]);
     expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ShunAlertDialog), findsNothing);
 
     // 正在自动恢复：换成「正在恢复」，没网时说明在等网络。
     controller.publish(controller.state.copyWith(

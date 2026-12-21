@@ -5,9 +5,9 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../domain/terminal/terminal_link.dart';
 import '../localization/localized_widgets.dart';
-import '../ui/components.dart';
 import '../tailscale/tailscale_check_card.dart'
     show externalLinkLauncherProvider;
+import '../ui/components.dart';
 
 /// 在选字菜单里点了「打开链接」（R19，SEC08、TER08；10-07 起点一下终端只叫键盘）：只弹这个框，不直接打开。
 ///
@@ -18,10 +18,8 @@ Future<void> showTerminalLinkSheet(
   required String shownText,
   required String address,
 }) =>
-    showModalBottomSheet<void>(
+    showShunSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => TerminalLinkSheet(
         link: TerminalLinkReview.of(shownText: shownText, address: address),
       ),
@@ -42,7 +40,7 @@ class TerminalLinkSheet extends ConsumerWidget {
   Widget _content(BuildContext context, WidgetRef ref) {
     final colors = prism.Theme.of(context).colorScheme;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,31 +108,32 @@ class TerminalLinkSheet extends ConsumerWidget {
           Wrap(
             alignment: WrapAlignment.end,
             spacing: 8,
+            runSpacing: 6,
             children: [
-              TextButton(
+              ShunButton(
                 key: const ValueKey('terminal-link-cancel'),
+                kind: ShunButtonKind.text,
                 onPressed: () => Navigator.pop(context),
-                child: const LText('取消'),
+                label: '取消',
               ),
-              // 次要动作是中性的：高一层的底、正文色的字，不描边，主色留给「用浏览器打开」。
-              FilledButton.tonal(
+              ShunButton(
                 key: const ValueKey('terminal-link-copy'),
-                style: ShunButton.neutralStyleOf(context),
+                kind: ShunButtonKind.tonal,
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: link.address));
                   if (context.mounted) Navigator.pop(context);
                 },
-                child: const LText('复制链接'),
+                label: '复制链接',
               ),
               if (link.canOpen)
-                FilledButton(
+                ShunButton(
                   key: const ValueKey('terminal-link-open'),
                   onPressed: () async {
                     final launch = ref.read(externalLinkLauncherProvider);
                     Navigator.pop(context);
                     await launch(link.uri!);
                   },
-                  child: const LText('用浏览器打开'),
+                  label: '用浏览器打开',
                 ),
             ],
           ),

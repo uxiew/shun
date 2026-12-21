@@ -40,6 +40,7 @@ import 'package:shun/presentation/settings/settings_screen.dart';
 import 'package:shun/presentation/terminal/terminal_screen.dart';
 import 'package:shun/presentation/terminal/ghostty_terminal_view.dart';
 import 'package:shun/presentation/terminal/terminal_view.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/ui/material_compat.dart';
 import 'package:shun/presentation/ui/prism_theme.dart';
 import 'package:shun/presentation/ui/shun_ui_host.dart';
@@ -925,7 +926,8 @@ void main() {
           tester.state(find.byType(flterm.TerminalView)), same(before.engine),
           reason: label);
       expect(tester.state(editable), same(before.editable), reason: label);
-      expect(tester.widget<TextField>(editor).controller!.text, 'r83-draft',
+      expect(tester.widget<ShunBareTextField>(editor).controller!.text,
+          'r83-draft',
           reason: label);
       expect(FocusManager.instance.primaryFocus, same(focus), reason: label);
       expect(focus.hasFocus, isTrue, reason: label);

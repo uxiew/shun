@@ -17,9 +17,13 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/infrastructure/terminal/terminal_session_adapter.dart';
+import 'package:shun/presentation/terminal/terminal_key_button.dart';
 import 'package:shun/presentation/terminal/terminal_screen.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flterm/flterm.dart' as flterm show TerminalView;
+
+import '../support/prism_test_host.dart';
 
 // R25 第一部分：终端输入面板（所有者 10-07 提的）。快捷键栏上的按钮在系统键盘和面板之间切；面板里左右滑动换
 // 按键面板 / 大输入框；按键走 sendKey/sendText 同一个出口，大输入框按 R19 的粘贴发、认动手那一刻的连接；
@@ -318,7 +322,10 @@ void main() {
         await tester.tap(send);
         await page.settle();
         expect(page.sent['first'], ['echo 你好', '\r']);
-        expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
+        expect(
+          tester.widget<ShunBareTextField>(editor).controller!.text,
+          isEmpty,
+        );
 
         await tester.enterText(editor, 'ls -l');
         await page.settle();
@@ -360,16 +367,18 @@ void main() {
         await page.settle();
         expect(find.byKey(const ValueKey('terminal-compose-target-problem')),
             findsOneWidget);
-        expect(tester.widget<FilledButton>(send).onPressed, isNull);
+        expect(tester.widget<ShunButton>(send).onPressed, isNull);
 
         // 恢复：同一个标签、同一个终端，新的连接对象（新的 shell）。
         final restored = page.controller.restore('first');
         await page.settle();
-        expect(tester.widget<FilledButton>(send).onPressed, isNull,
+        expect(tester.widget<ShunButton>(send).onPressed, isNull,
             reason: '字是对着原来那条写的，不自动改发');
         expect(page.sent['first'], isEmpty);
         expect(
-            tester.widget<TextField>(editor).controller!.text, 'rm -rf build');
+          tester.widget<ShunBareTextField>(editor).controller!.text,
+          'rm -rf build',
+        );
 
         await tester
             .tap(find.byKey(const ValueKey('terminal-compose-retarget')));
@@ -388,18 +397,27 @@ void main() {
 
         page.controller.activate(1);
         await page.settle();
-        expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
+        expect(
+          tester.widget<ShunBareTextField>(editor).controller!.text,
+          isEmpty,
+        );
         await tester.enterText(editor, 'for second');
         await page.settle();
         page.controller.activate(0);
         await page.settle();
-        expect(tester.widget<TextField>(editor).controller!.text, 'for first');
+        expect(
+          tester.widget<ShunBareTextField>(editor).controller!.text,
+          'for first',
+        );
 
         await page.controller.close(0);
         await page.settle();
         expect(find.byKey(const ValueKey('terminal-compose-orphan')),
             findsOneWidget);
-        expect(tester.widget<TextField>(editor).controller!.text, 'for second');
+        expect(
+          tester.widget<ShunBareTextField>(editor).controller!.text,
+          'for second',
+        );
         expect(find.byKey(const ValueKey('terminal-compose-orphan-take')),
             findsNothing,
             reason: '框里已经有字，不覆盖');
@@ -408,7 +426,10 @@ void main() {
         await tester
             .tap(find.byKey(const ValueKey('terminal-compose-orphan-take')));
         await page.settle();
-        expect(tester.widget<TextField>(editor).controller!.text, 'for first');
+        expect(
+          tester.widget<ShunBareTextField>(editor).controller!.text,
+          'for first',
+        );
         expect(page.sent['second'], isEmpty, reason: '放进来不等于发出去');
       });
 
@@ -754,7 +775,7 @@ void main() {
             await page.settle();
             final keys = find.descendant(
               of: find.byKey(ValueKey('terminal-key-grid-$keyPage')),
-              matching: find.byType(TextButton),
+              matching: find.byType(TerminalKeyButton),
             );
             expect(keys, findsWidgets);
             for (final key in keys.evaluate()) {
@@ -963,6 +984,8 @@ class _Page {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(
           body: const TerminalScreen(),
           // 像 App 里那样底部有导航栏（HomeShell）：它把系统手势条的留白算在自己的高度里。

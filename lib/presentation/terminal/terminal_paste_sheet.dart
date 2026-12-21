@@ -72,10 +72,8 @@ Future<void> showTerminalPasteSheet(
   required ActiveTerminalSession target,
   String text = '',
 }) =>
-    showModalBottomSheet<void>(
+    showShunFormSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => TerminalPasteSheet(target: target, text: text),
     );
 
@@ -116,8 +114,7 @@ class _TerminalPasteSheetState extends ConsumerState<TerminalPasteSheet> {
 
   void _onEdited() => setState(() => _error = null);
 
-  // 底部面板是抬起后的页面层（material_compat 的 bottomSheetTheme）：里面的块、胶囊从这一层再往上数，
-  // 深色下不然会和面板同色。
+  // 底部面板是抬起后的页面层：里面的块、胶囊从这一层再往上数，深色下不然会和面板同色。
   @override
   Widget build(BuildContext context) => prism.Theme(
         data: prism.Theme.of(context).elevated,
@@ -140,19 +137,18 @@ class _TerminalPasteSheetState extends ConsumerState<TerminalPasteSheet> {
     );
     final runsLines = review.multiline && !bracketed;
     final colors = prism.Theme.of(context).colorScheme;
-    final raised =
-        prism.SurfaceContext(context).raisedSurfaceLevel.colorOf(colors);
     final canSend = problem == null && review.text.isNotEmpty;
     // 单独一行取译文：本地化覆盖检查按引号抓中文，插值里套引号会被抓成半截。
     final linesUnit = localized('行');
     final charsUnit = localized('字');
+    final inPrismSheet = prism.ScaffoldSurface.of(context).hasDragHandle;
 
     return Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
+        bottom: inPrismSheet ? 0 : MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,10 +194,11 @@ class _TerminalPasteSheetState extends ConsumerState<TerminalPasteSheet> {
                 },
                 action: live == null
                     ? null
-                    : TextButton(
+                    : ShunButton(
                         key: const ValueKey('terminal-paste-retarget'),
+                        kind: ShunButtonKind.text,
                         onPressed: () => setState(() => _target = live),
-                        child: const LText('改发到新连接'),
+                        label: '改发到新连接',
                       ),
               ),
             ],
@@ -254,21 +251,14 @@ class _TerminalPasteSheetState extends ConsumerState<TerminalPasteSheet> {
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * .4,
               ),
-              child: TextField(
+              child: ShunTextField(
                 key: const ValueKey('terminal-paste-editor'),
                 controller: _editor,
                 minLines: 3,
                 maxLines: null,
                 keyboardType: TextInputType.multiline,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                decoration: LInputDecoration(
-                  filled: true,
-                  fillColor: raised,
-                  border: terminalEditorBorder(context),
-                  enabledBorder: terminalEditorBorder(context),
-                  focusedBorder: terminalEditorBorder(context, focused: true),
-                  hintText: '在这里编辑。按回车只是换行，不会发送',
-                ),
+                hintText: '在这里编辑。按回车只是换行，不会发送',
               ),
             ),
             if (_error != null) ...[
@@ -279,44 +269,42 @@ class _TerminalPasteSheetState extends ConsumerState<TerminalPasteSheet> {
             Wrap(
               alignment: WrapAlignment.end,
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 6,
               children: [
-                TextButton(
+                ShunButton(
                   key: const ValueKey('terminal-paste-cancel'),
+                  kind: ShunButtonKind.text,
                   onPressed: () => Navigator.pop(context),
-                  child: const LText('取消'),
+                  label: '取消',
                 ),
                 if (problem != null)
-                  TextButton(
+                  ShunButton(
                     key: const ValueKey('terminal-paste-copy'),
+                    kind: ShunButtonKind.text,
                     onPressed: review.text.isEmpty ? null : _copy,
-                    child: const LText('复制内容'),
+                    label: '复制内容',
                   ),
-                // 次要动作是中性的：高一层的底、正文色的字，不描边，主色留给默认的「粘贴」。
-                FilledButton.tonal(
+                ShunButton(
                   key: const ValueKey('terminal-paste-enter'),
-                  style: ShunButton.neutralStyleOf(context),
+                  kind: ShunButtonKind.tonal,
                   onPressed: canSend ? () => _send(enter: true) : null,
-                  child: const LText('粘贴并回车'),
+                  label: '粘贴并回车',
                 ),
                 // 没开 bracketed paste 的多行粘贴本身就会执行前面各行：这时不给它「默认动作」的样子，
                 // 文字直接说会发生什么（UX03「危险动作不是默认动作」）。不描边：中性的底、警示色的字。
                 if (runsLines)
-                  TextButton(
+                  ShunButton(
                     key: const ValueKey('terminal-paste-send'),
-                    style: TextButton.styleFrom(
-                      backgroundColor: raised,
-                      foregroundColor: colors.error,
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                    ),
+                    kind: ShunButtonKind.tonal,
+                    danger: true,
                     onPressed: canSend ? () => _send(enter: false) : null,
-                    child: const LText('粘贴（会逐行执行）'),
+                    label: '粘贴（会逐行执行）',
                   )
                 else
-                  FilledButton(
+                  ShunButton(
                     key: const ValueKey('terminal-paste-send'),
                     onPressed: canSend ? () => _send(enter: false) : null,
-                    child: const LText('粘贴'),
+                    label: '粘贴',
                   ),
               ],
             ),
@@ -361,20 +349,6 @@ class _TerminalPasteSheetState extends ConsumerState<TerminalPasteSheet> {
 String multilinePasteRisk({required bool bracketed}) => bracketed
     ? '多行。远端程序现在开着 bracketed paste（粘贴标记）：多数新版 shell 会把整段放进输入行，等你按回车才执行。但这是远端程序自己的约定，App 保证不了，有的程序照样逐行执行。'
     : '多行。远端程序现在没开 bracketed paste：每个换行都等于按一次回车，除了最后一行，前面各行会在粘贴的同时执行。';
-
-/// 粘贴预览、大输入框的编辑框的边：不描边（底色比所在表面高一层），拿到焦点时一圈主色。
-InputBorder terminalEditorBorder(BuildContext context,
-        {bool focused = false}) =>
-    OutlineInputBorder(
-      // 和 material_compat 给输入框的圆角一样。Prism 的输入框边不是 Material 的 InputBorder，这里用不上。
-      borderRadius: prism.AppRadius.md,
-      borderSide: focused
-          ? BorderSide(
-              color: prism.Theme.of(context).colorScheme.primary,
-              width: 1.5,
-            )
-          : BorderSide.none,
-    );
 
 /// 粘贴预览、大输入框里的一条提醒：图标加一段话。要紧的（[boxed]）落在高一层的底上；
 /// 危险的（[danger]）图标和字用警示色，底仍是中性的（不只靠颜色，图标和文字也说）。

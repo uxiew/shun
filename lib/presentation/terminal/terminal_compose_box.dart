@@ -170,10 +170,11 @@ class _TerminalComposeBoxState extends ConsumerState<TerminalComposeBox> {
           },
           action: live == null
               ? null
-              : TextButton(
+              : ShunButton(
                   key: const ValueKey('terminal-compose-retarget'),
+                  kind: ShunButtonKind.text,
                   onPressed: () => widget.drafts.retarget(_tabId, live),
-                  child: const LText('改发到新连接'),
+                  label: '改发到新连接',
                 ),
         ),
       if (orphan != null)
@@ -187,24 +188,27 @@ class _TerminalComposeBoxState extends ConsumerState<TerminalComposeBox> {
             spacing: 4,
             children: [
               if (_editor.text.isEmpty)
-                TextButton(
+                ShunButton(
                   key: const ValueKey('terminal-compose-orphan-take'),
+                  kind: ShunButtonKind.text,
                   onPressed: () {
                     widget.drafts.dismissOrphan();
                     _editor.text = orphan.text;
                   },
-                  child: const LText('放进这个输入框'),
+                  label: '放进这个输入框',
                 ),
-              TextButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: () {
                   widget.drafts.dismissOrphan();
                   _copy(orphan.text);
                 },
-                child: const LText('复制'),
+                label: '复制',
               ),
-              TextButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
                 onPressed: widget.drafts.dismissOrphan,
-                child: const LText('丢掉'),
+                label: '丢掉',
               ),
             ],
           ),
@@ -239,7 +243,7 @@ class _TerminalComposeBoxState extends ConsumerState<TerminalComposeBox> {
     // 系统键盘不会自己弹回来（模拟器横屏时撞上：点进框里，框换成一行的摆法，键盘没出来）。
     Widget field(bool dense) => KeyedSubtree(
           key: _fieldKey,
-          child: TextField(
+          child: ShunBareTextField(
             key: const ValueKey('terminal-compose-editor'),
             controller: _editor,
             focusNode: widget.focusNode,
@@ -250,41 +254,37 @@ class _TerminalComposeBoxState extends ConsumerState<TerminalComposeBox> {
             keyboardType: TextInputType.multiline,
             textInputAction: TextInputAction.newline,
             // 框里可能是密码：开了「系统安全键盘」就不联想、不学习。
-            enableSuggestions: !widget.secureKeyboard,
-            autocorrect: !widget.secureKeyboard,
-            enableIMEPersonalizedLearning: !widget.secureKeyboard,
+            allowImeSuggestions: !widget.secureKeyboard,
             style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-            decoration: LInputDecoration(
-              isDense: true,
-              // 框是比面板高一层的底色，不描边；拿到焦点时一圈主色（R94）。
-              filled: true,
-              fillColor: prism.SurfaceContext(context)
-                  .raisedSurfaceLevel
-                  .colorOf(colors),
-              border: terminalEditorBorder(context),
-              enabledBorder: terminalEditorBorder(context),
-              focusedBorder: terminalEditorBorder(context, focused: true),
-              hintText: '在这里打字或说话，回车只是换行；点「发送」才发到终端',
-            ),
+            // 框是比面板高一层的底色，不描边；拿到焦点时一圈主色（R94）。
+            filled: true,
+            fillColor: prism.SurfaceContext(context)
+                .raisedSurfaceLevel
+                .colorOf(colors),
+            borderRadius: prism.AppRadius.md,
+            focusedBorderSide: BorderSide(color: colors.primary, width: 1.5),
+            contentPadding: const EdgeInsets.all(10),
+            hintText: '在这里打字或说话，回车只是换行；点「发送」才发到终端',
           ),
         );
 
-    final send = FilledButton(
+    final send = ShunButton(
       key: const ValueKey('terminal-compose-send'),
       onPressed: canSend ? () => _send(enter: true) : null,
-      child: const LText('发送'),
+      label: '发送',
     );
     // 次要动作是中性的：高一层的底、正文色的字，不描边，主色留给「发送」。
-    final fill = FilledButton.tonal(
+    final fill = ShunButton(
       key: const ValueKey('terminal-compose-fill'),
-      style: ShunButton.neutralStyleOf(context),
+      kind: ShunButtonKind.tonal,
       onPressed: canFill ? () => _send(enter: false) : null,
-      child: const LText('只填入'),
+      label: '只填入',
     );
-    final clear = TextButton(
+    final clear = ShunButton(
       key: const ValueKey('terminal-compose-clear'),
+      kind: ShunButtonKind.text,
       onPressed: _editor.text.isEmpty ? null : _editor.clear,
-      child: const LText('清空'),
+      label: '清空',
     );
 
     return LayoutBuilder(
@@ -371,29 +371,50 @@ class _TerminalComposeBoxState extends ConsumerState<TerminalComposeBox> {
                   onPressed: () => widget.drafts.retarget(_tabId, live),
                   icon: const Icon(Icons.swap_horiz),
                 ),
-              // 用 onTap，不用 onSelected：菜单一开框就丢了焦点、键盘收起，这个紧凑摆法换回完整摆法，
-              // 按钮被卸载后 onSelected 不再回调，点了没反应。
-              PopupMenuButton<void>(
+              // 弹层独立挂在 Navigator 上：键盘收起、紧凑摆法换回完整摆法把按钮卸载后，点选的动作也不会丢。
+              IconButton(
                 key: const ValueKey('terminal-compose-more'),
                 tooltip: localized('更多'),
-                itemBuilder: (_) => [
-                  PopupMenuItem<void>(
-                    enabled: canFill,
-                    onTap: () => _send(enter: false),
-                    child: const LText('只填入'),
-                  ),
-                  PopupMenuItem<void>(
-                    enabled: _editor.text.isNotEmpty,
-                    onTap: _editor.clear,
-                    child: const LText('清空'),
-                  ),
-                ],
+                onPressed: () => _openComposeMore(context, canFill: canFill),
+                icon: const Icon(Icons.more_vert),
               ),
             ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _openComposeMore(
+    BuildContext context, {
+    required bool canFill,
+  }) async {
+    final canClear = _editor.text.isNotEmpty;
+    final action = await showShunSheet<VoidCallback>(
+      context: context,
+      builder: (sheet) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          ShunSection(
+            title: '更多',
+            children: [
+              ShunListRow(
+                title: '只填入',
+                enabled: canFill,
+                onTap: () => Navigator.pop(sheet, () => _send(enter: false)),
+              ),
+              ShunListRow(
+                title: '清空',
+                enabled: canClear,
+                onTap: () => Navigator.pop(sheet, _editor.clear),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (mounted) action?.call();
   }
 
   Widget _fullLayout({

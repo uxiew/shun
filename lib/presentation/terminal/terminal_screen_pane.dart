@@ -229,11 +229,10 @@ class _ConnectionStatusPane extends StatelessWidget {
                           kind: ShunButtonKind.text,
                           icon: Icons.history,
                           label: '连接日志',
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => AppLogScreen(
-                                hostId: sourceHostIdOf(pending.host),
-                              ),
+                          onPressed: () => pushShunPage<void>(
+                            context,
+                            (_) => AppLogScreen(
+                              hostId: sourceHostIdOf(pending.host),
                             ),
                           ),
                         ),
@@ -613,28 +612,32 @@ class _ConnectionBanner extends StatelessWidget {
               ),
             ),
             if (onReconnect != null)
-              TextButton(
+              ShunButton(
                 key: const ValueKey('terminal-reconnect'),
+                kind: ShunButtonKind.text,
                 onPressed: onReconnect,
-                child: const LText('重新连接'),
+                label: '重新连接',
               ),
             if (onAcknowledge != null)
-              TextButton(
+              ShunButton(
                 key: const ValueKey('terminal-input-checked'),
+                kind: ShunButtonKind.text,
                 onPressed: onAcknowledge,
-                child: const LText('已核查'),
+                label: '已核查',
               ),
             if (onCancel != null)
-              TextButton(
+              ShunButton(
                 key: const ValueKey('terminal-switch-cancel'),
+                kind: ShunButtonKind.text,
                 onPressed: onCancel,
-                child: const LText('取消'),
+                label: '取消',
               ),
             if (onClose != null)
-              TextButton(
+              ShunButton(
                 key: const ValueKey('terminal-close-tab'),
+                kind: ShunButtonKind.text,
                 onPressed: onClose,
-                child: const LText('关闭'),
+                label: '关闭',
               ),
           ],
         ),

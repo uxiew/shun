@@ -17,6 +17,7 @@ import 'package:shun/domain/tmux/tmux_target.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/terminal/terminal_screen.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flterm/flterm.dart' as flterm show TerminalView;
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
@@ -350,7 +351,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('terminal-copy-screen')));
       await tester.pumpAndSettle();
       expect(sent, isEmpty);
-      final snapshot = tester.widget<TextField>(
+      final snapshot = tester.widget<ShunBareTextField>(
           find.byKey(const ValueKey('terminal-copy-snapshot')));
       expect(snapshot.readOnly, isTrue);
       final captured = snapshot.controller!.text;
@@ -371,7 +372,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('terminal-copy-screen')));
       await tester.pumpAndSettle();
       final updated = tester
-          .widget<TextField>(
+          .widget<ShunBareTextField>(
               find.byKey(const ValueKey('terminal-copy-snapshot')))
           .controller!
           .text;
@@ -452,6 +453,8 @@ void main() {
               ),
             ],
             child: MaterialApp(
+              localizationsDelegates: prismTestDelegates,
+              builder: prismTestBuilder,
               theme: ThemeData(brightness: brightness),
               home: const Scaffold(body: TerminalScreen()),
             ),
@@ -514,6 +517,8 @@ void main() {
           ),
         ],
         child: const MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Scaffold(body: TerminalScreen()),
         ),
       ),

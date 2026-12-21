@@ -155,6 +155,7 @@ class _TerminalKeyButtonState extends State<TerminalKeyButton> {
   int? _repeatPointer;
   Offset? _repeatOrigin;
   bool _suppressNextTap = false;
+  bool _pressed = false;
 
   @override
   void didUpdateWidget(covariant TerminalKeyButton oldWidget) {
@@ -177,12 +178,18 @@ class _TerminalKeyButtonState extends State<TerminalKeyButton> {
     }
   }
 
+  void _setPressed(bool value) {
+    if (_pressed == value || !mounted) return;
+    setState(() => _pressed = value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final spec = widget.spec;
     final selected = widget.selected;
     final colors = prism.Theme.of(context).colorScheme;
     final cap = prism.SurfaceContext(context).raisedSurfaceLevel;
+    final foreground = selected ? colors.onPrimary : colors.onSurface;
     return Semantics(
       button: true,
       selected: selected,
@@ -191,62 +198,73 @@ class _TerminalKeyButtonState extends State<TerminalKeyButton> {
           : localized(widget.onLongPressHint!),
       child: Listener(
         behavior: HitTestBehavior.opaque,
-        onPointerDown: spec.repeatable
-            ? (event) => _startRepeating(event.pointer, event.position)
-            : null,
+        onPointerDown: (event) {
+          _setPressed(true);
+          if (spec.repeatable) {
+            _startRepeating(event.pointer, event.position);
+          }
+        },
         onPointerMove: spec.repeatable ? _onPointerMove : null,
-        onPointerUp:
-            spec.repeatable ? (event) => _endRepeating(event.pointer) : null,
-        onPointerCancel:
-            spec.repeatable ? (event) => _endRepeating(event.pointer) : null,
-        child: TextButton(
-          onPressed: _handleTap,
+        onPointerUp: (event) {
+          _setPressed(false);
+          if (spec.repeatable) _endRepeating(event.pointer);
+        },
+        onPointerCancel: (event) {
+          _setPressed(false);
+          if (spec.repeatable) _endRepeating(event.pointer);
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _handleTap,
           onLongPress: widget.onLongPress,
-          style: TextButton.styleFrom(
-            minimumSize: Size.zero,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            backgroundColor: Colors.transparent,
-            foregroundColor: selected ? colors.onPrimary : colors.onSurface,
-            // 按下的反馈画在键帽上（见下），不要盖住整个格子的水波。
-            overlayColor: Colors.transparent,
-            shape: prism.AppShape.sm,
-            backgroundBuilder: (context, states, child) => Padding(
+          child: SizedBox.expand(
+            child: Padding(
               padding: const EdgeInsets.all(TerminalKeyButton._capInset),
               child: DecoratedBox(
                 decoration: ShapeDecoration(
                   color: selected
                       ? colors.primary
-                      : (states.contains(WidgetState.pressed) ? cap.next : cap)
-                          .colorOf(colors),
+                      : (_pressed ? cap.next : cap).colorOf(colors),
                   shape: prism.AppShape.sm,
                 ),
-                child: child,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Center(
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: foreground, size: 20),
+                      child: DefaultTextStyle.merge(
+                        style: prism.AppTextStyle.subheadline
+                            .of(context, emphasized: true)
+                            .copyWith(color: foreground),
+                        child: spec.icon == null
+                            ? FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: LText(
+                                  spec.label,
+                                  maxLines: 1,
+                                  textAlign: TextAlign.center,
+                                  semanticsLabel: spec.semanticsLabel,
+                                  // 只有一个符号的键（↑、⏎、|）字放大：14sp 的箭头细得几乎看不清。
+                                  style: spec.label.runes.length == 1
+                                      ? const TextStyle(fontSize: 20)
+                                      : null,
+                                ),
+                              )
+                            : Tooltip(
+                                message: localized(spec.label),
+                                // 有长按动作的键（「粘贴」）提示不抢长按。
+                                triggerMode: widget.onLongPress != null
+                                    ? TooltipTriggerMode.manual
+                                    : null,
+                                child: Icon(spec.icon, size: 20),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-          child: spec.icon == null
-              ? FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: LText(
-                    spec.label,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    semanticsLabel: spec.semanticsLabel,
-                    // 只有一个符号的键（↑、⏎、|）字放大：14sp 的箭头细得几乎看不清。
-                    style: spec.label.runes.length == 1
-                        ? const TextStyle(fontSize: 20)
-                        : null,
-                  ),
-                )
-              : Tooltip(
-                  message: localized(spec.label),
-                  // 有长按动作的键（「粘贴」）提示不抢长按。
-                  triggerMode: widget.onLongPress != null
-                      ? TooltipTriggerMode.manual
-                      : null,
-                  child: Icon(spec.icon, size: 20),
-                ),
         ),
       ),
     );

@@ -21,7 +21,10 @@ import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/infrastructure/terminal/terminal_session_adapter.dart';
 import 'package:shun/presentation/terminal/terminal_screen.dart';
 import 'package:shun/presentation/terminal/terminal_view.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/prism_test_host.dart';
 
 // R19 / TER09、SEC10、UX03：终端页上的粘贴。快捷键栏「粘贴」、长按它打开的多行编辑框、硬件 Ctrl+V
 // 三个入口走同一套：一行直接发；多行、末尾换行、控制字符先预览；默认不加回车；目标在动手那一刻定下，
@@ -45,12 +48,14 @@ void main() {
             await _Page.open(tester, newTerminal, clipboard: 'ls\npwd');
         final key = find.byKey(const ValueKey('terminal-action-paste'));
         await page.tap(key);
-        expect(tester.widget<TextField>(find.byKey(_sheet)).controller!.text,
+        expect(
+            tester.widget<ShunTextField>(find.byKey(_sheet)).controller!.text,
             'ls\npwd');
         await page.tap(find.byKey(const ValueKey('terminal-paste-cancel')));
         await tester.longPress(key);
         await page.settle();
-        expect(tester.widget<TextField>(find.byKey(_sheet)).controller!.text,
+        expect(
+            tester.widget<ShunTextField>(find.byKey(_sheet)).controller!.text,
             isEmpty);
         expect(page.sent['first'], isEmpty);
       });
@@ -83,8 +88,8 @@ void main() {
         );
         expect(find.text('粘贴（会逐行执行）'), findsOneWidget);
         expect(
-          tester.widget(find.byKey(_send)),
-          isNot(isA<FilledButton>()),
+          tester.widget<ShunButton>(find.byKey(_send)).kind,
+          isNot(ShunButtonKind.filled),
           reason: '会执行的动作不长成默认按钮',
         );
 
@@ -109,7 +114,10 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('App 保证不了'), findsOneWidget);
-        expect(tester.widget(find.byKey(_send)), isA<FilledButton>());
+        expect(
+          tester.widget<ShunButton>(find.byKey(_send)).kind,
+          ShunButtonKind.filled,
+        );
 
         await page.tap(find.byKey(_send));
         expect(page.sent['first'], ['\x1b[200~echo 1\necho 2\x1b[201~']);
@@ -158,10 +166,11 @@ void main() {
           find.byKey(const ValueKey('terminal-paste-target-problem')),
           findsOneWidget,
         );
-        expect(tester.widget<ButtonStyleButton>(find.byKey(_send)).enabled,
-            isFalse);
-        expect(tester.widget<ButtonStyleButton>(find.byKey(_sendEnter)).enabled,
-            isFalse);
+        expect(tester.widget<ShunButton>(find.byKey(_send)).onPressed, isNull);
+        expect(
+          tester.widget<ShunButton>(find.byKey(_sendEnter)).onPressed,
+          isNull,
+        );
 
         final restored = page.restore(page.first);
         await page.settle();
@@ -210,7 +219,8 @@ void main() {
         await tester.longPress(find.byTooltip('粘贴'));
         await page.settle();
         expect(find.byKey(_sheet), findsOneWidget);
-        expect(tester.widget<TextField>(find.byKey(_sheet)).controller!.text,
+        expect(
+            tester.widget<ShunTextField>(find.byKey(_sheet)).controller!.text,
             isEmpty);
         await tester.enterText(
             find.byKey(_sheet), 'for i in 1 2\ndo echo \$i\ndone');
@@ -359,7 +369,11 @@ class _Page {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: Scaffold(body: TerminalScreen()),
+      ),
     ));
     page = _Page(
       tester,
