@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:plugin_api/plugin_api.dart' show hostApiMajor, hostApiMinor;
+import 'package:prism_ui/icons/icons.dart' as glyphs;
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../application/plugins/plugin_discovery.dart';
 import '../../application/plugins/plugin_registry.dart';
@@ -148,18 +149,20 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
           // 排查和给作者的两块大多数人用不上，收起来；点标题展开（docs/dev/ui-text.md）。
           if (discovery != null && discovery.supported) ...[
             const SizedBox(height: 16),
-            _fold(
-              key: const ValueKey('plugin-inspect'),
+            _PluginFold(
+              headerKey: const ValueKey('plugin-inspect'),
               title: '某个应用没出现在这里？',
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: ShunTextField(
                         controller: _inspectPackage,
-                        decoration: InputDecoration(labelText: localized('包名')),
+                        label: '包名',
                       ),
                     ),
+                    const SizedBox(width: 8),
                     ShunButton(
                       kind: ShunButtonKind.text,
                       onPressed: () async {
@@ -171,16 +174,19 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
                     ),
                   ],
                 ),
-                if (_inspectResult != null) LText(_inspectResult!),
+                if (_inspectResult != null) ...[
+                  const SizedBox(height: 8),
+                  LText(_inspectResult!),
+                ],
               ],
             ),
             if (_hostSigners != null) ...[
               const SizedBox(height: 8),
-              _fold(
-                key: const ValueKey('plugin-for-authors'),
+              _PluginFold(
+                headerKey: const ValueKey('plugin-for-authors'),
                 title: '给插件作者',
                 children: _forAuthors(small),
-              )
+              ),
             ],
           ],
           if (_events.isNotEmpty) ...[
@@ -204,25 +210,6 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
         '${localized('随 App 提供、不能停用：')}$builtinNames',
         localized('插件由你自己安装和卸载；本 App 不下载、不安装任何插件。装上、更新、卸载后这里会自动重新核对。'),
       ].join('\n\n');
-
-  Widget _fold({
-    required Key key,
-    required String title,
-    required List<Widget> children,
-  }) =>
-      ExpansionTile(
-        key: key,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        expandedAlignment: Alignment.centerLeft,
-        shape: prism.AppShape.md,
-        collapsedShape: prism.AppShape.md,
-        backgroundColor: Theme.of(context).cardColor,
-        collapsedBackgroundColor: Theme.of(context).cardColor,
-        title: LText(title),
-        children: children,
-      );
 
   /// 插件作者要的两样：插件里写信任哪张宿主证书、宿主是哪个插件 API 版本（X12）。
   List<Widget> _forAuthors(TextStyle? small) {
@@ -266,9 +253,84 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
         ],
       ),
       chevron: true,
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PluginDetailScreen(packageName: package),
-      )),
+      onTap: () => pushShunPage<void>(
+        context,
+        (_) => PluginDetailScreen(packageName: package),
+      ),
+    );
+  }
+}
+
+class _PluginFold extends StatefulWidget {
+  const _PluginFold({
+    required this.headerKey,
+    required this.title,
+    required this.children,
+  });
+
+  final Key headerKey;
+  final String title;
+  final List<Widget> children;
+
+  @override
+  State<_PluginFold> createState() => _PluginFoldState();
+}
+
+class _PluginFoldState extends State<_PluginFold> {
+  var _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = prism.Theme.of(context).colorScheme;
+    return ShunSectionItem(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              expanded: _expanded,
+              child: InkWell(
+                key: widget.headerKey,
+                borderRadius: prism.AppRadius.md,
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      Expanded(child: LText(widget.title)),
+                      ExcludeSemantics(
+                        child: AnimatedRotation(
+                          turns: _expanded ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: glyphs.GlyphIcon(
+                            glyphs.Glyphs.chevronDown,
+                            size: 18,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: widget.children,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

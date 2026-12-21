@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
-import 'package:shun/presentation/localization/localized_widgets.dart';
+import 'package:flutter/widgets.dart';
 
-import 'management_style.dart';
+import '../ui/controls.dart';
 
 class ManagementFilterChip extends StatelessWidget {
   const ManagementFilterChip({
@@ -17,18 +15,9 @@ class ManagementFilterChip extends StatelessWidget {
   final VoidCallback onSelected;
 
   @override
-  Widget build(BuildContext context) => ChoiceChip(
-        label: LText(label),
+  Widget build(BuildContext context) => ShunFilterChip(
+        label: label,
         selected: selected,
-        shape: prism.AppShape.full,
-        side: BorderSide.none,
-        backgroundColor: managementFill(context),
-        selectedColor: Theme.of(context).colorScheme.primaryContainer,
-        labelStyle: TextStyle(
-            color: selected
-                ? Theme.of(context).colorScheme.onPrimaryContainer
-                : Theme.of(context).colorScheme.onSurfaceVariant),
-        showCheckmark: false,
-        onSelected: (_) => onSelected(),
+        onPressed: onSelected,
       );
 }

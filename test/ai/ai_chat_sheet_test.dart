@@ -78,12 +78,12 @@ void main() {
     await tester.tap(find.text('预览 / 编辑发送内容'));
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('ai-terminal-preview'));
-    final value = tester.widget<TextField>(field).controller!.text;
+    final value = tester.widget<ShunTextField>(field).controller!.text;
     expect(value, contains('terminal-output'));
     expect(value, isNot(contains('secret123')));
     final dialogText = tester
         .widgetList<Text>(find.descendant(
-            of: find.byType(AlertDialog), matching: find.byType(Text)))
+            of: find.byType(ShunAlertDialog), matching: find.byType(Text)))
         .map((w) => w.data ?? '')
         .join('\n');
     for (final hidden in [
@@ -221,7 +221,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ai-command-execute')));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.text('执行')));
+        of: find.byType(ShunAlertDialog), matching: find.text('执行')));
     await tester.pumpAndSettle();
     expect(commands, [('pwd', true)]);
     expect(requests, 0);

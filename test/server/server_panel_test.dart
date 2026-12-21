@@ -3,19 +3,20 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
+import 'package:shun/presentation/server/management_style.dart';
 import 'package:shun/presentation/server/process_manager_panel.dart';
 import 'package:shun/presentation/server/server_overview_panel.dart';
 import 'package:shun/presentation/server/server_panel_sheet.dart';
 import 'package:shun/presentation/server/service_manager_panel.dart';
 import 'package:shun/presentation/server/tmux_manager_panel.dart';
 
-// R68 / MON01：性能监控和系统管理合成一个面板。这里用的是断开的标签：不碰网络，只看面板怎么排、怎么切。
-// 真的 SSH 上每页干活的测试还是原来那些（各 manager panel 的测试），面板本身没改。
+import '../support/prism_test_host.dart';
 
 void main() {
   ActiveTerminalSession tab() => ActiveTerminalSession(
@@ -43,7 +44,6 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    // 同 terminal_connection_banner_test：让 flterm 的空闲任务不等动画。
     final strategy = tester.binding.schedulingStrategy;
     tester.binding.schedulingStrategy =
         ({required int priority, required SchedulerBinding scheduler}) => true;
@@ -53,6 +53,8 @@ void main() {
         vaultRepositoryProvider.overrideWithValue(repository),
       ],
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(
           body: ServerPanelSheet(
             session: tab(),
@@ -67,9 +69,14 @@ void main() {
     await tester.pump();
   }
 
-  /// 面板里 tab 在屏幕上从左到右的文字。
   List<String> tabTitles(WidgetTester tester) => [
-        for (final tab in tester.widgetList<Tab>(find.byType(Tab))) tab.text!,
+        for (final chip in tester.widgetList<prism.Chip>(
+          find.descendant(
+            of: find.byKey(const ValueKey('server-panel-tabs')),
+            matching: find.byType(prism.Chip),
+          ),
+        ))
+          chip.label,
       ];
 
   Future<void> settlePage(WidgetTester tester) async {
@@ -82,10 +89,17 @@ void main() {
     await open(tester);
     expect(tabTitles(tester), ['概览', '进程', 'tmux', 'Docker', '服务', 'Caddy']);
     expect(find.byType(ServerOverviewPanel), findsOneWidget);
-    final bar = tester.widget<TabBar>(
-      find.byKey(const ValueKey('server-panel-tabs')),
+    final strip = find.byKey(const ValueKey('server-panel-tabs'));
+    expect(tester.widget<ManagementTabStrip>(strip).labels,
+        ['概览', '进程', 'tmux', 'Docker', '服务', 'Caddy']);
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.descendant(
+        of: strip,
+        matching: find.byType(SingleChildScrollView),
+      ),
     );
-    expect(bar.isScrollable, isTrue, reason: 'tab 多了 tab 条自己能滑');
+    expect(scroll.scrollDirection, Axis.horizontal,
+        reason: 'tab 多了 tab 条自己能横向滑');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -107,9 +121,7 @@ void main() {
     expect(find.byType(TmuxManagerPanel), findsOneWidget);
     expect(refresh, findsNothing);
 
-    // 往左滑到下一页 Docker，再滑到服务。
-    // Docker 页里还有一层 tab：它只能点，不抢横滑，不然滑到 Docker 就滑不走了。
-    final pages = find.byType(TabBarView).first;
+    final pages = find.byKey(const ValueKey('server-panel-pages'));
     final size = tester.getSize(pages);
     for (var i = 0; i < 2; i++) {
       await tester.drag(pages, Offset(-size.width * .8, 0));
@@ -117,7 +129,6 @@ void main() {
     }
     expect(find.byType(ServiceManagerPanel), findsOneWidget);
 
-    // 滑回去一直到概览，刷新键回来。
     for (var i = 0; i < 4; i++) {
       await tester.drag(pages, Offset(size.width * .8, 0));
       await settlePage(tester);
@@ -154,7 +165,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // R91 / UIM13：迁到 Prism 后断线时每个管理页还是写明原因、整页变淡点不动，没有 Material Card。
   for (final name in ['进程', 'tmux', 'Docker', '服务', 'Caddy']) {
     testWidgets('R91 断开时「$name」页：写明断开、变淡、点不动', (tester) async {
       await open(tester);
@@ -180,7 +190,6 @@ void main() {
     });
   }
 
-  // 断了才点开的页：不会再读，转圈就是骗人。真 SSH 上断线后才看到（MON01）。
   for (final name in ['进程', 'tmux', 'Docker', '服务', 'Caddy']) {
     testWidgets('断开后才打开「$name」页：不一直转', (tester) async {
       await open(tester);

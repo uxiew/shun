@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+
 import '../../domain/vault/remote_entry.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
 
 Future<String?> remoteEntryName(BuildContext context, {String? initial}) =>
-    showDialog<String>(context: context, builder: (_) => _NameDialog(initial));
+    showShunDialog<String>(
+        context: context, builder: (_) => _NameDialog(initial));
 
 class _NameDialog extends StatefulWidget {
   const _NameDialog(this.initial);
@@ -23,19 +26,21 @@ class _NameDialogState extends State<_NameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: LText(widget.initial == null ? '新建远控连接' : '重命名'),
+  Widget build(BuildContext context) => ShunAlertDialog(
+        hasFields: true,
+        title: widget.initial == null ? '新建远控连接' : '重命名',
         content: Form(
-            key: _form,
-            child: TextFormField(
-              key: const ValueKey('remote-entry-name'),
-              controller: _text,
-              autofocus: true,
-              maxLength: 200,
-              decoration: LInputDecoration(labelText: '名称'),
-              validator: (value) =>
-                  value?.trim().isNotEmpty == true ? null : localized('请填写名称'),
-            )),
+          key: _form,
+          child: ShunTextFormField(
+            key: const ValueKey('remote-entry-name'),
+            controller: _text,
+            autofocus: true,
+            maxLength: 200,
+            label: '名称',
+            validator: (value) =>
+                value?.trim().isNotEmpty == true ? null : localized('请填写名称'),
+          ),
+        ),
         actions: [
           ShunButton(
               kind: ShunButtonKind.text,
@@ -80,10 +85,11 @@ class _RemoteEntryActionsState extends State<RemoteEntryActions> {
         );
         if (name != null && mounted) await widget.rename(name);
       } else {
-        final yes = await showDialog<bool>(
+        final yes = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const LText('删除远控连接？'),
+          builder: (context) => ShunAlertDialog(
+            title: '删除远控连接？',
+            destructive: true,
             content: const LText(
               '只删除本机条目和绑定，并作废它的待回调；不影响 SSH、其他远控连接或外部 App。',
             ),
@@ -117,13 +123,23 @@ class _RemoteEntryActionsState extends State<RemoteEntryActions> {
   }
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-        key: const ValueKey('remote-entry-actions'),
-        enabled: !_busy,
-        onSelected: _act,
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'rename', child: LText('重命名')),
-          PopupMenuItem(value: 'delete', child: LText('删除远控连接')),
+  Widget build(BuildContext context) => ShunPopupMenuButton(
+        targetBuilder: (open) => ShunBarButton(
+          key: const ValueKey('remote-entry-actions'),
+          tooltip: localizedOf(context, '更多'),
+          onPressed: _busy ? null : open,
+          icon: Icons.more_vert,
+        ),
+        items: [
+          prism.PopupMenuItem(
+            label: localizedOf(context, '重命名'),
+            onPressed: () => _act('rename'),
+          ),
+          prism.PopupMenuItem(
+            label: localizedOf(context, '删除远控连接'),
+            danger: true,
+            onPressed: () => _act('delete'),
+          ),
         ],
       );
 }

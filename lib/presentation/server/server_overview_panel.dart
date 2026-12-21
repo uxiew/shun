@@ -227,7 +227,9 @@ class _ServerOverviewPanelState extends State<ServerOverviewPanel> {
                 ),
                 const SizedBox(height: 10),
                 ManagementCard(
-                  child: ListTile(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: ManagementDetailRow(
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     leading: const Icon(Icons.timeline),
                     title: const LText('系统负载（1 / 5 / 15 分钟）'),
                     subtitle: LText(value.loadAverage

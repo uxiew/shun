@@ -4,6 +4,9 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/ai/ai_markdown.dart';
+import 'package:shun/presentation/ui/components.dart';
+
+import '../support/prism_test_host.dart';
 
 void main() {
   testWidgets('inline code has rounded fill and wraps in narrow lists',
@@ -132,6 +135,8 @@ void main() {
   testWidgets('remote images stay local and unsafe links are ignored',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(
             body: AiMarkdown(
                 '![private image](https://example.invalid/tracker.png)\n\n[unsafe](javascript:alert(1))'))));
@@ -141,7 +146,7 @@ void main() {
     final markdown = tester.widget<MarkdownBody>(find.byType(MarkdownBody));
     markdown.onTapLink!('unsafe', 'javascript:alert(1)', '');
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ShunAlertDialog), findsNothing);
     markdown.onTapLink!('safe', 'https://example.org/docs', '');
     await tester.pumpAndSettle();
     expect(find.text('https://example.org/docs'), findsOneWidget);

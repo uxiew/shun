@@ -376,16 +376,15 @@ class _PluginSessionTestScreenState
               ),
             ),
             ShunSectionItem(
-                child: Column(children: [
-              Row(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: ShunTextField(
                       key: const ValueKey('session-test-input'),
                       controller: _input,
                       enabled: _running,
-                      decoration:
-                          InputDecoration(labelText: localized('发给插件的一行')),
+                      label: '发给插件的一行',
                       onSubmitted: (_) => _send(),
                     ),
                   ),
@@ -397,15 +396,12 @@ class _PluginSessionTestScreenState
                   ),
                 ],
               ),
-              Material(
-                  type: MaterialType.transparency,
-                  child: CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _appendCr,
-                    onChanged: (v) => setState(() => _appendCr = v ?? true),
-                    title: const LText(r'末尾加回车（\r，和终端里按回车一样）'),
-                  )),
-            ]))
+            ),
+            ShunCheckRow(
+              title: r'末尾加回车（\r，和终端里按回车一样）',
+              value: _appendCr,
+              onChanged: (v) => setState(() => _appendCr = v),
+            ),
           ]),
         ],
       ),

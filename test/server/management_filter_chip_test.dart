@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/server/management_filter_chip.dart';
+
+import '../support/prism_test_host.dart';
 
 void main() {
   testWidgets('选中的管理筛选标签仅使用颜色且不显示勾号', (tester) async {
@@ -8,6 +11,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(
           body: ManagementFilterChip(
             label: '全部',
@@ -18,11 +23,11 @@ void main() {
       ),
     );
 
-    final chip = tester.widget<ChoiceChip>(find.byType(ChoiceChip));
+    final chip = tester.widget<prism.Chip>(find.byType(prism.Chip));
     expect(chip.selected, isTrue);
-    expect(chip.showCheckmark, isFalse);
+    expect(find.byIcon(Icons.check), findsNothing);
 
-    await tester.tap(find.byType(ChoiceChip));
+    await tester.tap(find.byType(prism.Chip));
     expect(tapped, isTrue);
   });
 }

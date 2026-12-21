@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
+import '../../infrastructure/ai/ai_service.dart';
+import '../../infrastructure/ai/ai_workspace.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
 import '../ui/empty_state.dart';
 import '../ui/form_gap.dart';
 import '../ui/hint.dart';
 import '../ui/secret_content.dart';
-
-import '../../infrastructure/ai/ai_service.dart';
-import '../../infrastructure/ai/ai_workspace.dart';
 
 class AiProvidersPage extends StatefulWidget {
   const AiProvidersPage({super.key, required this.workspace});
@@ -54,27 +54,34 @@ class _AiProvidersPageState extends State<AiProvidersPage> {
   }
 
   Future<void> _edit([AiProviderProfile? profile]) async {
-    final result = await Navigator.of(context).push<AiProviderProfile>(
-        MaterialPageRoute(builder: (_) => _ProviderEditor(profile: profile)));
+    final result = await pushShunPage<AiProviderProfile>(
+      context,
+      (_) => _ProviderEditor(profile: profile),
+    );
     if (result == null || !mounted) return;
     await _save([..._profiles!.where((p) => p.id != result.id), result]);
   }
 
   Future<void> _delete(AiProviderProfile profile) async {
-    final confirm = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-                title: const LText('删除服务商？'),
-                content: Text(profile.name),
-                actions: [
-                  ShunButton(
-                      kind: ShunButtonKind.text,
-                      onPressed: () => Navigator.pop(context, false),
-                      label: '取消'),
-                  ShunButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      label: '删除')
-                ]));
+    final confirm = await showShunDialog<bool>(
+      context: context,
+      builder: (context) => ShunAlertDialog(
+        title: '删除服务商？',
+        destructive: true,
+        content: Text(profile.name),
+        actions: [
+          ShunButton(
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context, false),
+            label: '取消',
+          ),
+          ShunButton(
+            onPressed: () => Navigator.pop(context, true),
+            label: '删除',
+          ),
+        ],
+      ),
+    );
     if (confirm == true && mounted) {
       await _save(_profiles!.where((p) => p.id != profile.id).toList());
     }
@@ -223,24 +230,23 @@ class _ProviderEditorState extends State<_ProviderEditor> {
         ShunSection(children: [
           ShunSectionItem(
               child: Column(children: [
-            TextField(
-                key: const ValueKey('provider-name'),
-                controller: _name,
-                decoration: LInputDecoration(labelText: '名称')),
+            ShunTextField(
+              key: const ValueKey('provider-name'),
+              controller: _name,
+              label: '名称',
+            ),
             const FormGap(),
-            TextField(
-                key: const ValueKey('provider-endpoint'),
-                controller: _endpoint,
-                decoration: LInputDecoration(labelText: 'API 地址（通常以 /v1 结尾）')),
+            ShunTextField(
+              key: const ValueKey('provider-endpoint'),
+              controller: _endpoint,
+              label: 'API 地址（通常以 /v1 结尾）',
+            ),
             const FormGap(),
-            TextField(
-                key: const ValueKey('provider-key'),
-                controller: _key,
-                obscureText: true,
-                enableIMEPersonalizedLearning: false,
-                enableSuggestions: false,
-                autocorrect: false,
-                decoration: LInputDecoration(labelText: 'API Key（无鉴权接口可留空）')),
+            ShunSecretField(
+              key: const ValueKey('provider-key'),
+              controller: _key,
+              label: 'API Key（无鉴权接口可留空）',
+            ),
           ]))
         ]),
         const SizedBox(height: 20),
@@ -249,13 +255,14 @@ class _ProviderEditorState extends State<_ProviderEditor> {
             onPressed: _busy ? null : _fetch,
             label: _busy ? '正在拉取…' : '自动拉取模型'),
         const SizedBox(height: 24),
-        TextField(
-            key: const ValueKey('provider-models'),
-            controller: _models,
-            minLines: 1,
-            maxLines: null,
-            keyboardType: TextInputType.multiline,
-            decoration: LInputDecoration(labelText: '模型列表（每行一个）')),
+        ShunTextField(
+          key: const ValueKey('provider-models'),
+          controller: _models,
+          minLines: 1,
+          maxLines: null,
+          keyboardType: TextInputType.multiline,
+          label: '模型列表（每行一个）',
+        ),
         const SizedBox(height: 20),
         ShunSection(children: [
           ShunSwitchRow(

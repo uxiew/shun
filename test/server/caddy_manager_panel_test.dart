@@ -4,8 +4,11 @@ import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/system_management.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/ssh/system_management_service.dart';
-import 'package:shun/presentation/server/caddy_manager_panel.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
+import 'package:shun/presentation/server/caddy_manager_panel.dart';
+import 'package:shun/presentation/ui/components.dart';
+
+import '../support/prism_test_host.dart';
 
 void main() {
   ActiveTerminalSession session() => ActiveTerminalSession(
@@ -26,6 +29,8 @@ void main() {
     addTearDown(active.close);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(
           body: CaddyManagerPanel(
             session: active,
@@ -37,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(caddyNotFoundMessage), findsOneWidget);
-    final add = tester.widget<IconButton>(
+    final add = tester.widget<ShunBarButton>(
       find.byKey(const ValueKey('caddy-add')),
     );
     expect(add.onPressed, isNull);
@@ -52,6 +57,8 @@ void main() {
     final service = _FakeCaddyService(installed: true);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(
           body: CaddyManagerPanel(session: active, service: service),
         ),
@@ -83,7 +90,7 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.byTooltip('更多'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);
     await tester.pumpAndSettle();

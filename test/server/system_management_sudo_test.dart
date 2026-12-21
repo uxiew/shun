@@ -7,6 +7,8 @@ import 'package:shun/infrastructure/ssh/system_management_service.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/presentation/server/sudo_prompt.dart';
 
+import '../support/prism_test_host.dart';
+
 /// 按命令开头给结果的假服务器：记下每条发出去的命令和 stdin。
 class _FakeServer {
   final sent = <(String, String?)>[];
@@ -137,6 +139,8 @@ void main() {
   Future<BuildContext> pumpContext(WidgetTester tester) async {
     late BuildContext captured;
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: prismTestDelegates,
+      builder: prismTestBuilder,
       home: Builder(builder: (context) {
         captured = context;
         return const SizedBox();

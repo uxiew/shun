@@ -282,7 +282,7 @@ class _AiCliToolsSheetState extends ConsumerState<AiCliToolsSheet> {
   }
 
   Future<void> _settings() async {
-    final request = await showDialog<AiCliScanRequest>(
+    final request = await showShunDialog<AiCliScanRequest>(
         context: context,
         builder: (_) => _DiscoverySettings(initial: _request));
     if (request == null || !mounted) return;
@@ -309,49 +309,57 @@ class _AiCliToolsSheetState extends ConsumerState<AiCliToolsSheet> {
     if (_scannedPlan == null || _launching || _result == null) return;
     var directory = '~/';
     var useTmux = false;
-    final chosen = await showDialog<({String directory, bool useTmux})>(
+    final chosen = await showShunDialog<({String directory, bool useTmux})>(
       context: context,
       builder: (context) => StatefulBuilder(
-          builder: (context, updateDialog) => AlertDialog(
-                title: const LText('新建 AI 工具终端'),
-                content: SingleChildScrollView(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  LText('${installation.name} · ${installation.path}'),
-                  const FormGap(),
-                  TextFormField(
-                    key: const ValueKey('ai-cli-project-directory'),
-                    initialValue: directory,
-                    onChanged: (value) => directory = value,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: '项目目录',
-                      hintText: '~/project 或 /绝对路径',
+        builder: (context, updateDialog) => ShunAlertDialog(
+          hasFields: true,
+          title: '新建 AI 工具终端',
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LText('${installation.name} · ${installation.path}'),
+                const FormGap(),
+                ShunTextFormField(
+                  key: const ValueKey('ai-cli-project-directory'),
+                  initialValue: directory,
+                  onChanged: (value) => directory = value,
+                  autofocus: true,
+                  label: '项目目录',
+                  hintText: '~/project 或 /绝对路径',
+                ),
+                const SizedBox(height: 10),
+                const LText('会在新终端启动；普通 SSH 连接断开时工具可能结束。不会把命令发到现有终端。'),
+                ShunSection(
+                  children: [
+                    ShunCheckRow(
+                      value: useTmux,
+                      onChanged: (value) => updateDialog(() => useTmux = value),
+                      title: '保留在专属 tmux 会话',
+                      subtitle: '远端需有 tmux；断线后可核对原窗格再返回',
                     ),
-                  ),
-                  const LText('会在新终端启动；普通 SSH 连接断开时工具可能结束。不会把命令发到现有终端。'),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: useTmux,
-                    onChanged: (value) =>
-                        updateDialog(() => useTmux = value ?? false),
-                    title: const LText('保留在专属 tmux 会话'),
-                    subtitle: const LText('远端需有 tmux；断线后可核对原窗格再返回'),
-                  ),
-                ])),
-                actions: [
-                  ShunButton(
-                    kind: ShunButtonKind.text,
-                    onPressed: () => Navigator.pop(context),
-                    label: '取消',
-                  ),
-                  ShunButton(
-                    key: const ValueKey('ai-cli-confirm-launch'),
-                    onPressed: () => Navigator.pop(
-                        context, (directory: directory, useTmux: useTmux)),
-                    label: '新建终端',
-                  ),
-                ],
-              )),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            ShunButton(
+              kind: ShunButtonKind.text,
+              onPressed: () => Navigator.pop(context),
+              label: '取消',
+            ),
+            ShunButton(
+              key: const ValueKey('ai-cli-confirm-launch'),
+              onPressed: () => Navigator.pop(
+                  context, (directory: directory, useTmux: useTmux)),
+              label: '新建终端',
+            ),
+          ],
+        ),
+      ),
     );
     if (chosen == null || !mounted) return;
     final nativeId =
@@ -1032,45 +1040,54 @@ class _DiscoverySettingsState extends State<_DiscoverySettings> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const LText('补充检测范围'),
-        content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => ShunAlertDialog(
+        hasFields: true,
+        title: '补充检测范围',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               const LText('设置只保存在本机，按主机和 SSH 用户分开。每项最多 16 条；保存空白可清除补充项。'),
               const FormGap(),
-              TextField(
-                  key: const ValueKey('ai-cli-directories'),
-                  controller: _directories,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                      labelText: '补充目录（每行一个）',
-                      hintText: '~/.nvm/versions/node/v22/bin')),
+              ShunTextField(
+                key: const ValueKey('ai-cli-directories'),
+                controller: _directories,
+                minLines: 2,
+                maxLines: 4,
+                label: '补充目录（每行一个）',
+                hintText: '~/.nvm/versions/node/v22/bin',
+              ),
               const FormGap(),
-              TextField(
-                  key: const ValueKey('ai-cli-custom'),
-                  controller: _custom,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                      labelText: '自定义工具（名称 | 路径）',
-                      hintText: 'Aider | ~/.local/bin/aider')),
-              if (_error != null)
-                LText(_error!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
-            ]))),
+              ShunTextField(
+                key: const ValueKey('ai-cli-custom'),
+                controller: _custom,
+                minLines: 2,
+                maxLines: 4,
+                label: '自定义工具（名称 | 路径）',
+                hintText: 'Aider | ~/.local/bin/aider',
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                LText(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
         actions: [
           ShunButton(
-              kind: ShunButtonKind.text,
-              onPressed: () => Navigator.pop(context),
-              label: '取消'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context),
+            label: '取消',
+          ),
           ShunButton(
-              key: const ValueKey('ai-cli-save-settings'),
-              onPressed: _save,
-              label: '保存并检测')
+            key: const ValueKey('ai-cli-save-settings'),
+            onPressed: _save,
+            label: '保存并检测',
+          ),
         ],
       );
 }

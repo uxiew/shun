@@ -93,10 +93,10 @@ class _RustDeskHostScreenState extends ConsumerState<RustDeskHostScreen> {
       await _run(() => _rd.launch(widget.hostId));
     } on RustDeskRouteNeedsConfirmation {
       if (!mounted) return;
-      final go = await showDialog<bool>(
+      final go = await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const LText('RustDesk 不走这台主机的代理或跳板'),
+        builder: (context) => ShunAlertDialog(
+          title: 'RustDesk 不走这台主机的代理或跳板',
           content: const LText(
             '这台主机的 SSH 经代理或跳板连接。RustDesk 用它自己配置的 ID 服务器和中继，不会经过这些设置。如果你要求远控也必须走同一条路线，RustDesk 做不到，请取消。',
           ),
@@ -122,10 +122,11 @@ class _RustDeskHostScreenState extends ConsumerState<RustDeskHostScreen> {
   }
 
   Future<void> _delete(RustDeskLink link) async {
-    final ok = await showDialog<bool>(
+    final ok = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const LText('删除这条连接的 RustDesk ID？'),
+      builder: (context) => ShunAlertDialog(
+        title: '删除这条连接的 RustDesk ID？',
+        destructive: true,
         content: const LText('只删本 App 里的这条关联，RustDesk 里的设备、密码和服务器设置不受影响。'),
         actions: [
           ShunButton(
@@ -195,19 +196,13 @@ class _RustDeskHostScreenState extends ConsumerState<RustDeskHostScreen> {
                     ),
                     if (editing) ...[
                       const SizedBox(height: 4),
-                      TextField(
+                      ShunTextField(
                         key: const ValueKey('rd-id-field'),
                         controller: _id,
-                        autocorrect: false,
-                        enableSuggestions: false,
                         maxLength: RustDeskPeerId.maxInputLength,
-                        decoration: InputDecoration(
-                          labelText: 'RustDesk ID',
-                          hintText: '123 456 789',
-                          errorText: _idError,
-                          errorMaxLines: 4,
-                          counterText: '',
-                        ),
+                        label: 'RustDesk ID',
+                        hintText: '123 456 789',
+                        errorText: _idError,
                         onSubmitted: (_) => _save(),
                       ),
                       const SizedBox(height: 8),
@@ -377,10 +372,9 @@ class _RustDeskSettingsScreenState
                 RemoteEntryTile(
                   entry: entry,
                   provider: 'RustDesk',
-                  onOpen: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RustDeskHostScreen(hostId: entry.id),
-                    ),
+                  onOpen: () => pushShunPage<void>(
+                    context,
+                    (_) => RustDeskHostScreen(hostId: entry.id),
                   ),
                 ),
             ]),
@@ -423,10 +417,10 @@ class RustDeskAppStatusCard extends ConsumerWidget {
 
     /// 改用别的包名是把 RustDesk ID 交给一个本 App 不认识的 App：先让用户对着包名和证书确认一次。
     Future<void> trustOther(RustDeskClient other) async {
-      final ok = await showDialog<bool>(
+      final ok = await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const LText('信任这个 App、改用它来远控？'),
+        builder: (context) => ShunAlertDialog(
+          title: '信任这个 App、改用它来远控？',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

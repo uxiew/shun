@@ -15,6 +15,7 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/ai_cli_preferences.dart';
 import 'package:shun/infrastructure/storage/ai_cli_recent_work.dart';
 import 'package:shun/presentation/ai/ai_cli_tools_sheet.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/terminal/terminal_special_keys.dart';
 
 import '../support/test_terminal.dart';
@@ -335,8 +336,8 @@ void main() {
         find.byKey(const ValueKey('ai-cli-project-directory')), findsOneWidget);
     await tester.tap(find.text('保留在专属 tmux 会话'));
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-        isTrue);
+    expect(
+        tester.widget<ShunCheckRow>(find.byType(ShunCheckRow)).value, isTrue);
     await tester.tap(find.text('取消').last);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

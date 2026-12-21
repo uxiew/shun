@@ -4,11 +4,11 @@ import 'package:shun/presentation/localization/localized_widgets.dart';
 import '../../domain/models/system_management.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/ssh/system_management_service.dart';
+import '../ui/components.dart';
+import 'management_card.dart';
 import 'management_filter_chip.dart';
 import 'management_style.dart';
 import 'sudo_prompt.dart';
-import '../ui/components.dart';
-import 'management_card.dart';
 
 enum _ServiceFilter { all, running, stopped, failed }
 
@@ -100,35 +100,40 @@ class _ServiceManagerPanelState extends State<ServiceManagerPanel> {
           title: '停止服务？',
           message: '${service.name}\n停的是 sshd 这类登录要用的服务时，可能就连不回这台服务器了。',
           action: '停止',
+          destructive: true,
         ),
       RemoteServiceAction.restart => (
           title: '重启服务？',
           message: '${service.name}\n期间服务中断；重启 sshd 或网络服务时，当前连接可能会断。',
           action: '重启',
+          destructive: false,
         ),
       RemoteServiceAction.disable => (
           title: '关闭开机自启？',
           message: '${service.name}\n下次开机不会自动启动。',
           action: '关闭开机自启',
+          destructive: false,
         ),
       RemoteServiceAction.start || RemoteServiceAction.enable => null,
     };
     if (confirmation != null) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_outlined),
-          title: LText(confirmation.title),
+        builder: (context) => ShunAlertDialog(
+          title: confirmation.title,
+          destructive: confirmation.destructive,
           content: LText(confirmation.message),
           actions: [
             ShunButton(
-                kind: ShunButtonKind.text,
-                onPressed: () => Navigator.pop(context, false),
-                label: '取消'),
+              kind: ShunButtonKind.text,
+              onPressed: () => Navigator.pop(context, false),
+              label: '取消',
+            ),
             ShunButton(
-                kind: ShunButtonKind.filled,
-                onPressed: () => Navigator.pop(context, true),
-                label: confirmation.action),
+              kind: ShunButtonKind.filled,
+              onPressed: () => Navigator.pop(context, true),
+              label: confirmation.action,
+            ),
           ],
         ),
       );
@@ -166,18 +171,16 @@ class _ServiceManagerPanelState extends State<ServiceManagerPanel> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-          child: TextField(
+          child: ShunTextField(
             key: const ValueKey('service-search'),
             controller: _search,
-            decoration: ManagementFieldDecoration(
-              context,
-              hintText: '搜索服务名称或描述',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                tooltip: localized('刷新'),
-                onPressed: _loading ? null : _refresh,
-                icon: const Icon(Icons.refresh),
-              ),
+            isDense: true,
+            hintText: '搜索服务名称或描述',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: ShunBarButton(
+              tooltip: localized('刷新'),
+              onPressed: _loading ? null : _refresh,
+              icon: Icons.refresh,
             ),
           ),
         ),
@@ -268,7 +271,7 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ManagementCard(
-        child: ExpansionTile(
+        child: ManagementExpandableTile(
           leading: _ServiceStateIcon(state: service.state),
           title: LText(
             service.name,

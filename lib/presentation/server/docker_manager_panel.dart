@@ -4,13 +4,14 @@ import 'package:shun/presentation/localization/localized_widgets.dart';
 import '../../domain/models/system_management.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/ssh/system_management_service.dart';
+import '../ui/choice_segments.dart';
+import '../ui/components.dart';
 import 'docker_compose_panel.dart';
 import 'docker_image_badge.dart';
+import 'management_card.dart';
 import 'management_filter_chip.dart';
 import 'management_style.dart';
 import 'sudo_prompt.dart';
-import '../ui/components.dart';
-import 'management_card.dart';
 
 enum _ContainerFilter { all, running, stopped, paused }
 
@@ -32,9 +33,8 @@ class DockerManagerPanel extends StatefulWidget {
   State<DockerManagerPanel> createState() => _DockerManagerPanelState();
 }
 
-class _DockerManagerPanelState extends State<DockerManagerPanel>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _DockerManagerPanelState extends State<DockerManagerPanel> {
+  var _subTab = 0;
   final _containerSearch = TextEditingController();
   final _imageSearch = TextEditingController();
   List<DockerContainerInfo> _containers = const [];
@@ -47,7 +47,6 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
     _containerSearch.addListener(_rebuild);
     _imageSearch.addListener(_rebuild);
     _refresh();
@@ -55,7 +54,6 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
 
   @override
   void dispose() {
-    _tabs.dispose();
     _containerSearch
       ..removeListener(_rebuild)
       ..dispose();
@@ -141,26 +139,31 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
           title: '强制停止容器？',
           message: '${container.name} 将立即被 kill。',
           action: '强杀',
+          destructive: true,
         ),
       DockerContainerAction.remove => (
           title: '删除容器？',
           message: '${container.name} 将被强制删除，此操作无法撤销。',
           action: '删除',
+          destructive: true,
         ),
       DockerContainerAction.stop => (
           title: '停止容器？',
           message: '${container.name}\n里面的服务会停止。',
           action: '停止',
+          destructive: true,
         ),
       DockerContainerAction.restart => (
           title: '重启容器？',
           message: '${container.name}\n会先停止再启动，期间服务中断。',
           action: '重启',
+          destructive: false,
         ),
       DockerContainerAction.pause => (
           title: '暂停容器？',
           message: '${container.name}\n里面的进程全部冻结，恢复之前不响应。',
           action: '暂停',
+          destructive: false,
         ),
       DockerContainerAction.start || DockerContainerAction.unpause => null,
     };
@@ -169,6 +172,7 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
         confirmation.title,
         confirmation.message,
         confirmation.action,
+        destructive: confirmation.destructive,
       );
       if (!confirmed) return;
     }
@@ -187,6 +191,7 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
       '删除镜像？',
       '${image.name}\n${image.shortId}',
       '删除',
+      destructive: true,
     );
     if (!confirmed) return;
     await _runBusy(
@@ -197,30 +202,29 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
 
   Future<void> _pullImage() async {
     final controller = TextEditingController();
-    final reference = await showDialog<String>(
+    final reference = await showShunDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const LText('拉取镜像'),
-        content: TextField(
+      builder: (context) => ShunAlertDialog(
+        hasFields: true,
+        title: '拉取镜像',
+        content: ShunTextField(
           controller: controller,
           autofocus: true,
-          decoration: ManagementFieldDecoration(
-            context,
-            inDialog: true,
-            labelText: '镜像',
-            hintText: '例如 nginx:latest',
-          ),
+          label: '镜像',
+          hintText: '例如 nginx:latest',
           onSubmitted: (value) => Navigator.pop(context, value),
         ),
         actions: [
           ShunButton(
-              kind: ShunButtonKind.text,
-              onPressed: () => Navigator.pop(context),
-              label: '取消'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context),
+            label: '取消',
+          ),
           ShunButton(
-              kind: ShunButtonKind.filled,
-              onPressed: () => Navigator.pop(context, controller.text),
-              label: '拉取'),
+            kind: ShunButtonKind.filled,
+            onPressed: () => Navigator.pop(context, controller.text),
+            label: '拉取',
+          ),
         ],
       ),
     );
@@ -256,23 +260,26 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
   Future<bool> _confirm(
     String title,
     String message,
-    String action,
-  ) async =>
-      await showDialog<bool>(
+    String action, {
+    bool destructive = false,
+  }) async =>
+      await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_outlined),
-          title: LText(title),
+        builder: (context) => ShunAlertDialog(
+          title: title,
+          destructive: destructive,
           content: LText(message),
           actions: [
             ShunButton(
-                kind: ShunButtonKind.text,
-                onPressed: () => Navigator.pop(context, false),
-                label: '取消'),
+              kind: ShunButtonKind.text,
+              onPressed: () => Navigator.pop(context, false),
+              label: '取消',
+            ),
             ShunButton(
-                kind: ShunButtonKind.filled,
-                onPressed: () => Navigator.pop(context, true),
-                label: action),
+              kind: ShunButtonKind.filled,
+              onPressed: () => Navigator.pop(context, true),
+              label: action,
+            ),
           ],
         ),
       ) ??
@@ -281,56 +288,48 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: ManagementTabStyle(
-                    child: TabBar(
-                  controller: _tabs,
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  indicatorPadding:
-                      const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-                  tabs: [
-                    Tab(text: '容器 (${_containers.length})'),
-                    Tab(text: '镜像 (${_images.length})'),
-                    const Tab(text: 'Compose'),
-                  ],
-                )),
-              ),
-              ShunBarButton(
-                tooltip: localized('刷新 Docker'),
-                onPressed: _loading ? null : _refresh,
-                icon: Icons.refresh,
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 8, 2),
+            child: Row(
+              children: [
+                Expanded(
+                  // 这一层用分段胶囊切换（R68 + R91）：只响应点按，不抢外层服务器面板的左右横滑。
+                  child: ChoiceSegments<int>(
+                    segments: [
+                      ChoiceSegment(0, '容器 (${_containers.length})'),
+                      ChoiceSegment(1, '镜像 (${_images.length})'),
+                      const ChoiceSegment(2, 'Compose'),
+                    ],
+                    selected: _subTab,
+                    onTap: (index) => setState(() => _subTab = index),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                ShunBarButton(
+                  tooltip: localized('刷新 Docker'),
+                  onPressed: _loading ? null : _refresh,
+                  icon: Icons.refresh,
+                ),
+              ],
+            ),
           ),
           if (_loading) const LinearProgressIndicator(minHeight: 2),
           if (_error != null)
-            MaterialBanner(
-              content: LText('Docker 读取失败：$_error'),
-              actions: [
-                ShunButton(
-                    kind: ShunButtonKind.text,
-                    onPressed: _refresh,
-                    label: '重试'),
-              ],
+            ManagementNoticeBanner(
+              message: 'Docker 读取失败：$_error',
+              onRetry: _refresh,
             ),
           Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              // 这一层只能点：外面的性能监控面板也是左右滑的，这里再抢横滑，滑到 Docker 就滑不走了（R68）。
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                _buildContainers(),
-                _buildImages(),
-                DockerComposePanel(
+            child: switch (_subTab) {
+              0 => _buildContainers(),
+              1 => _buildImages(),
+              _ => DockerComposePanel(
                   session: widget.session,
                   service: widget.service,
                   onOpenTerminal: widget.onOpenTerminal,
                   onOpenConfig: widget.onOpenConfig,
                 ),
-              ],
-            ),
+            },
           ),
         ],
       );
@@ -341,14 +340,11 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-          child: TextField(
+          child: ShunTextField(
             controller: _containerSearch,
-            decoration: ManagementFieldDecoration(
-              context,
-              isDense: true,
-              prefixIcon: Icon(Icons.search),
-              hintText: '搜索名称、镜像或容器 ID',
-            ),
+            isDense: true,
+            prefixIcon: const Icon(Icons.search),
+            hintText: '搜索名称、镜像或容器 ID',
           ),
         ),
         Padding(
@@ -414,14 +410,11 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
           child: Row(
             children: [
               Expanded(
-                child: TextField(
+                child: ShunTextField(
                   controller: _imageSearch,
-                  decoration: ManagementFieldDecoration(
-                    context,
-                    isDense: true,
-                    prefixIcon: Icon(Icons.search),
-                    hintText: '搜索镜像名称、ID 或 digest',
-                  ),
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: '搜索镜像名称、ID 或 digest',
                 ),
               ),
               const SizedBox(width: 8),
@@ -443,7 +436,10 @@ class _DockerManagerPanelState extends State<DockerManagerPanel>
                   itemBuilder: (context, index) {
                     final image = values[index];
                     return ManagementCard(
-                      child: ListTile(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: ManagementDetailRow(
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 10),
                         leading: DockerImageBadge(imageName: image.name),
                         title: LText(
                           image.name,
@@ -496,7 +492,7 @@ class _ContainerCard extends StatelessWidget {
   Widget build(BuildContext context) => ManagementCard(
         child: Column(
           children: [
-            ExpansionTile(
+            ManagementExpandableTile(
               leading: DockerImageBadge(imageName: container.image),
               title: LText(
                 container.name,
@@ -517,15 +513,13 @@ class _ContainerCard extends StatelessWidget {
               childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
               children: [
                 if (container.ports.isNotEmpty)
-                  ListTile(
-                    dense: true,
+                  ManagementDetailRow(
                     leading: const Icon(Icons.lan_outlined),
                     title: const LText('端口'),
                     subtitle: LText(container.ports),
                   )
                 else
-                  const ListTile(
-                    dense: true,
+                  const ManagementDetailRow(
                     leading: Icon(Icons.lan_outlined),
                     title: LText('没有公开端口'),
                   ),

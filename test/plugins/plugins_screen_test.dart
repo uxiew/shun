@@ -10,6 +10,7 @@ import 'package:shun/infrastructure/plugins/android_plugin_bridge.dart';
 import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:shun/presentation/plugins/plugin_detail_screen.dart';
 import 'package:shun/presentation/plugins/plugins_screen.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../support/prism_test_host.dart';
 
@@ -199,7 +200,7 @@ void main() {
     await tapKey(tester, 'plugin-approve');
     expect(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(ShunAlertDialog),
         matching: find.text('申请的权限：本会话的输入输出（own-session-input-output）'),
       ),
       findsOneWidget,

@@ -58,11 +58,11 @@ class _UuRemoteListenerState extends ConsumerState<UuRemoteListener> {
           .where((h) => h.id == offer.hostId)
           .firstOrNull;
       final controller = ref.read(uuRemoteProvider.notifier);
-      final ok = await showDialog<bool>(
+      final ok = await showShunDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const LText('UU 远程返回了一台设备'),
+        builder: (context) => ShunAlertDialog(
+          title: 'UU 远程返回了一台设备',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,10 +163,10 @@ class _UuRemoteHostScreenState extends ConsumerState<UuRemoteHostScreen> {
       await _run(() => _uu.launch(widget.hostId, window));
     } on UuRouteNeedsConfirmation {
       if (!mounted) return;
-      final go = await showDialog<bool>(
+      final go = await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const LText('UU 远程不走这台主机的代理或跳板'),
+        builder: (context) => ShunAlertDialog(
+          title: 'UU 远程不走这台主机的代理或跳板',
           content: const LText(
             '这台主机的 SSH 经代理或跳板连接。UU 远程用它自己的网络和账号，不会经过这些设置。'
             '如果你要求远控也必须走同一条路线，UU 做不到，请取消。',
@@ -196,10 +196,11 @@ class _UuRemoteHostScreenState extends ConsumerState<UuRemoteHostScreen> {
   }
 
   Future<void> _delete(UuBinding binding) async {
-    final ok = await showDialog<bool>(
+    final ok = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const LText('删除这条 UU 绑定？'),
+      builder: (context) => ShunAlertDialog(
+        title: '删除这条 UU 绑定？',
+        destructive: true,
         content: const LText('只删本 App 里的这条绑定，UU 远程里的设备不受影响。'),
         actions: [
           ShunButton(
@@ -447,10 +448,9 @@ class _UuRemoteSettingsScreenState
                 RemoteEntryTile(
                   entry: entry,
                   provider: 'UU 远程',
-                  onOpen: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => UuRemoteHostScreen(hostId: entry.id),
-                    ),
+                  onOpen: () => pushShunPage<void>(
+                    context,
+                    (_) => UuRemoteHostScreen(hostId: entry.id),
                   ),
                 ),
             ]),

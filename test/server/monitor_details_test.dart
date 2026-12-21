@@ -9,6 +9,8 @@ import 'package:shun/infrastructure/ssh/sftp_service.dart';
 import 'package:shun/presentation/server/server_overview_panel.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 
+import '../support/prism_test_host.dart';
+
 void main() {
   test('two tabs of one server share storage while changed endpoints do not',
       () async {
@@ -49,6 +51,8 @@ void main() {
     monitor.stop();
     session.monitor = monitor;
     await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Scaffold(body: ServerOverviewPanel(session: session))));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -126,6 +130,8 @@ void main() {
     session.monitor = monitor;
     final dark = ThemeData(brightness: Brightness.dark);
     await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         theme: dark,
         home: Scaffold(body: ServerOverviewPanel(session: session))));
     await tester.pump();

@@ -2,64 +2,92 @@ import 'package:flutter/material.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../localization/localized_widgets.dart';
+import '../ui/components.dart';
 import '../ui/empty_state.dart';
 
 Color managementFill(BuildContext context) => prism.SurfaceContext(context)
     .raisedSurfaceLevel
     .colorOf(prism.Theme.of(context).colorScheme);
 
-class ManagementFieldDecoration extends LInputDecoration {
-  static const _idle =
-      ShapedInputBorder(shape: prism.AppShape.md, borderSide: BorderSide.none);
+/// 服务器面板顶部横向滚动胶囊标签栏（R91）：替代 Material TabBar，既能点选又与下方 PageView 横滑联动。
+class ManagementTabStrip extends StatelessWidget {
+  const ManagementTabStrip({
+    super.key,
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
 
-  ManagementFieldDecoration(
-    BuildContext context, {
-    bool inDialog = false,
-    super.hintText,
-    super.labelText,
-    super.prefixIcon,
-    super.suffixIcon,
-    super.isDense,
-    super.helperText,
-    super.helperMaxLines,
-    super.errorText,
-  }) : super(
-          filled: true,
-          fillColor:
-              inDialog ? _dialogFieldFill(context) : managementFill(context),
-          border: _idle,
-          enabledBorder: _idle,
-          disabledBorder: _idle,
-          focusedBorder: _idle.copyWith(
-            borderSide: BorderSide(
-                color: Theme.of(context).colorScheme.primary, width: 2),
-          ),
-        );
-
-  static Color _dialogFieldFill(BuildContext context) {
-    final colors = prism.Theme.of(context).colorScheme;
-    return prism.SurfaceLevel.floatingOf(colors).next.colorOf(colors);
-  }
-}
-
-class ManagementTabStyle extends StatelessWidget {
-  const ManagementTabStyle({super.key, required this.child});
-  final TabBar child;
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
 
   @override
-  Widget build(BuildContext context) => TabBarTheme(
-        data: TabBarTheme.of(context).copyWith(
-          dividerHeight: 0,
-          indicatorSize: TabBarIndicatorSize.tab,
-          indicator: ShapeDecoration(
-            shape: prism.AppShape.full,
-            color: managementFill(context),
-          ),
-          labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              Padding(
+                padding: EdgeInsets.only(right: i == labels.length - 1 ? 0 : 6),
+                child: ShunFilterChip(
+                  label: labels[i],
+                  selected: i == selectedIndex,
+                  onPressed: () => onSelected(i),
+                ),
+              ),
+          ],
         ),
-        child: child,
       );
+}
+
+/// 管理子页顶部异常/状态提示条（R91）：替代生硬的 MaterialBanner。
+class ManagementNoticeBanner extends StatelessWidget {
+  const ManagementNoticeBanner({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = prism.Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: managementFill(context),
+          shape: prism.AppShape.md,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, size: 18, color: colors.error),
+              const SizedBox(width: 10),
+              Expanded(
+                child: LText(
+                  message,
+                  style: prism.AppTextStyle.subheadline
+                      .of(context)
+                      .copyWith(color: colors.onSurface),
+                ),
+              ),
+              ShunButton(
+                kind: ShunButtonKind.text,
+                onPressed: onRetry,
+                label: '重试',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ManagementEmptyState extends StatelessWidget {

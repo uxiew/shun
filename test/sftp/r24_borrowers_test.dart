@@ -456,6 +456,8 @@ void monitorAndSystem(
       await tester.pumpWidget(ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
         child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Scaffold(
             body: ServerPanelSheet(
               session: tab,

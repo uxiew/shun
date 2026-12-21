@@ -382,10 +382,11 @@ class _PluginDetailScreenState extends ConsumerState<PluginDetailScreen> {
           key: const ValueKey('plugin-session-test'),
           onPressed: _busy
               ? null
-              : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => PluginSessionTestScreen(
+              : () => pushShunPage<void>(
+                    context,
+                    (_) => PluginSessionTestScreen(
                         packageName: widget.packageName),
-                  )),
+                  ),
           label: '会话测试',
         ),
       // 有会话在用这条连接时不给「断开」：断开会把它们（比如 Mosh 标签）一起关掉。
@@ -437,10 +438,10 @@ class _PluginDetailScreenState extends ConsumerState<PluginDetailScreen> {
 
   Future<void> _approve(PluginEntry entry) async {
     final d = entry.descriptor!;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const LText('批准这个插件？'),
+      builder: (context) => ShunAlertDialog(
+        title: '批准这个插件？',
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

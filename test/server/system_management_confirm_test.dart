@@ -6,6 +6,9 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/ssh/system_management_service.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/presentation/server/service_manager_panel.dart';
+import 'package:shun/presentation/ui/components.dart';
+
+import '../support/prism_test_host.dart';
 
 void main() {
   testWidgets('停止、重启服务先确认：取消什么都不发，启动不问', (tester) async {
@@ -23,13 +26,14 @@ void main() {
     addTearDown(session.close);
     final service = _FakeServiceManager();
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: prismTestDelegates,
+      builder: prismTestBuilder,
       home: Scaffold(
         body: ServiceManagerPanel(session: session, service: service),
       ),
     ));
     await tester.pumpAndSettle();
 
-    // 服务卡片默认收着，点名字展开才有按钮。
     await tester.tap(find.text('ssh.service'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('停止'));
@@ -43,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('重启服务？'), findsOneWidget);
     await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.text('重启')));
+        of: find.byType(ShunAlertDialog), matching: find.text('重启')));
     await tester.pumpAndSettle();
     expect(service.actions, [('ssh.service', RemoteServiceAction.restart)]);
 
@@ -51,7 +55,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('启动'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ShunAlertDialog), findsNothing);
     expect(service.actions.last, ('cron.service', RemoteServiceAction.start));
   });
 }

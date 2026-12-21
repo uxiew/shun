@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/localization/localized_widgets.dart';
 
 import '../../domain/models/system_management.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/ssh/system_management_service.dart';
+import '../ui/components.dart';
 import '../ui/form_gap.dart';
 import '../ui/hint.dart';
 import 'management_style.dart';
 import 'sudo_prompt.dart';
-import '../ui/components.dart';
 
 class CaddyManagerPanel extends StatefulWidget {
   const CaddyManagerPanel({
@@ -122,11 +123,11 @@ class _CaddyManagerPanelState extends State<CaddyManagerPanel> {
   Future<void> _delete(CaddySite site) async {
     final status = _status;
     if (status?.installed != true || _busy.contains(site.id)) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.delete_outline),
-        title: const LText('删除反向代理站点？'),
+      builder: (context) => ShunAlertDialog(
+        title: '删除反向代理站点？',
+        destructive: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,13 +139,15 @@ class _CaddyManagerPanelState extends State<CaddyManagerPanel> {
         ),
         actions: [
           ShunButton(
-              kind: ShunButtonKind.text,
-              onPressed: () => Navigator.pop(context, false),
-              label: '取消'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context, false),
+            label: '取消',
+          ),
           ShunButton(
-              kind: ShunButtonKind.filled,
-              onPressed: () => Navigator.pop(context, true),
-              label: '删除'),
+            kind: ShunButtonKind.filled,
+            onPressed: () => Navigator.pop(context, true),
+            label: '删除',
+          ),
         ],
       ),
     );
@@ -171,7 +174,8 @@ class _CaddyManagerPanelState extends State<CaddyManagerPanel> {
     }
   }
 
-  Future<CaddySite?> _siteDialog(CaddySite? existing) => showDialog<CaddySite>(
+  Future<CaddySite?> _siteDialog(CaddySite? existing) =>
+      showShunDialog<CaddySite>(
         context: context,
         builder: (context) => _CaddySiteDialog(
           existing: existing,
@@ -190,29 +194,28 @@ class _CaddyManagerPanelState extends State<CaddyManagerPanel> {
           child: Row(
             children: [
               Expanded(
-                child: TextField(
+                child: ShunTextField(
                   key: const ValueKey('caddy-search'),
                   controller: _search,
+                  isDense: true,
                   enabled: status?.installed == true,
-                  decoration: ManagementFieldDecoration(
-                    context,
-                    hintText: '搜索站点或上游地址',
-                    prefixIcon: Icon(Icons.search),
-                  ),
+                  hintText: '搜索站点或上游地址',
+                  prefixIcon: const Icon(Icons.search),
                 ),
               ),
+              const SizedBox(width: 4),
               ShunBarButton(
                 tooltip: localized('刷新'),
                 onPressed: _loading ? null : _refresh,
                 icon: Icons.refresh,
               ),
-              IconButton.filled(
+              ShunBarButton(
                 key: const ValueKey('caddy-add'),
                 tooltip: localized('新增反向代理'),
                 onPressed: status?.installed == true && !_loading
                     ? () => _edit()
                     : null,
-                icon: const Icon(Icons.add),
+                icon: Icons.add,
               ),
             ],
           ),
@@ -292,29 +295,28 @@ class _CaddyManagerPanelState extends State<CaddyManagerPanel> {
               key: ValueKey('caddy-site-${site.id}'),
               leading: const Icon(Icons.swap_horiz),
               title: site.address,
-              subtitle: site.upstreams.join(' · '),
+              localizeTitle: false,
+              details: Text(site.upstreams.join(' · ')),
               trailing: busy
                   ? const SizedBox.square(
                       dimension: 22,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : PopupMenuButton<String>(
-                      onSelected: (action) =>
-                          action == 'edit' ? _edit(site) : _delete(site),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: ListTile(
-                            leading: Icon(Icons.edit_outlined),
-                            title: LText('编辑'),
-                          ),
+                  : ShunPopupMenuButton(
+                      targetBuilder: (open) => ShunBarButton(
+                        tooltip: localized('更多'),
+                        onPressed: open,
+                        icon: Icons.more_vert,
+                      ),
+                      items: [
+                        prism.PopupMenuItem(
+                          label: localizedOf(context, '编辑'),
+                          onPressed: () => _edit(site),
                         ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: ListTile(
-                            leading: Icon(Icons.delete_outline),
-                            title: LText('删除'),
-                          ),
+                        prism.PopupMenuItem(
+                          label: localizedOf(context, '删除'),
+                          danger: true,
+                          onPressed: () => _delete(site),
                         ),
                       ],
                     ),
@@ -385,60 +387,50 @@ class _CaddySiteDialogState extends State<_CaddySiteDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        icon: const Icon(Icons.language_outlined),
-        title: LText(
-          widget.existing == null ? '新增反向代理' : '编辑反向代理',
-        ),
+  Widget build(BuildContext context) => ShunAlertDialog(
+        hasFields: true,
+        title: widget.existing == null ? '新增反向代理' : '编辑反向代理',
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
+              ShunTextField(
                 key: const ValueKey('caddy-address'),
                 controller: address,
                 autofocus: true,
                 textInputAction: TextInputAction.next,
-                scrollPadding: const EdgeInsets.only(bottom: 160),
-                decoration: ManagementFieldDecoration(
-                  context,
-                  inDialog: true,
-                  labelText: '站点地址',
-                  hintText: 'example.com',
-                  helperText: '可使用域名、IP、端口或 http:// 地址',
-                ),
+                label: '站点地址',
+                hintText: 'example.com',
+                helperText: '可使用域名、IP、端口或 http:// 地址',
               ),
               const FormGap(),
-              TextField(
+              ShunTextField(
                 key: const ValueKey('caddy-upstreams'),
                 controller: upstreams,
                 minLines: 2,
                 maxLines: 5,
                 keyboardType: TextInputType.multiline,
-                scrollPadding: const EdgeInsets.only(bottom: 160),
-                decoration: ManagementFieldDecoration(
-                  context,
-                  inDialog: true,
-                  labelText: '上游地址',
-                  hintText: '127.0.0.1:8080',
-                  helperText: '多个上游地址使用换行或逗号分隔',
-                  errorText: validationError,
-                ),
+                label: '上游地址',
+                hintText: '127.0.0.1:8080',
+                helperText: '多个上游地址使用换行或逗号分隔',
+                errorText: validationError,
               ),
             ],
           ),
         ),
         actions: [
           ShunButton(
-              kind: ShunButtonKind.text,
-              onPressed: () => Navigator.pop(context),
-              label: '取消'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context),
+            label: '取消',
+          ),
           ShunButton(
-              key: const ValueKey('caddy-save'),
-              kind: ShunButtonKind.filled,
-              onPressed: _submit,
-              label: '保存并重新加载'),
+            key: const ValueKey('caddy-save'),
+            kind: ShunButtonKind.filled,
+            onPressed: _submit,
+            label: '保存并重新加载',
+          ),
         ],
       );
 }

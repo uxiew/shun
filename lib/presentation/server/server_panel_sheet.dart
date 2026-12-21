@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/localization/localized_widgets.dart';
 
 import '../../application/app/home_navigation.dart';
@@ -13,11 +13,11 @@ import '../../domain/tmux/tmux_target.dart';
 import '../../infrastructure/ssh/server_monitor_service.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/ssh/system_management_service.dart';
-import '../vault/host_system_icon.dart';
 import '../ui/components.dart';
-import 'management_style.dart';
+import '../vault/host_system_icon.dart';
 import 'caddy_manager_panel.dart';
 import 'docker_manager_panel.dart';
+import 'management_style.dart';
 import 'process_manager_panel.dart';
 import 'server_overview_panel.dart';
 import 'service_manager_panel.dart';
@@ -33,11 +33,9 @@ Future<void> showServerPanel(
   // 连接方式菜单会立即退出；后续面板回调不能借用已卸载的菜单 ref。
   final container = ProviderScope.containerOf(ref.context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
-  return showModalBottomSheet<void>(
+  return showShunSheet<void>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    expanded: true,
     builder: (_) => ServerPanelSheet(
       session: session,
       initialTabIndex: initialTabIndex,
@@ -75,6 +73,8 @@ class ServerPanelSheet extends ConsumerStatefulWidget {
     required this.onOpenSftp,
   });
 
+  static const tabLabels = ['概览', '进程', 'tmux', 'Docker', '服务', 'Caddy'];
+
   final ActiveTerminalSession session;
   final int initialTabIndex;
   final List<CommandSnippet> snippets;
@@ -85,27 +85,37 @@ class ServerPanelSheet extends ConsumerStatefulWidget {
   ConsumerState<ServerPanelSheet> createState() => _ServerPanelSheetState();
 }
 
-class _ServerPanelSheetState extends ConsumerState<ServerPanelSheet>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _ServerPanelSheetState extends ConsumerState<ServerPanelSheet> {
+  late int _tabIndex = widget.initialTabIndex.clamp(0, 5);
+  late final PageController _pages = PageController(initialPage: _tabIndex);
   late final SessionMonitor _monitor;
   final _service = SystemManagementService();
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(
-        length: 6,
-        initialIndex: widget.initialTabIndex.clamp(0, 5),
-        vsync: this);
     _monitor = widget.session.monitor ??= SessionMonitor(widget.session);
     _monitor.start();
   }
 
   @override
   void dispose() {
-    _tabs.dispose();
+    _pages.dispose();
     super.dispose();
+  }
+
+  void _selectTab(int index) {
+    if (index == _tabIndex) return;
+    setState(() => _tabIndex = index);
+    if (_pages.hasClients) {
+      unawaited(
+        _pages.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
   }
 
   Future<void> _runInteractive(String label, String command) async {
@@ -135,102 +145,78 @@ class _ServerPanelSheetState extends ConsumerState<ServerPanelSheet>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     // 面板开着时标签可能断线、恢复成新连接：跟着重画。这个面板只管打开时的那一代连接，
     // 它断了管理页整页禁用（R24）：不留点了只会报错的按钮，也不替用户把操作搬到新连接上。
     ref.watch(sessionControllerProvider);
     final client = widget.session.sshClient;
     final live = widget.session.connected && client != null && !client.isClosed;
-    return FractionallySizedBox(
-      heightFactor: .94,
-      child: Material(
-        color: prism.SurfaceLevel.page
-            .colorOf(prism.Theme.of(context).colorScheme),
-        shape: prism.AppShape.top(prism.AppCorner.xxl),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 38,
-              height: 4,
-              decoration: ShapeDecoration(
-                color: colors.onSurfaceVariant.withValues(alpha: .35),
-                shape: prism.AppShape.full,
-              ),
-            ),
-            AnimatedBuilder(
-              animation: Listenable.merge([_monitor, _tabs]),
-              builder: (context, _) => _header(context),
-            ),
-            ManagementTabStyle(
-                child: TabBar(
-              key: const ValueKey('server-panel-tabs'),
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 10),
-              indicatorPadding: const EdgeInsets.symmetric(vertical: 5),
-              tabs: [
-                Tab(text: localized('概览')),
-                Tab(text: localized('进程')),
-                const Tab(text: 'tmux'),
-                const Tab(text: 'Docker'),
-                Tab(text: localized('服务')),
-                const Tab(text: 'Caddy'),
+    return ColoredBox(
+      color: prism.Theme.of(context).scaffoldBackgroundColor,
+      child: Column(
+        children: [
+          AnimatedBuilder(
+            animation: _monitor,
+            builder: (context, _) => _header(context),
+          ),
+          ManagementTabStrip(
+            key: const ValueKey('server-panel-tabs'),
+            labels: ServerPanelSheet.tabLabels,
+            selectedIndex: _tabIndex,
+            onSelected: _selectTab,
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: PageView(
+              key: const ValueKey('server-panel-pages'),
+              controller: _pages,
+              onPageChanged: (index) {
+                if (_tabIndex != index) setState(() => _tabIndex = index);
+              },
+              children: [
+                // 概览断线后还留着断开前的数，有它自己的提示，不变灰。
+                ServerOverviewPanel(session: widget.session),
+                _managed(
+                  live,
+                  ProcessManagerPanel(
+                    session: widget.session,
+                    service: _service,
+                  ),
+                ),
+                _managed(
+                  live,
+                  TmuxManagerPanel(
+                    session: widget.session,
+                    snippets: widget.snippets,
+                    onAttach: _attachTmux,
+                  ),
+                ),
+                _managed(
+                  live,
+                  DockerManagerPanel(
+                    session: widget.session,
+                    service: _service,
+                    onOpenTerminal: _runInteractive,
+                    onOpenConfig: _openSftp,
+                  ),
+                ),
+                _managed(
+                  live,
+                  ServiceManagerPanel(
+                    session: widget.session,
+                    service: _service,
+                  ),
+                ),
+                _managed(
+                  live,
+                  CaddyManagerPanel(
+                    session: widget.session,
+                    service: _service,
+                  ),
+                ),
               ],
-            )),
-            const SizedBox(height: 4),
-            Expanded(
-              child: TabBarView(
-                controller: _tabs,
-                children: [
-                  // 概览断线后还留着断开前的数，有它自己的提示，不变灰。
-                  ServerOverviewPanel(session: widget.session),
-                  _managed(
-                    live,
-                    ProcessManagerPanel(
-                      session: widget.session,
-                      service: _service,
-                    ),
-                  ),
-                  _managed(
-                    live,
-                    TmuxManagerPanel(
-                      session: widget.session,
-                      snippets: widget.snippets,
-                      onAttach: _attachTmux,
-                    ),
-                  ),
-                  _managed(
-                    live,
-                    DockerManagerPanel(
-                      session: widget.session,
-                      service: _service,
-                      onOpenTerminal: _runInteractive,
-                      onOpenConfig: _openSftp,
-                    ),
-                  ),
-                  _managed(
-                    live,
-                    ServiceManagerPanel(
-                      session: widget.session,
-                      service: _service,
-                    ),
-                  ),
-                  _managed(
-                    live,
-                    CaddyManagerPanel(
-                      session: widget.session,
-                      service: _service,
-                    ),
-                  ),
-                ],
-              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -240,7 +226,7 @@ class _ServerPanelSheetState extends ConsumerState<ServerPanelSheet>
     final system = _monitor.stats?.system ?? widget.session.systemInfo;
     final live = widget.session.connected && !_monitor.stopped;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 6),
       child: Row(
         children: [
           HostSystemIcon(
@@ -278,7 +264,7 @@ class _ServerPanelSheetState extends ConsumerState<ServerPanelSheet>
               ],
             ),
           ),
-          if (_tabs.index == 0)
+          if (_tabIndex == 0)
             ShunBarButton(
               key: const ValueKey('server-panel-refresh'),
               tooltip: localized('刷新'),

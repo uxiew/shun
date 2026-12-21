@@ -7,6 +7,7 @@ import 'package:shun/infrastructure/ai/ai_reply_parser.dart';
 import 'package:shun/infrastructure/ai/ai_workspace.dart';
 import 'package:shun/presentation/ai/ai_panel.dart';
 import 'package:shun/presentation/ai/ai_providers_page.dart';
+import 'package:shun/presentation/ui/components.dart';
 import '../support/prism_test_host.dart';
 
 void main() {
@@ -139,7 +140,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(results, [false, true, true]);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ShunAlertDialog), findsNothing);
   });
 
   testWidgets('panel can be dragged to full available height and back',
@@ -194,8 +195,8 @@ void main() {
         greaterThanOrEqualTo(20));
     expect(tester.getTopLeft(key).dy - tester.getBottomLeft(endpoint).dy,
         greaterThanOrEqualTo(20));
-    expect(tester.widget<TextField>(models).minLines, 1);
-    expect(tester.widget<TextField>(models).maxLines, isNull);
+    expect(tester.widget<ShunTextField>(models).minLines, 1);
+    expect(tester.widget<ShunTextField>(models).maxLines, isNull);
     await tester.ensureVisible(models);
     final before = tester.getSize(models).height;
     await tester.enterText(models, 'one\ntwo\nthree');

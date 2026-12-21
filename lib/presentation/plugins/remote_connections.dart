@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/plugins/rustdesk.dart';
 import '../../application/plugins/uuremote.dart';
 import '../localization/localized_widgets.dart';
-import 'rustdesk_screen.dart';
-import 'uuremote_screen.dart';
 import '../ui/components.dart';
 import 'remote_entry_widgets.dart';
+import 'rustdesk_screen.dart';
+import 'uuremote_screen.dart';
 
 class RemoteConnections extends ConsumerWidget {
   const RemoteConnections(
@@ -42,10 +42,9 @@ class RemoteConnections extends ConsumerWidget {
         RemoteEntryTile(
           entry: entry,
           provider: 'RustDesk',
-          onOpen: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => RustDeskHostScreen(hostId: entry.id),
-            ),
+          onOpen: () => pushShunPage<void>(
+            context,
+            (_) => RustDeskHostScreen(hostId: entry.id),
           ),
         ),
       for (final entry in uu.entries.where(
@@ -55,10 +54,9 @@ class RemoteConnections extends ConsumerWidget {
           entry: entry,
           provider: 'UU 远程',
           status: uu.pending?.hostId == entry.id ? '等待 UU 回调' : null,
-          onOpen: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => UuRemoteHostScreen(hostId: entry.id),
-            ),
+          onOpen: () => pushShunPage<void>(
+            context,
+            (_) => UuRemoteHostScreen(hostId: entry.id),
           ),
         ),
     ];

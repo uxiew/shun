@@ -56,20 +56,24 @@ class AiMarkdown extends StatelessWidget {
         uri.userInfo.isNotEmpty) {
       return;
     }
-    final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const LText('打开链接？'),
-              content: SelectableText(uri.toString()),
-              actions: [
-                ShunButton(
-                    kind: ShunButtonKind.text,
-                    onPressed: () => Navigator.pop(context, false),
-                    label: '取消'),
-                ShunButton(
-                    onPressed: () => Navigator.pop(context, true), label: '打开'),
-              ],
-            ));
+    final confirmed = await showShunDialog<bool>(
+      context: context,
+      builder: (context) => ShunAlertDialog(
+        title: '打开链接？',
+        content: SelectableText(uri.toString()),
+        actions: [
+          ShunButton(
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context, false),
+            label: '取消',
+          ),
+          ShunButton(
+            onPressed: () => Navigator.pop(context, true),
+            label: '打开',
+          ),
+        ],
+      ),
+    );
     if (confirmed != true || !context.mounted) return;
     try {
       if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {

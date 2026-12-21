@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/localization/localized_widgets.dart';
 
 import '../../domain/models/system_management.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/ssh/system_management_service.dart';
-import '../ui/form_gap.dart';
 import '../ui/components.dart';
+import '../ui/form_gap.dart';
 import 'management_card.dart';
 import 'management_filter_chip.dart';
 import 'management_style.dart';
@@ -121,12 +122,23 @@ class _ProcessManagerPanelState extends State<ProcessManagerPanel> {
   Future<void> _signal(RemoteProcess process, ProcessSignal signal) async {
     // STOP 也问：暂停的要是 sshd 或自己正在用的 shell，这条连接当场就卡住了，连恢复都点不到。
     final confirmation = switch (signal) {
-      ProcessSignal.kill => (title: '强制结束进程？', note: null, action: '强杀'),
-      ProcessSignal.term => (title: '终止进程？', note: null, action: '终止'),
+      ProcessSignal.kill => (
+          title: '强制结束进程？',
+          note: null,
+          action: '强杀',
+          destructive: true,
+        ),
+      ProcessSignal.term => (
+          title: '终止进程？',
+          note: null,
+          action: '终止',
+          destructive: true,
+        ),
       ProcessSignal.stop => (
           title: '暂停进程？',
           note: '\n进程会一直停着，直到点恢复（CONT）。暂停的是 sshd 或正在用的 shell 时，这个连接会卡住。',
           action: '暂停',
+          destructive: false,
         ),
       ProcessSignal.cont => null,
     };
@@ -135,6 +147,7 @@ class _ProcessManagerPanelState extends State<ProcessManagerPanel> {
         confirmation.title,
         '${process.command}\nPID ${process.pid}${confirmation.note ?? ''}',
         confirmation.action,
+        destructive: confirmation.destructive,
       );
       if (!confirmed) return;
     }
@@ -145,24 +158,24 @@ class _ProcessManagerPanelState extends State<ProcessManagerPanel> {
 
   Future<void> _renice(RemoteProcess process) async {
     var value = 0.0;
-    final result = await showDialog<int>(
+    final result = await showShunDialog<int>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: LText('调整 PID ${process.pid} 优先级'),
+        builder: (context, setDialogState) => ShunAlertDialog(
+          title: '调整 PID ${process.pid} 优先级',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const LText('-20 优先级最高，19 最低'),
               const SizedBox(height: 12),
-              Slider(
+              prism.Slider(
                 min: -20,
                 max: 19,
                 divisions: 39,
-                label: value.round().toString(),
                 value: value,
                 onChanged: (next) => setDialogState(() => value = next),
               ),
+              const SizedBox(height: 8),
               LText(
                 value.round().toString(),
                 style: Theme.of(context).textTheme.headlineSmall,
@@ -171,13 +184,15 @@ class _ProcessManagerPanelState extends State<ProcessManagerPanel> {
           ),
           actions: [
             ShunButton(
-                kind: ShunButtonKind.text,
-                onPressed: () => Navigator.pop(context),
-                label: '取消'),
+              kind: ShunButtonKind.text,
+              onPressed: () => Navigator.pop(context),
+              label: '取消',
+            ),
             ShunButton(
-                kind: ShunButtonKind.filled,
-                onPressed: () => Navigator.pop(context, value.round()),
-                label: '应用'),
+              kind: ShunButtonKind.filled,
+              onPressed: () => Navigator.pop(context, value.round()),
+              label: '应用',
+            ),
           ],
         ),
       ),
@@ -209,23 +224,26 @@ class _ProcessManagerPanelState extends State<ProcessManagerPanel> {
   Future<bool> _confirm(
     String title,
     String message,
-    String action,
-  ) async =>
-      await showDialog<bool>(
+    String action, {
+    bool destructive = false,
+  }) async =>
+      await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_outlined),
-          title: LText(title),
+        builder: (context) => ShunAlertDialog(
+          title: title,
+          destructive: destructive,
           content: LText(message),
           actions: [
             ShunButton(
-                kind: ShunButtonKind.text,
-                onPressed: () => Navigator.pop(context, false),
-                label: '取消'),
+              kind: ShunButtonKind.text,
+              onPressed: () => Navigator.pop(context, false),
+              label: '取消',
+            ),
             ShunButton(
-                kind: ShunButtonKind.filled,
-                onPressed: () => Navigator.pop(context, true),
-                label: action),
+              kind: ShunButtonKind.filled,
+              onPressed: () => Navigator.pop(context, true),
+              label: action,
+            ),
           ],
         ),
       ) ??
@@ -246,61 +264,38 @@ class _ProcessManagerPanelState extends State<ProcessManagerPanel> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: Column(
             children: [
-              TextField(
+              ShunTextField(
                 controller: _search,
-                decoration: ManagementFieldDecoration(
-                  context,
-                  isDense: true,
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: '搜索 PID、用户名或命令',
-                  suffixIcon: _search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: localized('清除'),
-                          onPressed: _search.clear,
-                          icon: const Icon(Icons.close),
-                        ),
-                ),
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                hintText: '搜索 PID、用户名或命令',
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : ShunBarButton(
+                        tooltip: localized('清除'),
+                        onPressed: _search.clear,
+                        icon: Icons.close,
+                      ),
               ),
               const FormGap(),
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<ProcessSortKey>(
-                      initialValue: _sort,
-                      isDense: true,
-                      decoration: ManagementFieldDecoration(
-                        context,
-                        labelText: '排序',
-                        prefixIcon: Icon(Icons.sort),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: ProcessSortKey.cpu,
-                          child: LText('CPU'),
-                        ),
-                        DropdownMenuItem(
-                          value: ProcessSortKey.memory,
-                          child: LText('内存'),
-                        ),
-                        DropdownMenuItem(
-                          value: ProcessSortKey.pid,
-                          child: LText('PID'),
-                        ),
-                        DropdownMenuItem(
-                          value: ProcessSortKey.command,
-                          child: LText('命令'),
-                        ),
-                        DropdownMenuItem(
-                          value: ProcessSortKey.user,
-                          child: LText('用户'),
-                        ),
+                    child: ShunOptionsRow<ProcessSortKey>(
+                      title: '排序',
+                      leading: const Icon(Icons.sort),
+                      value: _sort,
+                      options: const [
+                        (ProcessSortKey.cpu, 'CPU'),
+                        (ProcessSortKey.memory, '内存'),
+                        (ProcessSortKey.pid, 'PID'),
+                        (ProcessSortKey.command, '命令'),
+                        (ProcessSortKey.user, '用户'),
                       ],
-                      onChanged: (value) {
-                        if (value != null) _selectSort(value);
-                      },
+                      onChanged: _selectSort,
                     ),
                   ),
+                  const SizedBox(width: 4),
                   ShunBarButton(
                     tooltip: localized(_ascending ? '升序' : '降序'),
                     onPressed: () => setState(() => _ascending = !_ascending),
@@ -325,12 +320,9 @@ class _ProcessManagerPanelState extends State<ProcessManagerPanel> {
         ),
         if (_loading) const LinearProgressIndicator(minHeight: 2),
         if (_error != null)
-          MaterialBanner(
-            content: LText('读取进程失败：$_error'),
-            actions: [
-              ShunButton(
-                  kind: ShunButtonKind.text, onPressed: _refresh, label: '重试'),
-            ],
+          ManagementNoticeBanner(
+            message: '读取进程失败：$_error',
+            onRetry: _refresh,
           ),
         Expanded(
           child: visible.isEmpty && !_loading
@@ -372,7 +364,7 @@ class _ProcessCard extends StatelessWidget {
   Widget build(BuildContext context) => ManagementCard(
         child: Column(
           children: [
-            ExpansionTile(
+            ManagementExpandableTile(
               leading: ShunPill('${process.cpuPercent.round()}%'),
               title: LText(
                 process.name,

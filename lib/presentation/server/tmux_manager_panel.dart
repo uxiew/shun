@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/localization/localized_widgets.dart';
 
 import '../../domain/models/host.dart';
@@ -9,8 +10,9 @@ import '../../domain/tmux/tmux_target.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/tmux/tmux_protocol.dart';
 import '../../infrastructure/tmux/tmux_service.dart';
-import '../ui/form_gap.dart';
+import '../ui/choice_segments.dart';
 import '../ui/components.dart';
+import '../ui/form_gap.dart';
 import 'management_card.dart';
 import 'management_style.dart';
 
@@ -128,7 +130,7 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
   }
 
   Future<void> _chooseSocket() async {
-    final chosen = await showDialog<TmuxSocketSpec>(
+    final chosen = await showShunDialog<TmuxSocketSpec>(
       context: context,
       builder: (context) => _SocketDialog(initial: _socket),
     );
@@ -145,7 +147,7 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
     final probe = _probe;
     final client = widget.session.sshClient;
     if (probe == null || !probe.canOperate || client == null) return;
-    final result = await showDialog<({String name, String command})>(
+    final result = await showShunDialog<({String name, String command})>(
       context: context,
       builder: (context) => _CreateDialog(
         snippets: widget.snippets,
@@ -184,24 +186,26 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
   Future<void> _killSession(TmuxSessionRow row) async {
     final client = widget.session.sshClient;
     if (client == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            icon: const Icon(Icons.warning_amber_outlined),
-            title: const LText('结束 tmux 会话？'),
+          builder: (context) => ShunAlertDialog(
+            title: '结束 tmux 会话？',
+            destructive: true,
             content: LText(
               '${row.name}（${row.sessionId}）里的所有窗口和程序都会被终止，不能撤销。'
               '只结束这一个：按 ID 核对后才结束，名字相近的其他会话不受影响。',
             ),
             actions: [
               ShunButton(
-                  kind: ShunButtonKind.text,
-                  onPressed: () => Navigator.pop(context, false),
-                  label: '取消'),
+                kind: ShunButtonKind.text,
+                onPressed: () => Navigator.pop(context, false),
+                label: '取消',
+              ),
               ShunButton(
-                  kind: ShunButtonKind.filled,
-                  onPressed: () => Navigator.pop(context, true),
-                  label: '结束会话'),
+                kind: ShunButtonKind.filled,
+                onPressed: () => Navigator.pop(context, true),
+                label: '结束会话',
+              ),
             ],
           ),
         ) ??
@@ -220,10 +224,10 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
     final client = widget.session.sshClient;
     if (client == null) return;
     final enable = !row.mouse;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: LText(enable ? '为这个会话打开鼠标？' : '取消这个会话的鼠标设置？'),
+          builder: (context) => ShunAlertDialog(
+            title: enable ? '为这个会话打开鼠标？' : '取消这个会话的鼠标设置？',
             content: LText(
               enable
                   ? '${row.name}（${row.sessionId}）：只改这一个会话的 mouse 选项，不改 tmux.conf，'
@@ -233,13 +237,15 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
             ),
             actions: [
               ShunButton(
-                  kind: ShunButtonKind.text,
-                  onPressed: () => Navigator.pop(context, false),
-                  label: '取消'),
+                kind: ShunButtonKind.text,
+                onPressed: () => Navigator.pop(context, false),
+                label: '取消',
+              ),
               ShunButton(
-                  kind: ShunButtonKind.filled,
-                  onPressed: () => Navigator.pop(context, true),
-                  label: enable ? '打开' : '取消设置'),
+                kind: ShunButtonKind.filled,
+                onPressed: () => Navigator.pop(context, true),
+                label: enable ? '打开' : '取消设置',
+              ),
             ],
           ),
         ) ??
@@ -287,14 +293,11 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
           child: Row(
             children: [
               Expanded(
-                child: TextField(
+                child: ShunTextField(
                   controller: _search,
-                  decoration: ManagementFieldDecoration(
-                    context,
-                    isDense: true,
-                    prefixIcon: Icon(Icons.search),
-                    hintText: '搜索会话',
-                  ),
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: '搜索会话',
                 ),
               ),
               const SizedBox(width: 8),
@@ -340,8 +343,8 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
                 leading: const Icon(Icons.link),
                 title:
                     '本标签附着在 ${bound.target.displayName}（${bound.target.sessionId}）',
-                subtitle:
-                    '客户端 ${bound.clientTty} · ${bound.target.socket.describe()}',
+                details: LText(
+                    '客户端 ${bound.clientTty} · ${bound.target.socket.describe()}'),
                 trailing: ShunButton(
                     kind: ShunButtonKind.text,
                     onPressed: widget.session.connected ? _detachThisTab : null,
@@ -350,12 +353,9 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
             ]),
           ),
         for (final notice in _notices(probe))
-          MaterialBanner(
-            content: LText(notice),
-            actions: [
-              ShunButton(
-                  kind: ShunButtonKind.text, onPressed: _refresh, label: '重试'),
-            ],
+          ManagementNoticeBanner(
+            message: notice,
+            onRetry: _refresh,
           ),
         Expanded(
           child: !widget.session.connected && values.isEmpty
@@ -477,7 +477,7 @@ class _SessionCardState extends State<_SessionCard> {
     final row = widget.row;
     final created = DateTime.fromMillisecondsSinceEpoch(row.created * 1000);
     return ManagementCard(
-      child: ExpansionTile(
+      child: ManagementExpandableTile(
         onExpansionChanged: (expanded) {
           if (expanded) _load();
         },
@@ -502,22 +502,24 @@ class _SessionCardState extends State<_SessionCard> {
               onPressed: widget.operable ? widget.onAttach : null,
               icon: const Icon(Icons.login),
             ),
-            PopupMenuButton<String>(
-              enabled: widget.operable,
-              tooltip: localized('更多'),
-              onSelected: (value) => switch (value) {
-                'mouse' => widget.onToggleMouse(),
-                'kill' => widget.onKill(),
-                _ => null,
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'mouse',
-                  child: LText(row.mouse ? '取消这个会话的鼠标设置' : '为这个会话打开鼠标'),
+            ShunPopupMenuButton(
+              targetBuilder: (open) => IconButton(
+                tooltip: localized('更多'),
+                onPressed: widget.operable ? open : null,
+                icon: const Icon(Icons.more_vert),
+              ),
+              items: [
+                prism.PopupMenuItem(
+                  label: localizedOf(
+                    context,
+                    row.mouse ? '取消这个会话的鼠标设置' : '为这个会话打开鼠标',
+                  ),
+                  onPressed: widget.onToggleMouse,
                 ),
-                const PopupMenuItem(
-                  value: 'kill',
-                  child: LText('结束会话'),
+                prism.PopupMenuItem(
+                  label: localizedOf(context, '结束会话'),
+                  danger: true,
+                  onPressed: widget.onKill,
                 ),
               ],
             ),
@@ -527,8 +529,7 @@ class _SessionCardState extends State<_SessionCard> {
         children: [
           if (_loading) const LinearProgressIndicator(minHeight: 2),
           if (_error != null)
-            ListTile(
-              dense: true,
+            ManagementDetailRow(
               leading: const Icon(Icons.error_outline),
               title: LText('读取详情失败：$_error'),
               trailing: IconButton(
@@ -543,9 +544,7 @@ class _SessionCardState extends State<_SessionCard> {
               child: LText('窗口', style: Theme.of(context).textTheme.titleSmall),
             ),
             for (final window in details.windows)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
+              ManagementDetailRow(
                 leading: Icon(
                   window.active
                       ? Icons.radio_button_checked
@@ -564,16 +563,12 @@ class _SessionCardState extends State<_SessionCard> {
               ),
             ),
             if (details.clients.isEmpty)
-              const ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
+              const ManagementDetailRow(
                 title: LText('没有客户端附着'),
               )
             else
               for (final client in details.clients)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
+                ManagementDetailRow(
                   leading: const Icon(Icons.devices, size: 19),
                   title: LText(client.tty),
                   subtitle: LText(
@@ -623,52 +618,41 @@ class _SocketDialogState extends State<_SocketDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const LText('用哪个 tmux server'),
+  Widget build(BuildContext context) => ShunAlertDialog(
+        hasFields: true,
+        title: '用哪个 tmux server',
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<TmuxSocketKind>(
+              ChoiceSegments<TmuxSocketKind>(
                 segments: const [
-                  ButtonSegment(
-                    value: TmuxSocketKind.standard,
-                    label: LText('默认'),
-                  ),
-                  ButtonSegment(
-                    value: TmuxSocketKind.named,
-                    label: LText('-L 名称'),
-                  ),
-                  ButtonSegment(
-                    value: TmuxSocketKind.path,
-                    label: LText('-S 路径'),
-                  ),
+                  ChoiceSegment(TmuxSocketKind.standard, '默认'),
+                  ChoiceSegment(TmuxSocketKind.named, '-L 名称'),
+                  ChoiceSegment(TmuxSocketKind.path, '-S 路径'),
                 ],
-                selected: {_kind},
-                onSelectionChanged: (value) => setState(() {
-                  _kind = value.single;
+                selected: _kind,
+                onTap: (value) => setState(() {
+                  _kind = value;
                   _error = null;
                 }),
               ),
-              const FormGap(),
-              if (_kind != TmuxSocketKind.standard)
-                TextField(
+              if (_kind != TmuxSocketKind.standard) ...[
+                const FormGap(),
+                ShunTextField(
+                  key: const ValueKey('tmux-socket-value'),
                   controller: _value,
                   autofocus: true,
-                  decoration: ManagementFieldDecoration(
-                    context,
-                    inDialog: true,
-                    labelText: _kind == TmuxSocketKind.named
-                        ? 'socket 名称'
-                        : 'socket 路径',
-                    hintText: _kind == TmuxSocketKind.named
-                        ? '例如 work'
-                        : '例如 /run/user/1000/tmux.sock',
-                    errorText: _error,
-                  ),
+                  label:
+                      _kind == TmuxSocketKind.named ? 'socket 名称' : 'socket 路径',
+                  hintText: _kind == TmuxSocketKind.named
+                      ? '例如 work'
+                      : '例如 /run/user/1000/tmux.sock',
+                  errorText: _error,
                   onSubmitted: (_) => _submit(),
                 ),
+              ],
               const SizedBox(height: 8),
               const LText(
                 '默认是 tmux 不带参数时用的那个（/tmp/tmux-你的 uid/default）。'
@@ -679,11 +663,15 @@ class _SocketDialogState extends State<_SocketDialog> {
         ),
         actions: [
           ShunButton(
-              kind: ShunButtonKind.text,
-              onPressed: () => Navigator.pop(context),
-              label: '取消'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context),
+            label: '取消',
+          ),
           ShunButton(
-              kind: ShunButtonKind.filled, onPressed: _submit, label: '确定'),
+            kind: ShunButtonKind.filled,
+            onPressed: _submit,
+            label: '确定',
+          ),
         ],
       );
 }
@@ -729,62 +717,46 @@ class _CreateDialogState extends State<_CreateDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const LText('新建 tmux 会话'),
+  Widget build(BuildContext context) => ShunAlertDialog(
+        hasFields: true,
+        title: '新建 tmux 会话',
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
+              ShunTextField(
+                key: const ValueKey('tmux-create-name'),
                 controller: _name,
                 autofocus: true,
-                decoration: ManagementFieldDecoration(
-                  context,
-                  inDialog: true,
-                  labelText: '会话名称',
-                  hintText: '例如 work',
-                  errorText: _error,
-                ),
+                label: '会话名称',
+                hintText: '例如 work',
+                errorText: _error,
               ),
-              const SizedBox(height: 12),
               if (widget.snippets.isNotEmpty) ...[
-                DropdownButtonFormField<CommandSnippet>(
-                  initialValue: _snippet,
-                  isExpanded: true,
-                  decoration: ManagementFieldDecoration(
-                    context,
-                    inDialog: true,
-                    labelText: '从命令片段选择（可选）',
-                  ),
-                  items: widget.snippets
-                      .map(
-                        (snippet) => DropdownMenuItem(
-                          value: snippet,
-                          child: LText(
-                            snippet.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(growable: false),
+                const FormGap(),
+                ShunOptionsRow<CommandSnippet>(
+                  title: '从命令片段选择（可选）',
+                  value: _snippet,
+                  dataLabels: true,
+                  options: [
+                    for (final snippet in widget.snippets)
+                      (snippet, snippet.label),
+                  ],
                   onChanged: (snippet) {
                     setState(() => _snippet = snippet);
-                    if (snippet != null) _command.text = snippet.command;
+                    _command.text = snippet.command;
                   },
                 ),
-                const SizedBox(height: 12),
               ],
-              TextField(
+              const FormGap(),
+              ShunTextField(
+                key: const ValueKey('tmux-create-command'),
                 controller: _command,
                 minLines: 2,
                 maxLines: 4,
-                decoration: ManagementFieldDecoration(
-                  context,
-                  inDialog: true,
-                  labelText: '启动命令（可选）',
-                  hintText: '例如 cd /srv/app && ./start.sh',
-                ),
+                label: '启动命令（可选）',
+                hintText: '例如 cd /srv/app && ./start.sh',
               ),
               const SizedBox(height: 8),
               LText(
@@ -798,11 +770,15 @@ class _CreateDialogState extends State<_CreateDialog> {
         ),
         actions: [
           ShunButton(
-              kind: ShunButtonKind.text,
-              onPressed: () => Navigator.pop(context),
-              label: '取消'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context),
+            label: '取消',
+          ),
           ShunButton(
-              kind: ShunButtonKind.filled, onPressed: _submit, label: '创建'),
+            kind: ShunButtonKind.filled,
+            onPressed: _submit,
+            label: '创建',
+          ),
         ],
       );
 }

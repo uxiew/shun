@@ -9,6 +9,9 @@ import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/infrastructure/tmux/tmux_protocol.dart';
 import 'package:shun/infrastructure/tmux/tmux_service.dart';
 import 'package:shun/presentation/server/tmux_manager_panel.dart';
+import 'package:shun/presentation/ui/components.dart';
+
+import '../support/prism_test_host.dart';
 
 // R21：tmux 面板的界面行为。远端交互用假的 TmuxService 记录，真实 tmux 上的行为见 tmux_fixture_test.dart。
 void main() {
@@ -66,6 +69,8 @@ void main() {
     final tab = active ?? session();
     addTearDown(tab.close);
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: prismTestDelegates,
+      builder: prismTestBuilder,
       home: Scaffold(
         body: TmuxManagerPanel(
           session: tab,
@@ -115,7 +120,7 @@ void main() {
 
     await openKill();
     await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.text('结束会话')));
+        of: find.byType(ShunAlertDialog), matching: find.text('结束会话')));
     await tester.pumpAndSettle();
     expect(r.service.calls.single, r'kill $0 70');
   });
@@ -137,16 +142,16 @@ void main() {
     final r = await pump(tester, ready(const []));
     await tester.tap(find.text('新建'));
     await tester.pumpAndSettle();
-    final fields = find.descendant(
-        of: find.byType(AlertDialog), matching: find.byType(TextField));
-    await tester.enterText(fields.at(0), '#(id)');
+    final nameField = find.byKey(const ValueKey('tmux-create-name'));
+    final commandField = find.byKey(const ValueKey('tmux-create-command'));
+    await tester.enterText(nameField, '#(id)');
     await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();
     expect(find.textContaining('不能含 #'), findsOneWidget);
     expect(r.service.calls, isEmpty);
 
-    await tester.enterText(fields.at(0), '工作 1');
-    await tester.enterText(fields.at(1), 'htop');
+    await tester.enterText(nameField, '工作 1');
+    await tester.enterText(commandField, 'htop');
     await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();
     expect(r.service.calls.single, 'create 工作 1 htop');
@@ -222,13 +227,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('-S 路径'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '/tmp/x; touch /tmp/p');
+    final socketValue = find.byKey(const ValueKey('tmux-socket-value'));
+    await tester.enterText(socketValue, '/tmp/x; touch /tmp/p');
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
     expect(find.textContaining('socket 路径必须是绝对路径'), findsOneWidget);
     await tester.tap(find.text('-L 名称'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'work');
+    await tester.enterText(socketValue, 'work');
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
     expect(r.service.probed.last, TmuxSocketSpec.named('work'));

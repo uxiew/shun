@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/localization/localized_widgets.dart';
 
 import '../../infrastructure/ssh/system_management_service.dart';
-import '../ui/form_gap.dart';
-import '../ui/secret_content.dart';
 import '../ui/components.dart';
-import 'management_style.dart';
+import '../ui/secret_content.dart';
 
 /// 用户在 sudo 确认框里点了取消。没有对服务器做任何事，打印出来是当时的权限提示。
 class SudoDeclined implements Exception {
@@ -31,7 +30,7 @@ Future<T> runWithSudo<T>(
       return await action();
     } on SudoRequired catch (request) {
       if (!context.mounted) rethrow;
-      final password = await showDialog<String>(
+      final password = await showShunDialog<String>(
         context: context,
         builder: (context) => _SudoDialog(request: request),
       );
@@ -52,7 +51,6 @@ class _SudoDialog extends StatefulWidget {
 
 class _SudoDialogState extends State<_SudoDialog> {
   final _password = TextEditingController();
-  var _obscure = true;
 
   bool get _optional => widget.request.passwordOptional;
 
@@ -70,56 +68,52 @@ class _SudoDialogState extends State<_SudoDialog> {
 
   // 对话框开着时防截屏（R44），关了底下的面板照常能截。
   @override
-  Widget build(BuildContext context) => SecretContent(child: _dialog(context));
-
-  Widget _dialog(BuildContext context) => AlertDialog(
-        icon: const Icon(Icons.lock_outline),
-        title: LText(_optional ? '用 sudo 再试？' : '需要 sudo 密码'),
+  Widget build(BuildContext context) {
+    final colors = prism.Theme.of(context).colorScheme;
+    return SecretContent(
+      child: ShunAlertDialog(
+        hasFields: true,
+        title: _optional ? '用 sudo 再试？' : '需要 sudo 密码',
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               LText(widget.request.message),
-              const FormGap(),
-              TextField(
+              const SizedBox(height: 12),
+              ShunSecretField(
                 key: const ValueKey('sudo-password'),
                 controller: _password,
                 autofocus: true,
-                obscureText: _obscure,
-                enableIMEPersonalizedLearning: false,
-                enableSuggestions: false,
-                autocorrect: false,
+                label: 'sudo 密码',
                 onSubmitted: (_) => _submit(),
-                decoration: ManagementFieldDecoration(
-                  context,
-                  inDialog: true,
-                  labelText: 'sudo 密码',
-                  helperText: _optional
-                      ? '免密 sudo 的服务器可以留空；密码只在这次面板打开期间保留'
-                      : '密码仅在本次面板打开期间保留',
-                  helperMaxLines: 3,
-                  suffixIcon: IconButton(
-                    tooltip: localized(_obscure ? '显示密码' : '隐藏密码'),
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(
-                      _obscure ? Icons.visibility : Icons.visibility_off,
-                    ),
-                  ),
-                ),
+              ),
+              const SizedBox(height: 8),
+              LText(
+                _optional
+                    ? '免密 sudo 的服务器可以留空；密码只在这次面板打开期间保留'
+                    : '密码仅在本次面板打开期间保留',
+                style: prism.AppTextStyle.footnote
+                    .of(context)
+                    .copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),
         ),
         actions: [
           ShunButton(
-              kind: ShunButtonKind.text,
-              onPressed: () => Navigator.pop(context),
-              label: '取消'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context),
+            label: '取消',
+          ),
           ShunButton(
-              key: const ValueKey('sudo-continue'),
-              kind: ShunButtonKind.filled,
-              onPressed: _submit,
-              label: _optional ? '用 sudo 继续' : '继续'),
+            key: const ValueKey('sudo-continue'),
+            kind: ShunButtonKind.filled,
+            onPressed: _submit,
+            label: _optional ? '用 sudo 继续' : '继续',
+          ),
         ],
-      );
+      ),
+    );
+  }
 }

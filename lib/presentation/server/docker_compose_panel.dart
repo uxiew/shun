@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/localization/localized_widgets.dart';
 
 import '../../domain/models/system_management.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/ssh/system_management_service.dart';
-import 'docker_image_badge.dart';
-import 'sudo_prompt.dart';
 import '../ui/components.dart';
+import 'docker_image_badge.dart';
 import 'management_card.dart';
 import 'management_style.dart';
+import 'sudo_prompt.dart';
 
 class DockerComposePanel extends StatefulWidget {
   const DockerComposePanel({
@@ -128,37 +129,44 @@ class _DockerComposePanelState extends State<DockerComposePanel> {
           title: '更新 Compose 项目？',
           message: '将拉取 ${project.name} 的最新镜像并重新创建有变化的服务。',
           action: '更新',
+          destructive: false,
         ),
       DockerComposeAction.recreate => (
           title: '重新创建容器？',
           message: '${project.name} 的服务会短暂中断，然后使用当前镜像重新创建。',
           action: '重建容器',
+          destructive: false,
         ),
       DockerComposeAction.rebuild => (
           title: '重新构建项目？',
           message: '将重新构建 ${project.name} 的本地镜像并强制创建全部容器，服务会短暂中断。',
           action: '重新构建',
+          destructive: false,
         ),
       DockerComposeAction.down => (
           title: '停止并移除项目？',
           message: '将移除 ${project.name} 的容器和默认网络，但不会删除数据卷。',
           action: '停止并移除',
+          destructive: true,
         ),
       // 停、重启、暂停都会中断服务，手机上误触很常见，也先问。启动、恢复、拉镜像不中断什么，不问。
       DockerComposeAction.stop => (
           title: '停止 Compose 项目？',
           message: '${project.name}\n全部服务会停止，容器保留。',
           action: '停止',
+          destructive: true,
         ),
       DockerComposeAction.restart => (
           title: '重启 Compose 项目？',
           message: '${project.name}\n全部服务会重启，期间中断。',
           action: '重启',
+          destructive: false,
         ),
       DockerComposeAction.pause => (
           title: '暂停 Compose 项目？',
           message: '${project.name}\n全部容器冻结，恢复之前不响应。',
           action: '暂停',
+          destructive: false,
         ),
       _ => null,
     };
@@ -167,6 +175,7 @@ class _DockerComposePanelState extends State<DockerComposePanel> {
         confirmation.title,
         confirmation.message,
         confirmation.action,
+        destructive: confirmation.destructive,
       );
       if (!confirmed) return;
     }
@@ -212,23 +221,26 @@ class _DockerComposePanelState extends State<DockerComposePanel> {
   Future<bool> _confirm(
     String title,
     String message,
-    String action,
-  ) async =>
-      await showDialog<bool>(
+    String action, {
+    bool destructive = false,
+  }) async =>
+      await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_outlined),
-          title: LText(title),
+        builder: (context) => ShunAlertDialog(
+          title: title,
+          destructive: destructive,
           content: LText(message),
           actions: [
             ShunButton(
-                kind: ShunButtonKind.text,
-                onPressed: () => Navigator.pop(context, false),
-                label: '取消'),
+              kind: ShunButtonKind.text,
+              onPressed: () => Navigator.pop(context, false),
+              label: '取消',
+            ),
             ShunButton(
-                kind: ShunButtonKind.filled,
-                onPressed: () => Navigator.pop(context, true),
-                label: action),
+              kind: ShunButtonKind.filled,
+              onPressed: () => Navigator.pop(context, true),
+              label: action,
+            ),
           ],
         ),
       ) ??
@@ -241,14 +253,11 @@ class _DockerComposePanelState extends State<DockerComposePanel> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-          child: TextField(
+          child: ShunTextField(
             controller: _search,
-            decoration: ManagementFieldDecoration(
-              context,
-              isDense: true,
-              prefixIcon: Icon(Icons.search),
-              hintText: '搜索项目、服务、镜像或配置文件',
-            ),
+            isDense: true,
+            prefixIcon: const Icon(Icons.search),
+            hintText: '搜索项目、服务、镜像或配置文件',
           ),
         ),
         Padding(
@@ -271,12 +280,9 @@ class _DockerComposePanelState extends State<DockerComposePanel> {
         ),
         if (_loading) const LinearProgressIndicator(minHeight: 2),
         if (_error != null)
-          MaterialBanner(
-            content: LText('Compose 读取失败：$_error'),
-            actions: [
-              ShunButton(
-                  kind: ShunButtonKind.text, onPressed: _refresh, label: '重试'),
-            ],
+          ManagementNoticeBanner(
+            message: 'Compose 读取失败：$_error',
+            onRetry: _refresh,
           ),
         Expanded(
           child: projects.isEmpty && !_loading
@@ -335,7 +341,7 @@ class _ComposeProjectCard extends StatelessWidget {
   Widget build(BuildContext context) => ManagementCard(
         child: Column(
           children: [
-            ExpansionTile(
+            ManagementExpandableTile(
               leading: Icon(
                 project.isRunning
                     ? Icons.layers
@@ -360,9 +366,7 @@ class _ComposeProjectCard extends StatelessWidget {
               childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
               children: [
                 for (final file in project.configFiles)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
+                  ManagementDetailRow(
                     leading: const Icon(Icons.description_outlined),
                     title: const LText('Compose 配置'),
                     subtitle: LText(
@@ -374,16 +378,12 @@ class _ComposeProjectCard extends StatelessWidget {
                     onTap: () => onOpenConfig(file),
                   ),
                 if (services.isEmpty)
-                  const ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
+                  const ManagementDetailRow(
                     title: LText('当前没有项目容器'),
                   )
                 else
                   for (final service in services)
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
+                    ManagementDetailRow(
                       leading: DockerImageBadge(imageName: service.image),
                       title: LText(
                         service.composeService.isEmpty
@@ -449,31 +449,25 @@ class _ComposeProjectCard extends StatelessWidget {
                     onPressed: busy ? null : onLogs,
                     icon: const Icon(Icons.article_outlined),
                   ),
-                  PopupMenuButton<DockerComposeAction>(
-                    tooltip: localized('更多 Compose 操作'),
-                    enabled: !busy,
-                    onSelected: onAction,
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
-                        value: DockerComposeAction.pull,
-                        child: ListTile(
-                          leading: Icon(Icons.download),
-                          title: LText('仅拉取最新镜像'),
-                        ),
+                  ShunPopupMenuButton(
+                    targetBuilder: (open) => IconButton(
+                      tooltip: localized('更多 Compose 操作'),
+                      onPressed: busy ? null : open,
+                      icon: const Icon(Icons.more_vert),
+                    ),
+                    items: [
+                      prism.PopupMenuItem(
+                        label: localizedOf(context, '仅拉取最新镜像'),
+                        onPressed: () => onAction(DockerComposeAction.pull),
                       ),
-                      PopupMenuItem(
-                        value: DockerComposeAction.recreate,
-                        child: ListTile(
-                          leading: Icon(Icons.autorenew),
-                          title: LText('使用当前镜像重建容器'),
-                        ),
+                      prism.PopupMenuItem(
+                        label: localizedOf(context, '使用当前镜像重建容器'),
+                        onPressed: () => onAction(DockerComposeAction.recreate),
                       ),
-                      PopupMenuItem(
-                        value: DockerComposeAction.down,
-                        child: ListTile(
-                          leading: Icon(Icons.delete_sweep_outlined),
-                          title: LText('停止并移除项目'),
-                        ),
+                      prism.PopupMenuItem(
+                        label: localizedOf(context, '停止并移除项目'),
+                        danger: true,
+                        onPressed: () => onAction(DockerComposeAction.down),
                       ),
                     ],
                   ),
