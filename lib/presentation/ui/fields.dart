@@ -1,11 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart' as glyphs;
-import 'package:flutter/services.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../localization/localized_widgets.dart';
-import 'secret_content.dart';
 import 'components.dart' show ShunSectionItem;
+import 'secret_content.dart';
 
 class _FieldFrame extends StatelessWidget {
   const _FieldFrame({this.label, required this.child});
@@ -40,23 +40,31 @@ class _FieldFrame extends StatelessWidget {
 // FilledInputTheme 默认只给获得焦点的错误框描边；移开焦点也要能看出是哪项没通过。
 prism.InputDecoration _inputDecoration(BuildContext context,
     {String? hintText,
+    Widget? hint,
     String? helperText,
     String? errorText,
+    String? counterText,
     Widget? prefixIcon,
-    Widget? suffixIcon}) {
+    BoxConstraints? prefixIconConstraints,
+    Widget? suffixIcon,
+    bool? isDense}) {
   final errorBorder = prism.AppShape.input.copyWith(
       borderRadius: prism.AppRadius.md,
       borderSide: BorderSide(
           color: prism.Theme.of(context).colorScheme.error, width: 2));
   return prism.InputDecoration(
+    hint: hint,
     hintText: hintText == null ? null : localizedOf(context, hintText),
     helperText: helperText == null ? null : localizedOf(context, helperText),
     errorText: errorText == null ? null : localizedOf(context, errorText),
+    counterText: counterText,
     errorMaxLines: 3,
     errorBorder: errorBorder,
     focusedErrorBorder: errorBorder,
     prefixIcon: prefixIcon,
+    prefixIconConstraints: prefixIconConstraints,
     suffixIcon: suffixIcon,
+    isDense: isDense,
   );
 }
 
@@ -67,16 +75,21 @@ class ShunTextField extends StatelessWidget {
       this.focusNode,
       this.label,
       this.hintText,
+      this.hint,
       this.helperText,
       this.errorText,
       this.prefixIcon,
+      this.prefixIconConstraints,
       this.suffixIcon,
+      this.isDense,
       this.autocorrect = false,
       this.enableSuggestions = false,
       this.smartDashesType,
       this.smartQuotesType,
       this.keyboardType,
       this.textInputAction,
+      this.inputFormatters,
+      this.maxLength,
       this.onChanged,
       this.onSubmitted,
       this.enabled = true,
@@ -87,9 +100,13 @@ class ShunTextField extends StatelessWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final String? label, hintText, helperText, errorText;
-  final Widget? prefixIcon, suffixIcon;
+  final Widget? hint, prefixIcon, suffixIcon;
+  final BoxConstraints? prefixIconConstraints;
+  final bool? isDense;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
+  final int? maxLength;
   final ValueChanged<String>? onChanged, onSubmitted;
   final bool enabled, autofocus, autocorrect, enableSuggestions;
   final SmartDashesType? smartDashesType;
@@ -111,17 +128,94 @@ class ShunTextField extends StatelessWidget {
           onChanged: onChanged,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
+          inputFormatters: inputFormatters,
+          maxLength: maxLength,
           enabled: enabled,
           autofocus: autofocus,
           minLines: minLines,
           maxLines: maxLines,
           style: style,
           decoration: _inputDecoration(context,
+              hint: hint,
               hintText: hintText,
               helperText: helperText,
               errorText: errorText,
+              counterText: maxLength == null ? null : '',
               prefixIcon: prefixIcon,
-              suffixIcon: suffixIcon),
+              prefixIconConstraints: prefixIconConstraints,
+              suffixIcon: suffixIcon,
+              isDense: isDense),
+        ),
+      );
+}
+
+/// 无外框的纯文本/代码编辑区（SFTP 代码编辑器、终端大输入框）：
+/// 统一收口到 fields.dart，继承 Prism 的文本选择菜单与放大镜，同时关闭输入法联想与自动纠错。
+class ShunBareTextField extends StatelessWidget {
+  const ShunBareTextField({
+    super.key,
+    this.controller,
+    this.focusNode,
+    this.undoController,
+    this.style,
+    this.strutStyle,
+    this.maxLines,
+    this.minLines,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofocus = false,
+    this.enabled = true,
+    this.hintText,
+    this.contentPadding = const EdgeInsets.fromLTRB(6, 12, 8, 12),
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final UndoHistoryController? undoController;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final int? maxLines;
+  final int? minLines;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final bool autofocus;
+  final bool enabled;
+  final String? hintText;
+  final EdgeInsetsGeometry contentPadding;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => prism.TextField(
+        controller: controller,
+        focusNode: focusNode,
+        undoController: undoController,
+        maxLines: maxLines,
+        minLines: minLines,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        autofocus: autofocus,
+        enabled: enabled,
+        style: style,
+        strutStyle: strutStyle,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        decoration: prism.InputDecoration(
+          hintText: hintText == null ? null : localizedOf(context, hintText!),
+          border: const prism.NoInputBorder(),
+          enabledBorder: const prism.NoInputBorder(),
+          focusedBorder: const prism.NoInputBorder(),
+          disabledBorder: const prism.NoInputBorder(),
+          errorBorder: const prism.NoInputBorder(),
+          focusedErrorBorder: const prism.NoInputBorder(),
+          filled: false,
+          isDense: true,
+          contentPadding: contentPadding,
         ),
       );
 }
@@ -218,6 +312,7 @@ class ShunTextFormField extends StatelessWidget {
       this.controller,
       this.initialValue,
       this.enabled = true,
+      this.autofocus = false,
       this.autocorrect = false,
       this.enableSuggestions = false,
       this.suffixText,
@@ -228,6 +323,8 @@ class ShunTextFormField extends StatelessWidget {
       this.onChanged,
       this.validator,
       this.autovalidateMode,
+      this.inputFormatters,
+      this.maxLength,
       this.minLines,
       this.maxLines = 1,
       this.style,
@@ -240,10 +337,12 @@ class ShunTextFormField extends StatelessWidget {
       helperText,
       errorText,
       suffixText;
-  final bool enabled, autocorrect, enableSuggestions;
+  final bool enabled, autofocus, autocorrect, enableSuggestions;
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
   final AutovalidateMode? autovalidateMode;
+  final List<TextInputFormatter>? inputFormatters;
+  final int? maxLength;
   final int? minLines, maxLines;
   final TextStyle? style;
   final TextInputType? keyboardType;
@@ -255,12 +354,15 @@ class ShunTextFormField extends StatelessWidget {
           controller: controller,
           initialValue: initialValue,
           enabled: enabled,
+          autofocus: autofocus,
           enableIMEPersonalizedLearning: false,
           autocorrect: autocorrect,
           enableSuggestions: enableSuggestions,
           onChanged: onChanged,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
+          inputFormatters: inputFormatters,
+          maxLength: maxLength,
           validator: validator,
           autovalidateMode: autovalidateMode,
           minLines: minLines,
@@ -269,7 +371,8 @@ class ShunTextFormField extends StatelessWidget {
           decoration: _inputDecoration(context,
                   hintText: hintText,
                   helperText: helperText,
-                  errorText: errorText)
+                  errorText: errorText,
+                  counterText: maxLength == null ? null : '')
               .copyWith(
                   suffixText: suffixText == null
                       ? null

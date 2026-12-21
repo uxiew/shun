@@ -7,7 +7,12 @@ import 'hint.dart';
 import 'overlays.dart';
 
 export 'fields.dart'
-    show ShunTextField, ShunTextFormField, ShunFormRow, ShunSecretField;
+    show
+        ShunTextField,
+        ShunTextFormField,
+        ShunBareTextField,
+        ShunFormRow,
+        ShunSecretField;
 export 'overlays.dart';
 export 'controls.dart';
 export 'sub_page.dart';

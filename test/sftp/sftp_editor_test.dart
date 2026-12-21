@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/domain/models/settings.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/sftp/sftp_editor.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/prism_test_host.dart';
@@ -190,7 +192,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('1 / 3'), findsOneWidget);
     TextSelection selection() => tester
-        .widget<TextField>(key('sftp-editor-field'))
+        .widget<ShunBareTextField>(key('sftp-editor-field'))
         .controller!
         .selection;
     expect(selection(), const TextSelection(baseOffset: 0, extentOffset: 3));
@@ -343,7 +345,7 @@ void main() {
   testWidgets('toolbar undoes and redoes edits', (tester) async {
     await openEditor(tester, name: 'file.txt', content: 'initial');
     final field = key('sftp-editor-field');
-    String value() => tester.widget<TextField>(field).controller!.text;
+    String value() => tester.widget<ShunBareTextField>(field).controller!.text;
     await tester.tap(field);
     await tester.pump(const Duration(seconds: 1));
     await tester.enterText(field, 'edited');
@@ -373,7 +375,8 @@ void main() {
     await tester.tap(key('editor-save'));
     await tester.pumpAndSettle();
     expect(find.text('Bad state: save failed'), findsOneWidget);
-    expect(tester.widget<TextField>(field).controller!.text, '{"a": 2}');
+    expect(
+        tester.widget<ShunBareTextField>(field).controller!.text, '{"a": 2}');
     expect(find.text('* a.json'), findsOneWidget);
     expect(
         tester
@@ -386,7 +389,8 @@ void main() {
     expect(key('editor-discard'), findsOneWidget);
     await tester.tap(key('editor-discard-cancel'));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(field).controller!.text, '{"a": 2}');
+    expect(
+        tester.widget<ShunBareTextField>(field).controller!.text, '{"a": 2}');
     await tester.tap(key('editor-close'));
     await tester.pumpAndSettle();
     await tester.tap(key('editor-discard'));
@@ -403,12 +407,14 @@ void main() {
 
     RenderEditorLineNumbers gutter() => tester
         .renderObject<RenderEditorLineNumbers>(find.byType(EditorLineNumbers));
-    var editor = tester
-        .widget<TextField>(find.byKey(const ValueKey('sftp-editor-field')));
+    Finder innerField() => find.descendant(
+        of: find.byKey(const ValueKey('sftp-editor-field')),
+        matching: find.byType(prism.TextField));
+    var editor = tester.widget<prism.TextField>(innerField());
     final decoration = editor.decoration!;
-    expect(decoration.border, InputBorder.none);
-    expect(decoration.enabledBorder, InputBorder.none);
-    expect(decoration.focusedBorder, InputBorder.none);
+    expect(decoration.border, const prism.NoInputBorder());
+    expect(decoration.enabledBorder, const prism.NoInputBorder());
+    expect(decoration.focusedBorder, const prism.NoInputBorder());
     expect(decoration.filled, isFalse);
     expect(gutter().lineOffsets.keys, [1, 2]);
     final unwrappedSpacing =
@@ -440,8 +446,7 @@ void main() {
     await first.moveTo(center - const Offset(50, 0));
     await second.moveTo(center + const Offset(50, 0));
     await tester.pump();
-    editor = tester
-        .widget<TextField>(find.byKey(const ValueKey('sftp-editor-field')));
+    editor = tester.widget<prism.TextField>(innerField());
     expect(editor.style!.fontSize, greaterThan(14));
     expect(
         tester

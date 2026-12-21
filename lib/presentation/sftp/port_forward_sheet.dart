@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/icons/icons.dart' as glyphs;
 import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:shun/presentation/localization/localized_widgets.dart';
 
 import '../../application/connection/port_forward_controller.dart';
 import '../../application/connection/session_controller.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
-import '../ui/components.dart';
 import '../ui/choice_segments.dart';
+import '../ui/components.dart';
 import '../ui/form_gap.dart';
 
 class PortForwardSheet extends ConsumerStatefulWidget {
@@ -41,6 +42,7 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = prism.Theme.of(context).colorScheme;
     final forwards = ref.watch(portForwardControllerProvider);
     // 标签断线、恢复成新连接时会话列表会变：跟着重画，面板开着时断了也能马上变成不可用。
     final sessions = ref.watch(sessionControllerProvider).sessions;
@@ -87,7 +89,14 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Flexible(
                               child: ShunPill(_targetName(_target, sessions))),
-                          const Icon(Icons.arrow_drop_down),
+                          const SizedBox(width: 4),
+                          ExcludeSemantics(
+                            child: glyphs.GlyphIcon(
+                              glyphs.Glyphs.picker,
+                              size: 16,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
                         ]),
                       ),
                     ),
@@ -101,7 +110,7 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
               LText(
                 key: const ValueKey('port-forward-disconnected'),
                 canChoose ? '连接已断开，请切换目标主机' : '连接已断开，开不了新转发。重新连接后再从新连接打开。',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: TextStyle(color: colors.error),
               ),
             ],
             const SizedBox(height: 12),
@@ -115,49 +124,44 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
               selected: kind,
               onTap: (value) => setState(() => kind = value),
             ),
-            ShunSection(children: [
-              ShunSectionItem(
-                child: Column(children: [
-                  TextField(
-                    key: const ValueKey('port-forward-local-port'),
-                    controller: localPort,
-                    keyboardType: TextInputType.number,
-                    decoration: LInputDecoration(labelText: '本地端口（0 为自动）'),
-                  ),
-                  if (kind == ForwardKind.local) ...[
-                    const FormGap(),
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: TextField(
-                            key: const ValueKey('port-forward-remote-host'),
-                            controller: remoteHost,
-                            decoration: LInputDecoration(labelText: '远端主机'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            key: const ValueKey('port-forward-remote-port'),
-                            controller: remotePort,
-                            keyboardType: TextInputType.number,
-                            decoration: LInputDecoration(labelText: '端口'),
-                          ),
-                        ),
-                      ],
+            const SizedBox(height: 16),
+            ShunTextField(
+              key: const ValueKey('port-forward-local-port'),
+              controller: localPort,
+              keyboardType: TextInputType.number,
+              label: '本地端口（0 为自动）',
+            ),
+            if (kind == ForwardKind.local) ...[
+              const FormGap(),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: ShunTextField(
+                      key: const ValueKey('port-forward-remote-host'),
+                      controller: remoteHost,
+                      label: '远端主机',
                     ),
-                  ],
-                ]),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ShunTextField(
+                      key: const ValueKey('port-forward-remote-port'),
+                      controller: remotePort,
+                      keyboardType: TextInputType.number,
+                      label: '端口',
+                    ),
+                  ),
+                ],
               ),
-            ]),
-            const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 16),
             if (startError != null) ...[
               Semantics(
                 liveRegion: true,
-                child: LText(startError!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
+                child:
+                    LText(startError!, style: TextStyle(color: colors.error)),
               ),
               const SizedBox(height: 8),
             ],
@@ -190,33 +194,31 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
   }
 
   Future<void> _chooseTarget() async {
-    final selected = await showModalBottomSheet<ActiveTerminalSession>(
+    final selected = await showShunSheet<ActiveTerminalSession>(
       context: context,
-      useSafeArea: true,
+      title: '新建转发的目标主机',
       builder: (sheet) => Consumer(builder: (context, ref, _) {
         final sessions = ref.watch(sessionControllerProvider).sessions;
         final targets = sessions.where(PortForwardSheet.canStartOn);
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [
-              ShunSection(title: '新建转发的目标主机', children: [
-                if (targets.isEmpty)
-                  const ShunSectionItem(child: LText('没有已连接的 SSH 标签')),
-                for (final session in targets)
-                  ShunListRow(
-                    key: ValueKey('port-forward-target-${session.id}'),
-                    title: _targetName(session, sessions),
-                    localizeTitle: false,
-                    subtitle:
-                        '${session.host.username}@${session.host.hostname}:${session.host.port}',
-                    selected: session == _target,
-                    onTap: () => Navigator.pop(sheet, session),
-                  ),
-              ]),
-            ],
-          ),
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          children: [
+            ShunSection(children: [
+              if (targets.isEmpty)
+                const ShunSectionItem(child: LText('没有已连接的 SSH 标签')),
+              for (final session in targets)
+                ShunListRow(
+                  key: ValueKey('port-forward-target-${session.id}'),
+                  title: _targetName(session, sessions),
+                  localizeTitle: false,
+                  subtitle:
+                      '${session.host.username}@${session.host.hostname}:${session.host.port}',
+                  selected: session == _target,
+                  onTap: () => Navigator.pop(sheet, session),
+                ),
+            ]),
+          ],
         );
       }),
     );
@@ -228,6 +230,7 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
   }
 
   Widget _row(ActivePortForward item) {
+    final colors = prism.Theme.of(context).colorScheme;
     final running = item.running;
     final subtitle = [
       if (item.hostLabel != null) item.hostLabel!,
@@ -241,9 +244,7 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
       child: Row(children: [
         Icon(
           running ? Icons.swap_horiz : Icons.link_off,
-          color: running
-              ? prism.Theme.of(context).colorScheme.success
-              : prism.Theme.of(context).colorScheme.onSurfaceVariant,
+          color: running ? colors.success : colors.onSurfaceVariant,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -252,7 +253,12 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
             children: [
               LText(item.describe()),
               if (subtitle.isNotEmpty)
-                LText(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                LText(
+                  subtitle,
+                  style: prism.AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: colors.onSurfaceVariant),
+                ),
             ],
           ),
         ),

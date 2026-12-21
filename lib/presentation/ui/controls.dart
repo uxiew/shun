@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
@@ -10,13 +11,16 @@ class ShunPopupMenuButton extends StatelessWidget {
       required this.targetBuilder,
       required this.items,
       this.menuKey,
-      this.maxVisibleItems});
+      this.maxVisibleItems,
+      this.placement = prism.PopupPlacement.overAnchorEnd});
   final Widget Function(VoidCallback open) targetBuilder;
   final List<prism.PopupMenuItem> items;
   final Key? menuKey;
   final int? maxVisibleItems;
+  final prism.PopupPlacement placement;
   @override
   Widget build(BuildContext context) => prism.PopupAnchor(
+        placement: placement,
         targetBuilder: targetBuilder,
         popupBuilder: (_) => prism.PopupMenu(
             key: menuKey, items: items, maxVisibleItems: maxVisibleItems),
@@ -28,10 +32,34 @@ class ShunCheckbox extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
   @override
-  Widget build(BuildContext context) => prism.Checkbox(
-      value: value,
-      onChanged:
-          onChanged == null ? null : (next) => onChanged!(next ?? false));
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return Semantics(
+      container: true,
+      checked: value,
+      enabled: enabled,
+      onTap: enabled ? () => onChanged!(!value) : null,
+      child: Focus(
+        canRequestFocus: enabled,
+        onKeyEvent: (_, event) {
+          if (enabled &&
+              event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.space ||
+                  event.logicalKey == LogicalKeyboardKey.enter)) {
+            onChanged!(!value);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: ExcludeSemantics(
+          child: prism.Checkbox(
+            value: value,
+            onChanged: enabled ? (next) => onChanged!(next ?? false) : null,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ShunCheckRow extends StatelessWidget {

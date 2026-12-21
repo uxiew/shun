@@ -106,24 +106,22 @@ class _SftpPaneState extends State<_SftpPane> {
             return;
           }
           if (id == 'local' || remotes.length == 1) return;
-          final picked = await showModalBottomSheet<String>(
+          final picked = await showShunSheet<String>(
               context: context,
-              builder: (context) => SafeArea(
-                    child: ListView(
-                        shrinkWrap: true,
-                        padding: const EdgeInsets.all(16),
-                        children: [
-                          ShunSection(children: [
-                            for (final source in remotes)
-                              ShunListRow(
-                                title: source.displayName,
-                                localizeTitle: false,
-                                selected: source.id == id,
-                                onTap: () => Navigator.pop(context, source.id),
-                              )
-                          ])
-                        ]),
-                  ));
+              builder: (sheet) => ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      children: [
+                        ShunSection(children: [
+                          for (final source in remotes)
+                            ShunListRow(
+                              title: source.displayName,
+                              localizeTitle: false,
+                              selected: source.id == id,
+                              onTap: () => Navigator.pop(sheet, source.id),
+                            )
+                        ])
+                      ]));
           if (mounted && picked != null && picked != id) {
             widget.onSourceChanged(picked);
           }
@@ -132,6 +130,7 @@ class _SftpPaneState extends State<_SftpPane> {
 
   Widget _paneContents() => LayoutBuilder(
         builder: (context, constraints) {
+          final colors = prism.Theme.of(context).colorScheme;
           final compact = constraints.maxWidth < 260;
           final mountable = service is MountableFileTransferService
               ? service as MountableFileTransferService
@@ -146,72 +145,83 @@ class _SftpPaneState extends State<_SftpPane> {
                     : Row(
                         children: [
                           Expanded(
-                            child: PopupMenuButton<String>(
+                            child: ShunPopupMenuButton(
                               key: const ValueKey('sftp-source'),
-                              tooltip: localized('切换 ${widget.label} 文件来源'),
-                              initialValue: service.id,
-                              onSelected: (id) => id == 'connect'
-                                  ? widget.onConnect()
-                                  : widget.onSourceChanged(id),
-                              itemBuilder: (_) => [
-                                if (widget.sources.length == 1)
-                                  const PopupMenuItem(
-                                      value: 'connect',
-                                      child: LText('连接主机并打开文件')),
-                                for (final source in widget.sources)
-                                  PopupMenuItem(
-                                    value: source.id,
-                                    child: ListTile(
-                                      leading: Icon(source.isLocal
-                                          ? Icons.phone_android
-                                          : Icons.dns_outlined),
-                                      title: LText(source.displayName),
-                                      subtitle: LText(
-                                        source is MountableFileTransferService
-                                            ? source.usesAppDocuments
-                                                ? '文件 App：我的 iPhone/iPad/shun'
-                                                : source.isMounted
-                                                    ? '已挂载：${source.mountedDirectoryName}'
-                                                    : '点文件夹按钮选择手机目录'
-                                            : '已连接 SSH',
-                                      ),
+                              placement: prism.PopupPlacement.overAnchorStart,
+                              targetBuilder: (open) => Semantics(
+                                container: true,
+                                button: true,
+                                enabled: true,
+                                expanded: false,
+                                tooltip: localized('切换 ${widget.label} 文件来源'),
+                                onTap: open,
+                                child: prism.PressRegion(
+                                  onTap: open,
+                                  shape: prism.AppShape.full,
+                                  excludeFromSemantics: true,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 6,
+                                    ),
+                                    decoration: ShapeDecoration(
+                                      color: prism.SurfaceContext(context)
+                                          .raisedSurfaceLevel
+                                          .colorOf(colors),
+                                      shape: prism.AppShape.full,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          service.isLocal
+                                              ? Icons.phone_android
+                                              : Icons.dns_outlined,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Expanded(
+                                          child: LText(
+                                            service.displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: prism.AppTextStyle.caption2
+                                                .of(context, emphasized: true),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        glyphs.GlyphIcon(
+                                          glyphs.Glyphs.picker,
+                                          size: 14,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                              ],
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 6,
-                                ),
-                                decoration: ShapeDecoration(
-                                  color: prism.SurfaceContext(context)
-                                      .raisedSurfaceLevel
-                                      .colorOf(
-                                          prism.Theme.of(context).colorScheme),
-                                  shape: prism.AppShape.full,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      service.isLocal
-                                          ? Icons.phone_android
-                                          : Icons.dns_outlined,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Expanded(
-                                      child: LText(
-                                        service.displayName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: prism.AppTextStyle.caption2
-                                            .of(context, emphasized: true),
-                                      ),
-                                    ),
-                                    const Icon(Icons.arrow_drop_down, size: 18),
-                                  ],
                                 ),
                               ),
+                              items: [
+                                if (widget.sources.length == 1)
+                                  prism.PopupMenuItem(
+                                    label: localized('连接主机并打开文件'),
+                                    onPressed: widget.onConnect,
+                                  ),
+                                for (final source in widget.sources)
+                                  prism.PopupMenuItem(
+                                    label: localized(source.displayName),
+                                    subtitle: localized(
+                                      source is MountableFileTransferService
+                                          ? source.usesAppDocuments
+                                              ? '文件 App：我的 iPhone/iPad/shun'
+                                              : source.isMounted
+                                                  ? '已挂载：${source.mountedDirectoryName}'
+                                                  : '点文件夹按钮选择手机目录'
+                                          : '已连接 SSH',
+                                    ),
+                                    checked: source.id == service.id,
+                                    onPressed: () =>
+                                        widget.onSourceChanged(source.id),
+                                  ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 3),
@@ -308,13 +318,13 @@ class _SftpPaneState extends State<_SftpPane> {
                                   }
                                 }),
                               ),
-                              IconButton(
+                              prism.IconButton(
                                   tooltip: localized('复制'),
                                   onPressed: _selected.isEmpty
                                       ? null
                                       : () => _copySelection(false),
                                   icon: const Icon(Icons.copy)),
-                              IconButton(
+                              prism.IconButton(
                                   tooltip: localized('剪切'),
                                   onPressed: _selected.isEmpty
                                       ? null
@@ -322,20 +332,20 @@ class _SftpPaneState extends State<_SftpPane> {
                                   icon: const Icon(Icons.cut)),
                               if (service.isLocal ||
                                   service.supportsArchiveExtraction)
-                                IconButton(
+                                prism.IconButton(
                                     tooltip: localized('压缩'),
                                     onPressed: _selected.isEmpty || _extracting
                                         ? null
                                         : _compressSelection,
                                     icon:
                                         const Icon(Icons.folder_zip_outlined)),
-                              IconButton(
+                              prism.IconButton(
                                   tooltip: localized('删除所选文件'),
                                   onPressed: _selected.isEmpty
                                       ? null
                                       : _deleteSelection,
                                   icon: const Icon(Icons.delete_outline)),
-                              IconButton(
+                              prism.IconButton(
                                   tooltip: localized('取消多选'),
                                   onPressed: () => setState(() {
                                         _selecting = false;
@@ -367,7 +377,7 @@ class _SftpPaneState extends State<_SftpPane> {
                                     onPressed: () =>
                                         widget.clipboard.value = null)
                               else
-                                IconButton(
+                                prism.IconButton(
                                     tooltip: localized('清空文件剪贴板'),
                                     onPressed: () =>
                                         widget.clipboard.value = null,
@@ -395,9 +405,9 @@ class _SftpPaneState extends State<_SftpPane> {
                       '加载失败，点按重试\n$_error',
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: prism.AppTextStyle.caption2.of(context).copyWith(
-                            color: prism.Theme.of(context).colorScheme.error,
-                          ),
+                      style: prism.AppTextStyle.caption2
+                          .of(context)
+                          .copyWith(color: colors.error),
                     ),
                   ),
                 ),
@@ -444,71 +454,71 @@ class _SftpPaneState extends State<_SftpPane> {
             : entry.isDirectory
                 ? _open(entry.path)
                 : _edit(entry),
-        menu: PopupMenuButton<String>(
-          tooltip: localized('文件操作'),
-          padding: EdgeInsets.zero,
-          onSelected: (value) => _entryAction(value, entry),
-          itemBuilder: (_) => [
-            const PopupMenuItem(
-                value: 'select',
-                child: ListTile(
-                    leading: Icon(Icons.checklist), title: LText('多选'))),
+        menu: ShunPopupMenuButton(
+          maxVisibleItems: 9,
+          targetBuilder: (open) => Semantics(
+            container: true,
+            button: true,
+            enabled: true,
+            expanded: false,
+            tooltip: localized('文件操作'),
+            onTap: open,
+            child: Focus(
+              child: ExcludeSemantics(
+                child: prism.IconButton(
+                  tooltip: localized('文件操作'),
+                  padding: EdgeInsets.zero,
+                  iconSize: compact ? 20 : 22,
+                  onPressed: open,
+                  icon: const Icon(Icons.more_vert),
+                ),
+              ),
+            ),
+          ),
+          items: [
+            prism.PopupMenuItem(
+              label: localized('多选'),
+              glyph: glyphs.Glyphs.selectAll,
+              onPressed: () => _entryAction('select', entry),
+            ),
             if (!service.isLocal &&
                 service.supportsArchiveExtraction &&
                 !entry.isDirectory &&
                 RemoteArchive.extension(entry.name) != null)
-              PopupMenuItem(
-                value: 'extract',
-                enabled: !_extracting,
-                child: const ListTile(
-                  leading: Icon(Icons.unarchive_outlined),
-                  title: LText('解压缩'),
-                ),
+              prism.PopupMenuItem(
+                label: localized('解压缩'),
+                onPressed:
+                    _extracting ? null : () => _entryAction('extract', entry),
               ),
             if (widget.onCopyToOther != null)
-              const PopupMenuItem(
-                value: 'copy',
-                child: ListTile(
-                  leading: Icon(Icons.compare_arrows),
-                  title: LText('传输到另一栏'),
-                ),
+              prism.PopupMenuItem(
+                label: localized('传输到另一栏'),
+                onPressed: () => _entryAction('copy', entry),
               ),
             if (!entry.isDirectory)
-              const PopupMenuItem(
-                value: 'share',
-                child: ListTile(
-                  leading: Icon(Icons.ios_share_outlined),
-                  title: LText('下载 / 分享'),
-                ),
+              prism.PopupMenuItem(
+                label: localized('下载 / 分享'),
+                onPressed: () => _entryAction('share', entry),
               ),
-            const PopupMenuItem(
-              value: 'copy-path',
-              child: ListTile(
-                leading: Icon(Icons.content_copy_outlined),
-                title: LText('复制文件路径'),
-              ),
+            prism.PopupMenuItem(
+              label: localized('复制文件路径'),
+              glyph: glyphs.Glyphs.copy,
+              onPressed: () => _entryAction('copy-path', entry),
             ),
             if (service.supportsUnixPermissions)
-              const PopupMenuItem(
-                value: 'permissions',
-                child: ListTile(
-                  leading: Icon(Icons.admin_panel_settings_outlined),
-                  title: LText('修改文件权限'),
-                ),
+              prism.PopupMenuItem(
+                label: localized('修改文件权限'),
+                onPressed: () => _entryAction('permissions', entry),
               ),
-            const PopupMenuItem(
-              value: 'rename',
-              child: ListTile(
-                leading: Icon(Icons.drive_file_rename_outline),
-                title: LText('重命名'),
-              ),
+            prism.PopupMenuItem(
+              label: localized('重命名'),
+              onPressed: () => _entryAction('rename', entry),
             ),
-            const PopupMenuItem(
-              value: 'delete',
-              child: ListTile(
-                leading: Icon(Icons.delete_outline),
-                title: LText('删除'),
-              ),
+            prism.PopupMenuItem(
+              label: localized('删除'),
+              danger: true,
+              section: const prism.PopupMenuSection(),
+              onPressed: () => _entryAction('delete', entry),
             ),
           ],
         ),
@@ -660,17 +670,15 @@ class _SftpPaneState extends State<_SftpPane> {
       var opened = await source.stamp(entry.path);
       final content = await source.readTextBounded(entry.path);
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => Dialog.fullscreen(
-          child: SftpEditor(
-              name: entry.name,
-              content: content,
-              onSave: (value) async {
-                await _saveEdited(source, entry.path, value, opened);
-                opened = await source.stamp(entry.path);
-              }),
-        ),
+      await pushShunPage<void>(
+        context,
+        (_) => SftpEditor(
+            name: entry.name,
+            content: content,
+            onSave: (value) async {
+              await _saveEdited(source, entry.path, value, opened);
+              opened = await source.stamp(entry.path);
+            }),
       );
       if (mounted && identical(source, service)) await refresh();
     } on PreviewTooLarge {
@@ -684,10 +692,10 @@ class _SftpPaneState extends State<_SftpPane> {
   Future<void> _offerDownload(RemoteEntry entry) async {
     final size = entry.size > previewLimit ? formatBytes(entry.size) : null;
     final note = localized('超过在 App 里预览的上限（1 MB），没有打开。可以下载到手机，用别的 App 看。');
-    final download = await showDialog<bool>(
+    final download = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const LText('文件太大，不在这里打开'),
+      builder: (context) => ShunAlertDialog(
+        title: '文件太大，不在这里打开',
         content: Text('${entry.name}${size == null ? '' : '\n$size'}\n\n$note'),
         actions: _confirmActions(context, '下载'),
       ),
@@ -705,10 +713,11 @@ class _SftpPaneState extends State<_SftpPane> {
     final now = await source.stamp(filePath);
     if (now != opened) {
       if (!mounted) throw const _NotSaved();
-      final overwrite = await showDialog<bool>(
+      final overwrite = await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const LText('服务器上的文件变了'),
+        builder: (context) => ShunAlertDialog(
+          title: '服务器上的文件变了',
+          destructive: true,
           content:
               const LText('你打开之后，这个文件在服务器上被改过（或被删了）。保存会用编辑器里的内容整个替换它，那些修改就没了。'),
           actions: _confirmActions(context, '仍然保存'),
@@ -909,10 +918,11 @@ class _SftpPaneState extends State<_SftpPane> {
           await service.rename(entry.path, service.joinPath(path, name));
         }
       } else if (action == 'delete') {
-        final ok = await showDialog<bool>(
+        final ok = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: LText('删除 ${entry.name}？'),
+          builder: (context) => ShunAlertDialog(
+            title: '删除 ${entry.name}？',
+            destructive: true,
             content: LText(service.isLocal
                 ? '文件将从当前挂载的手机目录删除，无法撤销。'
                 : '此操作会直接修改远程服务器，无法撤销。'),
@@ -977,10 +987,11 @@ class _SftpPaneState extends State<_SftpPane> {
   Future<void> _deleteSelection() async {
     final source = service;
     final entries = _selection;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-            title: const LText('删除所选文件'),
+        builder: (context) => ShunAlertDialog(
+            title: '删除所选文件',
+            destructive: true,
             content: LText('${entries.length}\n${localized('此操作无法撤销。')}'),
             actions: _confirmActions(context, '删除')));
     if (confirmed != true) return;
@@ -999,15 +1010,16 @@ class _SftpPaneState extends State<_SftpPane> {
 
   Future<String?> _ask(String title, String hint, [String initial = '']) {
     final controller = TextEditingController(text: initial);
-    return showDialog<String>(
+    return showShunDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: LText(title),
-        content: TextField(
+      builder: (context) => ShunAlertDialog(
+        title: title,
+        hasFields: true,
+        content: ShunTextField(
           key: const ValueKey('sftp-dialog-input'),
           controller: controller,
           autofocus: true,
-          decoration: LInputDecoration(hintText: hint),
+          hintText: hint,
         ),
         actions: [
           ShunButton(
@@ -1026,7 +1038,7 @@ class _SftpPaneState extends State<_SftpPane> {
     );
   }
 
-  Future<int?> _askPermissions(RemoteEntry entry) => showDialog<int>(
+  Future<int?> _askPermissions(RemoteEntry entry) => showShunDialog<int>(
         context: context,
         builder: (_) => SftpPermissionsDialog(
             name: entry.name,
@@ -1237,14 +1249,14 @@ class _TransferProgressView extends StatelessWidget {
                   ),
                 ),
                 if (onCancel != null)
-                  IconButton(
+                  prism.IconButton(
                     key: const ValueKey('sftp-transfer-cancel'),
                     tooltip: localized('取消传输'),
                     onPressed: onCancel,
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(
-                      minWidth: 30,
-                      minHeight: 30,
+                    padding: const EdgeInsets.all(4),
+                    style: const prism.ButtonStyle(
+                      minimumSize: Size(30, 30),
+                      tapTargetSize: prism.TapTargetSize.shrinkWrap,
                     ),
                     iconSize: compact ? 16 : 18,
                     icon: const Icon(Icons.close),
@@ -1359,10 +1371,13 @@ class _FileRow extends StatelessWidget {
           child: Row(
             children: [
               if (selecting)
-                Checkbox(
-                  value: checked,
-                  onChanged: (_) => onToggle(),
-                  visualDensity: VisualDensity.compact,
+                SizedBox(
+                  width: compact ? 38 : 44,
+                  height: compact ? _compactRowHeight : 48,
+                  child: ShunCheckbox(
+                    value: checked,
+                    onChanged: (_) => onToggle(),
+                  ),
                 ),
               Expanded(
                 child: prism.ListRow(

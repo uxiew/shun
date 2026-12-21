@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/icons/icons.dart' as glyphs;
 import 'package:prism_ui/prism_ui.dart' as prism;
 import '../../application/app/settings_controller.dart';
 import '../localization/localized_widgets.dart';
@@ -572,20 +573,23 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
   Future<void> _close() async {
     if (saving) return;
     if (saved != code.text) {
-      final discard = await showDialog<bool>(
+      final discard = await showShunDialog<bool>(
           context: context,
-          builder: (context) =>
-              AlertDialog(title: const LText('放弃未保存的修改？'), actions: [
-                ShunButton(
-                    key: const ValueKey('editor-discard-cancel'),
-                    kind: ShunButtonKind.text,
-                    label: '取消',
-                    onPressed: () => Navigator.pop(context, false)),
-                ShunButton(
-                    key: const ValueKey('editor-discard'),
-                    label: '放弃',
-                    onPressed: () => Navigator.pop(context, true))
-              ]));
+          builder: (context) => ShunAlertDialog(
+                title: '放弃未保存的修改？',
+                destructive: true,
+                actions: [
+                  ShunButton(
+                      key: const ValueKey('editor-discard-cancel'),
+                      kind: ShunButtonKind.text,
+                      label: '取消',
+                      onPressed: () => Navigator.pop(context, false)),
+                  ShunButton(
+                      key: const ValueKey('editor-discard'),
+                      label: '放弃',
+                      onPressed: () => Navigator.pop(context, true)),
+                ],
+              ));
       if (discard != true || !mounted) return;
     }
     if (mounted) Navigator.pop(context);
@@ -610,8 +614,9 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = prism.Theme.of(context).colorScheme;
     code.highlight = ref.watch(settingsControllerProvider).sftpSyntaxHighlight;
-    code.dark = Theme.of(context).brightness == Brightness.dark;
+    code.dark = colors.brightness == Brightness.dark;
     code.searchMatches = searchVisible ? searchMatches : const [];
     code.currentSearchIndex = searchVisible ? currentSearchIndex : -1;
     final style = editorStyle;
@@ -695,9 +700,7 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
                           child: Padding(
                             padding: const EdgeInsets.all(8),
                             child: LText(error!,
-                                style: TextStyle(
-                                    color:
-                                        Theme.of(context).colorScheme.error)),
+                                style: TextStyle(color: colors.error)),
                           ),
                         ),
                     ]),
@@ -711,7 +714,7 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
                   child: Material(
                     color: prism.SurfaceContext(context)
                         .raisedSurfaceLevel
-                        .colorOf(prism.Theme.of(context).colorScheme),
+                        .colorOf(colors),
                     shape: prism.AppShape.lg,
                     clipBehavior: Clip.antiAlias,
                     child: prism.SurfaceScope(
@@ -727,6 +730,7 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
   }
 
   Widget _editorArea(TextStyle style, TextScaler scaler) {
+    final colors = prism.Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, constraints) {
       final digitPainter = TextPainter(
           text: TextSpan(text: '${code.text.split('\n').length}', style: style),
@@ -778,14 +782,12 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
             controller: editorScroll,
             child: EditorLineNumbers(
                 text: code.text,
-                style: style.copyWith(
-                    color:
-                        prism.Theme.of(context).colorScheme.onSurfaceVariant),
+                style: style.copyWith(color: colors.onSurfaceVariant),
                 scaler: scaler,
                 gutterWidth: gutterWidth,
                 color: prism.SurfaceContext(context)
                     .raisedSurfaceLevel
-                    .colorOf(prism.Theme.of(context).colorScheme),
+                    .colorOf(colors),
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -802,28 +804,14 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
                               : null,
                           child: SizedBox(
                             width: editorWidth,
-                            child: TextField(
+                            child: ShunBareTextField(
                               key: const ValueKey('sftp-editor-field'),
                               controller: code,
                               undoController: undo,
                               maxLines: null,
-                              autocorrect: false,
-                              enableSuggestions: false,
                               style: style,
                               strutStyle: strut,
                               keyboardType: TextInputType.multiline,
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                disabledBorder: InputBorder.none,
-                                errorBorder: InputBorder.none,
-                                focusedErrorBorder: InputBorder.none,
-                                filled: false,
-                                isDense: true,
-                                contentPadding:
-                                    EdgeInsets.fromLTRB(6, 12, 8, 12),
-                              ),
                             ),
                           ),
                         ),
@@ -847,6 +835,8 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
   }
 
   Widget _searchPanel() {
+    final colors = prism.Theme.of(context).colorScheme;
+    final searchLabel = localizedOf(context, '搜索打开的文件');
     final count = searchError ??
         (searchMatches.isEmpty
             ? '0 / 0'
@@ -855,34 +845,49 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: ShunSection(children: [
         ShunSectionItem(
-          padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+          padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
           child: Row(children: [
             Expanded(
-              child: TextField(
-                key: const ValueKey('editor-search-field'),
-                controller: search,
-                focusNode: searchFocus,
-                maxLines: 1,
-                textInputAction: TextInputAction.search,
-                decoration: LInputDecoration(
-                  labelText: '搜索打开的文件',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          key: const ValueKey('editor-search-clear'),
-                          tooltip: localized('清除'),
-                          onPressed: search.clear,
-                          icon: const Icon(Icons.clear)),
+              child: Semantics(
+                label: searchLabel,
+                child: ShunTextField(
+                  key: const ValueKey('editor-search-field'),
+                  controller: search,
+                  focusNode: searchFocus,
+                  maxLines: 1,
+                  textInputAction: TextInputAction.search,
                   isDense: true,
+                  hint: ExcludeSemantics(
+                    child: Text(
+                      searchLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prism.AppTextStyle.body
+                          .of(context)
+                          .copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                  prefixIcon: const ExcludeSemantics(
+                    child: Icon(Icons.search, size: 20),
+                  ),
+                  prefixIconConstraints:
+                      const BoxConstraints(minWidth: 36, minHeight: 36),
                 ),
               ),
             ),
-            IconButton(
+            if (search.text.isNotEmpty)
+              prism.IconButton(
+                key: const ValueKey('editor-search-clear'),
+                tooltip: localized('清除'),
+                onPressed: search.clear,
+                icon:
+                    const glyphs.GlyphIcon(glyphs.Glyphs.clearField, size: 18),
+              ),
+            prism.IconButton(
                 key: const ValueKey('editor-search-close'),
                 tooltip: localized('关闭搜索'),
                 onPressed: _toggleSearch,
-                icon: const Icon(Icons.close)),
+                icon: const Icon(Icons.close, size: 20)),
           ]),
         ),
         ShunOptionsRow<EditorSearchMode>(
@@ -905,7 +910,7 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
         ShunSectionItem(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(children: [
-            IconButton(
+            prism.IconButton(
               key: const ValueKey('editor-search-case'),
               tooltip: localized('区分大小写'),
               isSelected: searchCaseSensitive,
@@ -930,18 +935,17 @@ class _SftpEditorState extends ConsumerState<SftpEditor> {
                       : LText(count,
                           key: const ValueKey('editor-search-count'),
                           textAlign: TextAlign.end,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.error)),
+                          style: TextStyle(color: colors.error)),
                 ),
               ),
             ),
-            IconButton(
+            prism.IconButton(
                 key: const ValueKey('editor-search-previous'),
                 tooltip: localized('上一个匹配'),
                 onPressed:
                     searchMatches.isEmpty ? null : () => _navigateSearch(-1),
                 icon: const Icon(Icons.keyboard_arrow_up)),
-            IconButton(
+            prism.IconButton(
                 key: const ValueKey('editor-search-next'),
                 tooltip: localized('下一个匹配'),
                 onPressed:

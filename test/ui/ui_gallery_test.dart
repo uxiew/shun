@@ -1121,7 +1121,7 @@ void main() {
         final files = await openFiles(tester);
         BuildContext page() => tester.element(key('sftp-title-bar'));
         const name = 'settings.json';
-        unawaited(showDialog<int>(
+        unawaited(showShunDialog<int>(
           context: page(),
           builder: (_) =>
               const SftpPermissionsDialog(name: name, initialMode: '644'),

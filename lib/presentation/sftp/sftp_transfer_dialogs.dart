@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../infrastructure/ssh/sftp_service.dart';
@@ -20,11 +20,11 @@ Future<bool> confirmReplaceDialog(
           .substring(0, 19),
   ].join(' · ');
   final warning = localized('这里已经有同名文件。替换后原来的内容就没了，无法撤销。');
-  final ok = await showDialog<bool>(
+  final ok = await showShunDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const LText('替换同名文件？'),
-      scrollable: true,
+    builder: (context) => ShunAlertDialog(
+      title: '替换同名文件？',
+      destructive: true,
       content: _TransferNotice(
         file: '$name${details.isEmpty ? '' : '\n$details'}',
         note: warning,
@@ -63,11 +63,10 @@ Future<bool?> askResumeDialog(
     return false;
   }
   final note = localized('这个文件名上次没传完，已传的部分还在。续传会接着它往后写，只有确定是同一个文件时才选；不确定就从头传。');
-  return showDialog<bool>(
+  return showShunDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const LText('上次没传完'),
-      scrollable: true,
+    builder: (context) => ShunAlertDialog(
+      title: '上次没传完',
       content: _TransferNotice(
         file: '$name\n${formatBytes(sent)} / ${formatBytes(total)}',
         note: note,

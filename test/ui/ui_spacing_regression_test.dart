@@ -3,6 +3,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shun/presentation/settings/github_manual_config.dart';
 import 'package:shun/presentation/sftp/sftp_permissions_dialog.dart';
+import 'package:shun/presentation/ui/components.dart';
+
+import '../support/prism_test_host.dart';
 
 void main() {
   testWidgets('permission help wraps fully with a keyboard and large text',
@@ -11,16 +14,17 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     int? result;
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: prismTestDelegates,
       builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
               textScaler: const TextScaler.linear(1.4),
               viewInsets: const EdgeInsets.only(bottom: 280)),
-          child: child!),
+          child: prismTestBuilder(context, child)),
       home: Builder(
           builder: (context) => Scaffold(
               body: TextButton(
                   onPressed: () async {
-                    result = await showDialog<int>(
+                    result = await showShunDialog<int>(
                         context: context,
                         builder: (_) => const SftpPermissionsDialog(
                             name: 'docker-compose.yml', initialMode: '644'));

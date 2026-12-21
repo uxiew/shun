@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shun/infrastructure/ssh/sftp_service.dart';
 import 'package:shun/presentation/sftp/sftp_permissions_dialog.dart';
 import 'package:shun/presentation/sftp/sftp_transfer_dialogs.dart';
+import 'package:shun/presentation/ui/components.dart';
 
 import '../support/prism_test_host.dart';
 
@@ -24,7 +25,7 @@ Future<BuildContext> _host(WidgetTester tester) async {
   return tester.element(find.byKey(key));
 }
 
-Future<int?> _permissions(BuildContext context) => showDialog<int>(
+Future<int?> _permissions(BuildContext context) => showShunDialog<int>(
       context: context,
       builder: (_) =>
           const SftpPermissionsDialog(name: 'report.txt', initialMode: '644'),
@@ -49,7 +50,13 @@ void main() {
     final result = _permissions(await _host(tester));
     await tester.pumpAndSettle();
     final input = find.byKey(const ValueKey('sftp-permissions-input'));
-    expect(tester.getSemantics(input).value, '644');
+    expect(
+      tester
+          .getSemantics(
+              find.descendant(of: input, matching: find.byType(EditableText)))
+          .value,
+      '644',
+    );
     expect(find.byKey(const ValueKey('sftp-permissions-help')), findsOneWidget);
 
     await tester.enterText(input, '888');

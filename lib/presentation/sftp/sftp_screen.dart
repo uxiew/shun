@@ -6,27 +6,28 @@ import '../../infrastructure/ssh/zip_selection.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:prism_ui/icons/icons.dart' as glyphs;
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:share_plus/share_plus.dart';
+import 'package:shun/presentation/localization/localized_widgets.dart';
 
-import '../../application/connection/session_controller.dart';
 import '../../application/app/home_navigation.dart';
+import '../../application/app/settings_controller.dart';
+import '../../application/connection/session_controller.dart';
 import '../../application/vault/vault_controller.dart';
 import '../../domain/models/host.dart';
-import '../vault/connect_host.dart';
-import '../ui/choice_segments.dart';
-import '../../application/app/settings_controller.dart';
 import '../../infrastructure/ssh/android_document_tree_service.dart';
 import '../../infrastructure/ssh/sftp_service.dart';
 import '../../infrastructure/ssh/ssh_lease.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/storage/picked_files.dart';
+import '../ui/choice_segments.dart';
 import '../ui/components.dart';
 import '../ui/custom_background.dart';
 import '../ui/empty_state.dart';
+import '../vault/connect_host.dart';
 import 'sftp_editor.dart';
 import 'sftp_permissions_dialog.dart';
 import 'sftp_transfer_dialogs.dart';
@@ -261,21 +262,20 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
     if (!mounted) return;
     final hosts =
         vault.hosts.where((h) => !h.hidden && h.protocol == HostProtocol.ssh);
-    final host = await showModalBottomSheet<HostProfile>(
+    final host = await showShunSheet<HostProfile>(
       context: context,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-          child: ListView(
+      title: '连接主机并打开文件',
+      builder: (sheet) => ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         children: [
-          ShunSection(title: '连接主机并打开文件', children: [
+          ShunSection(children: [
             if (hosts.isEmpty)
               ShunListRow(
                   title: '添加连接',
                   leading: const Icon(Icons.add),
                   onTap: () {
-                    Navigator.pop(context);
+                    Navigator.pop(sheet);
                     ref.read(homeTabProvider.notifier).state = 0;
                   }),
             for (final host in hosts)
@@ -285,10 +285,10 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
                   localizeTitle: false,
                   subtitle: host.hostname,
                   leading: const Icon(Icons.dns_outlined),
-                  onTap: () => Navigator.pop(context, host)),
+                  onTap: () => Navigator.pop(sheet, host)),
           ])
         ],
-      )),
+      ),
     );
     if (!mounted || host == null) return;
     final session = await connectHostFromList(context, host);
@@ -426,30 +426,32 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
       {bool resumePhoneCopy = false}) async {
     if (_transfer != null) return;
     if (selection.move) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-              title: const LText('移动所选文件？'),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(
-                    '${selection.source.displayName} → ${target.displayName}\n${target.displayPath(path)}'),
-                const LText('传输并校验成功后删除源文件'),
-              ]),
+          builder: (context) => ShunAlertDialog(
+              title: '移动所选文件？',
+              content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        '${selection.source.displayName} → ${target.displayName}\n${target.displayPath(path)}'),
+                    const SizedBox(height: 8),
+                    const LText('传输并校验成功后删除源文件'),
+                  ]),
               actions: _confirmActions(context, '移动')));
       if (confirmed != true || !mounted) return;
     }
     if (_transfer != null) return;
     var allowServerDirect = false;
     if (crossesServers(selection.source, target)) {
-      final choice = await showDialog<TransferRoute>(
+      final choice = await showShunDialog<TransferRoute>(
           context: context,
-          builder: (context) => AlertDialog(
-                title: const LText('在两台服务器之间怎么传？'),
-                content: const SingleChildScrollView(
-                  child: LText('手机中转：分别按两台服务器各自的连接路线，经手机收发，走手机流量。\n'
-                      '服务器直传：让源服务器直接连接目标服务器，不经过手机，也不走你为目标设置的代理或跳板；'
-                      '目标的身份由源服务器自己的 known_hosts 核对，需要源服务器能用密钥登录目标。'),
-                ),
+          builder: (context) => ShunAlertDialog(
+                title: '在两台服务器之间怎么传？',
+                content: const LText('手机中转：分别按两台服务器各自的连接路线，经手机收发，走手机流量。\n'
+                    '服务器直传：让源服务器直接连接目标服务器，不经过手机，也不走你为目标设置的代理或跳板；'
+                    '目标的身份由源服务器自己的 known_hosts 核对，需要源服务器能用密钥登录目标。'),
                 actions: [
                   ShunButton(
                     key: const ValueKey('sftp-dialog-cancel'),
@@ -518,12 +520,11 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
           targetDirectory: path, allowServerDirect: allowServerDirect);
       if (!mounted) return;
       if (plan.relayReason != null) {
-        final accepted = await showDialog<bool>(
+        final accepted = await showShunDialog<bool>(
             context: context,
-            builder: (context) => AlertDialog(
-                  title: const LText('改用手机中转？'),
-                  content: SingleChildScrollView(
-                      child: Column(
+            builder: (context) => ShunAlertDialog(
+                  title: '改用手机中转？',
+                  content: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -531,9 +532,9 @@ class _SftpScreenState extends ConsumerState<SftpScreen> {
                           '服务器直传不可用。直传需要服务器之间可达，并已配置密钥认证和可信主机指纹。手机中转会使用手机流量。'),
                       const SizedBox(height: 12),
                       Text(plan.relayReason!,
-                          style: Theme.of(context).textTheme.bodySmall),
+                          style: prism.AppTextStyle.footnote.of(context)),
                     ],
-                  )),
+                  ),
                   actions: _confirmActions(context, '使用手机中转'),
                 ));
         if (accepted != true || !mounted) return;

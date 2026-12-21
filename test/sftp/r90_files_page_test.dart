@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/infrastructure/ssh/sftp_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/sftp/sftp_screen.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/ui/empty_state.dart';
 
 import '../support/prism_test_host.dart';
@@ -144,10 +145,10 @@ void main() {
     await tester.pumpAndSettle();
     final data = tester.getSemantics(row).getSemanticsData();
     expect(data.flagsCollection.isSelected, Tristate.isTrue);
-    final box = tester.widget<Checkbox>(find.byType(Checkbox));
+    final box = tester.widget<ShunCheckbox>(find.byType(ShunCheckbox));
     expect(box.value, isTrue);
     expect(
-      tester.getSemantics(find.byType(Checkbox)),
+      tester.getSemantics(find.byType(ShunCheckbox)),
       matchesSemantics(
         hasCheckedState: true,
         isChecked: true,
@@ -160,9 +161,10 @@ void main() {
     );
 
     // 点勾选框取消这一项：还在多选里，数量回到 0。
-    await tester.tap(find.byType(Checkbox));
+    await tester.tap(find.byType(ShunCheckbox));
     await tester.pumpAndSettle();
-    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    expect(
+        tester.widget<ShunCheckbox>(find.byType(ShunCheckbox)).value, isFalse);
     expect(
         tester.getSemantics(row).getSemanticsData().flagsCollection.isSelected,
         Tristate.isFalse);

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
+
 import '../../infrastructure/ssh/sftp_service.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
@@ -24,44 +25,46 @@ class _SftpPermissionsDialogState extends State<SftpPermissionsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const LText('修改文件权限'),
-      content: SingleChildScrollView(
-          child: Form(
-              key: _form,
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.name,
-                        style: prism.AppTextStyle.headline.of(context)),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      key: const ValueKey('sftp-permissions-input'),
-                      controller: _controller,
-                      autofocus: true,
-                      keyboardType: TextInputType.number,
-                      maxLength: 4,
-                      decoration: LInputDecoration(
-                          labelText: 'Unix 权限',
-                          hintText: '例如 644 或 0755',
-                          errorMaxLines: 3),
-                      validator: (value) =>
-                          parseUnixPermissions(value ?? '') == null
-                              ? localized('请输入 3 或 4 位八进制权限（0-7）')
-                              : null,
-                    ),
-                    const SizedBox(height: 8),
-                    LText(
-                      '依次表示所有者、用户组和其他用户的读写执行权限',
-                      key: const ValueKey('sftp-permissions-help'),
-                      style: prism.AppTextStyle.footnote.of(context).copyWith(
-                            color: prism.Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                    ),
-                  ]))),
+    final colors = prism.Theme.of(context).colorScheme;
+    return ShunAlertDialog(
+      title: '修改文件权限',
+      hasFields: true,
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.name,
+              style: prism.AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(color: colors.onSurface),
+            ),
+            const SizedBox(height: 12),
+            ShunTextFormField(
+              key: const ValueKey('sftp-permissions-input'),
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              label: 'Unix 权限',
+              hintText: '例如 644 或 0755',
+              validator: (value) => parseUnixPermissions(value ?? '') == null
+                  ? localized('请输入 3 或 4 位八进制权限（0-7）')
+                  : null,
+            ),
+            const SizedBox(height: 8),
+            LText(
+              '依次表示所有者、用户组和其他用户的读写执行权限',
+              key: const ValueKey('sftp-permissions-help'),
+              style: prism.AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: colors.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
       actions: [
         ShunButton(
           key: const ValueKey('sftp-permissions-cancel'),

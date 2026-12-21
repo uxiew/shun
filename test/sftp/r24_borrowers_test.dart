@@ -28,6 +28,7 @@ import 'package:shun/infrastructure/ssh/sftp_service.dart';
 import 'package:shun/infrastructure/ssh/ssh_lease.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/presentation/sftp/sftp_transfer_dialogs.dart';
+import 'package:shun/presentation/ui/components.dart';
 
 import '../support/prism_test_host.dart';
 import '../support/test_terminal.dart';
@@ -629,7 +630,8 @@ void previewAndSave() {
       await tester.pumpAndSettle();
       expect(find.byType(SftpEditor), findsOneWidget);
       phone.put('/a.txt', Uint8List.fromList('changed by someone'.codeUnits));
-      await tester.enterText(find.byType(TextField).first, 'mine');
+      await tester.enterText(
+          find.byKey(const ValueKey('sftp-editor-field')), 'mine');
       await tester.tap(find.text('保存'));
       await untilAsked(tester);
       expect(find.text('服务器上的文件变了'), findsOneWidget);
@@ -645,7 +647,8 @@ void previewAndSave() {
       expect(phone.text('/a.txt'), 'mine');
 
       // 刚保存过的版本就是新的基准：再保存不再问。
-      await tester.enterText(find.byType(TextField).first, 'mine again');
+      await tester.enterText(
+          find.byKey(const ValueKey('sftp-editor-field')), 'mine again');
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
       expect(find.text('服务器上的文件变了'), findsNothing);
@@ -659,10 +662,13 @@ void transferDialogs() {
   Future<Object?> run(WidgetTester tester,
       Future<Object?> Function(BuildContext context) open, String? tap) async {
     late BuildContext context;
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
-      context = c;
-      return const SizedBox();
-    })));
+    await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: Builder(builder: (c) {
+          context = c;
+          return const SizedBox();
+        })));
     Object? result = #pending;
     unawaited(open(context).then((value) => result = value));
     await tester.pumpAndSettle();
@@ -695,7 +701,7 @@ void transferDialogs() {
           await run(tester,
               (c) => askResumeDialog(c, bigger, '/d/a.part', 'a', 10), null),
           isFalse);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ShunAlertDialog), findsNothing);
     });
 
     testWidgets('续传：有半截时写出已传多少；续传 / 从头传 / 取消各自不同', (tester) async {

@@ -51,6 +51,8 @@ void main() {
     final allowed = {
       // 建终端的唯一位置。
       'lib/application/terminal/terminal_engine.dart',
+      // 根宿主同步后台 Ghostty 终端主题。
+      'lib/presentation/ui/shun_ui_host.dart',
       // 按适配器类型挑视图的唯一位置与引擎视图自身。
       'lib/presentation/terminal/terminal_view.dart',
       'lib/presentation/terminal/ghostty_terminal_view.dart',

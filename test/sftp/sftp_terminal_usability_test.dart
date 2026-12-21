@@ -14,6 +14,7 @@ import 'package:shun/infrastructure/ssh/file_selection.dart';
 import 'package:shun/infrastructure/ssh/zip_selection.dart';
 import 'package:shun/presentation/home_shell.dart';
 import 'package:shun/presentation/sftp/sftp_screen.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/terminal/terminal_special_keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
@@ -182,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester
-            .widgetList<Checkbox>(find.byType(Checkbox))
+            .widgetList<ShunCheckbox>(find.byType(ShunCheckbox))
             .where((c) => c.value == true),
         hasLength(2));
     await tester.tap(find.byTooltip('复制'));
