@@ -30,12 +30,8 @@ class TerminalLinkSheet extends ConsumerWidget {
 
   final TerminalLinkReview link;
 
-  // 底部面板是抬起后的页面层：里面的块从这一层再往上数，深色下不然会和面板同色。
   @override
-  Widget build(BuildContext context, WidgetRef ref) => prism.Theme(
-        data: prism.Theme.of(context).elevated,
-        child: Builder(builder: (context) => _content(context, ref)),
-      );
+  Widget build(BuildContext context, WidgetRef ref) => _content(context, ref);
 
   Widget _content(BuildContext context, WidgetRef ref) {
     final colors = prism.Theme.of(context).colorScheme;

@@ -34,15 +34,11 @@ Future<TerminalKeySettingsResult?> showTerminalKeySettings(
     showShunSheet<TerminalKeySettingsResult>(
       context: context,
       expanded: true,
-      // 底部面板是抬起后的页面层：里面的卡片、胶囊从这一层再往上数，深色下不然会和面板同色。
-      builder: (context) => prism.Theme(
-        data: prism.Theme.of(context).elevated,
-        child: _TerminalKeySettingsSheet(
-          globalOrder: globalOrder,
-          customKeys: customKeys,
-          hostLabel: hostLabel,
-          hostOrder: hostOrder,
-        ),
+      builder: (_) => _TerminalKeySettingsSheet(
+        globalOrder: globalOrder,
+        customKeys: customKeys,
+        hostLabel: hostLabel,
+        hostOrder: hostOrder,
       ),
     );
 

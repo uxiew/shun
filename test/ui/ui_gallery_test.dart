@@ -558,7 +558,7 @@ void main() {
             tester.element(find.byType(VaultScreen)),
             catalogId: catalogId));
         await settle(tester);
-        expect(find.byKey(const ValueKey('non-modal-panel')), findsOneWidget);
+        expect(find.byType(TailscaleSettingsScreen), findsOneWidget);
         return container;
       }
 

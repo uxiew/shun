@@ -26,7 +26,6 @@ import 'package:shun/infrastructure/tailscale/tailscale_device.dart';
 import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:shun/presentation/tailscale/tailscale_catalog_screen.dart';
 import 'package:shun/presentation/tailscale/tailscale_settings_screen.dart';
-import 'package:shun/presentation/ui/non_modal_panel.dart';
 import 'package:shun/presentation/vault/host_editor.dart';
 import 'package:shun/presentation/ui/secret_content.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -533,24 +532,19 @@ void main() {
         'tskey-api-BAD');
   });
 
-  testWidgets('所有者 11-02：面板非模态，背后的按钮点得到；下滑能关', (tester) async {
+  testWidgets('统一为标准 Prism 模态弹层：带顶部拖拽条与模态遮罩，下滑能关', (tester) async {
     repo.caches['ts-home'] =
         const CatalogCache(catalogId: 'ts-home', tailnet: '-', label: 'home');
     final results = await openSettings(tester, 'ts-home');
-    // 判据（docs/24 3.4）：面板没新增遮罩、背后真点得到。页面路由自己那层不可见、不拦点击的
-    // barrier 本来就在，不要求整棵树为零。
-    expect(find.byKey(nonModalPanelKey), findsOneWidget);
-    expect(find.byType(ModalBarrier), findsOneWidget,
-        reason: '只有页面路由自己那一层（不可见、不拦点击）');
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(results, [null], reason: '背后的按钮真点到了：又开一个，旧的关掉');
     expect(find.byType(TailscaleSettingsScreen), findsOneWidget);
+    expect(find.byType(prism.SheetDragHandle), findsOneWidget);
+    expect(find.byType(ModalBarrier).evaluate().length, greaterThan(1));
 
     await tester.fling(
-        find.text('Tailscale 设置').first, const Offset(0, 800), 2000);
+        find.text('Tailscale 设置').first, const Offset(0, 1800), 4000);
     await tester.pumpAndSettle();
     expect(find.byType(TailscaleSettingsScreen), findsNothing);
+    expect(results, [null]);
   });
 
   testWidgets('所有者 11-02：切底栏就关', (tester) async {
@@ -569,7 +563,7 @@ void main() {
     List<String> panelKeys(WidgetTester tester) => [
           for (final element in find
               .descendant(
-                of: find.byKey(nonModalPanelKey),
+                of: find.byType(TailscaleSettingsScreen),
                 matching:
                     find.byWidgetPredicate((w) => w.key is ValueKey<String>),
               )
@@ -653,7 +647,7 @@ void main() {
     /// 面板关了、什么都没存、没发请求；再打开两个框都是空的。
     Future<void> expectDraftGone(
         WidgetTester tester, List<TailscaleSettingsResult?> results) async {
-      expect(find.byKey(nonModalPanelKey), findsNothing);
+      expect(find.byType(TailscaleSettingsScreen), findsNothing);
       expect(results, [null]);
       expect(secrets.values, isEmpty);
       expect(repo.caches['ts-home']!.importDefaults, isEmpty);
@@ -675,7 +669,7 @@ void main() {
     testWidgets('下滑关面板：填了没存的 key 和用户名不留', (tester) async {
       final results = await openWithDraft(tester);
       await tester.fling(
-          find.text('Tailscale 设置').first, const Offset(0, 800), 2000);
+          find.text('Tailscale 设置').first, const Offset(0, 1800), 4000);
       await tester.pumpAndSettle();
       await expectDraftGone(tester, results);
     });
@@ -698,7 +692,7 @@ void main() {
       await tester.pump();
       expect(await tester.binding.handlePopRoute(), isTrue);
       await tester.pumpAndSettle();
-      expect(find.byKey(nonModalPanelKey), findsNothing);
+      expect(find.byType(TailscaleSettingsScreen), findsNothing);
       expect(results, [null]);
       expect(secrets.values,
           {'tailscale.catalog.ts-home.accessToken': 'tskey-api-OLD'});
@@ -818,22 +812,23 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('面板开着：背后的列表项点得到、面板不关，没有多出遮罩', (tester) async {
+    testWidgets('模态弹层统一带遮罩：开着时拦住背后点击，点遮罩关闭面板且不触发背后列表', (tester) async {
       repo.caches['ts-home'] =
           const CatalogCache(catalogId: 'ts-home', tailnet: '-', label: 'home');
       final (results, taps) = await openOverList(tester, 'ts-home');
       final barriers = find.byType(ModalBarrier).evaluate().length;
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.byKey(nonModalPanelKey), findsOneWidget);
-      expect(find.byType(ModalBarrier).evaluate().length, barriers,
-          reason: '开面板不加遮罩');
+      expect(find.byType(TailscaleSettingsScreen), findsOneWidget);
+      expect(
+          find.byType(ModalBarrier).evaluate().length, greaterThan(barriers));
 
-      await tester.tap(find.byKey(const ValueKey('behind-item')));
+      await tester.tap(find.byKey(const ValueKey('behind-item')),
+          warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(taps, hasLength(1), reason: '背后那一行真点到了');
-      expect(find.byKey(nonModalPanelKey), findsOneWidget);
-      expect(results, isEmpty, reason: '面板没关');
+      expect(taps, isEmpty, reason: '模态遮罩挡住背后列表误触');
+      expect(find.byType(TailscaleSettingsScreen), findsNothing);
+      expect(results, [null]);
     });
 
     testWidgets('删除 key 的确认框是模态的：开着时背后点不到，点外面只是关确认框、什么都不删', (tester) async {
@@ -847,9 +842,11 @@ void main() {
           find.byKey(const ValueKey('ts-settings-forget-key-confirm'));
       expect(confirm, findsOneWidget);
       expect(find.byType(ModalBarrier).evaluate().length, barriers + 1);
-      expect(find.ancestor(of: confirm, matching: find.byKey(nonModalPanelKey)),
+      expect(
+          find.ancestor(
+              of: confirm, matching: find.byType(TailscaleSettingsScreen)),
           findsNothing,
-          reason: '确认框不在面板里');
+          reason: '确认框独立浮在面板之上');
 
       await tester.tap(find.byKey(const ValueKey('behind-item')),
           warnIfMissed: false);
@@ -858,7 +855,7 @@ void main() {
       expect(confirm, findsNothing);
       expect(secrets.values,
           {'tailscale.catalog.ts-home.accessToken': 'tskey-api-OLD'});
-      expect(find.byKey(nonModalPanelKey), findsOneWidget);
+      expect(find.byType(TailscaleSettingsScreen), findsOneWidget);
       expect(results, isEmpty);
       expectMaskedKey(tester);
 
@@ -952,7 +949,7 @@ void main() {
 
   testWidgets('UXR04：底部面板，默认只有两项输入；key 框防截屏；第一个来源不问名称', (tester) async {
     await openSettings(tester, null);
-    final panel = find.byKey(nonModalPanelKey);
+    final panel = find.byType(TailscaleSettingsScreen);
     expect(panel, findsOneWidget);
     expect(find.descendant(of: panel, matching: find.byType(EditableText)),
         findsNWidgets(2));
@@ -1432,7 +1429,7 @@ void main() {
     expect(find.byType(FloatingActionButton), findsNothing);
     await tester.tap(add);
     await tester.pumpAndSettle();
-    expect(find.byKey(nonModalPanelKey), findsOneWidget);
+    expect(find.byType(TailscaleSettingsScreen), findsOneWidget);
   });
 
   testWidgets('没关联目录的主机，编辑器里不出现目录来源', (tester) async {

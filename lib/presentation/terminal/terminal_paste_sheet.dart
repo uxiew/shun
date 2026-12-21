@@ -114,12 +114,8 @@ class _TerminalPasteSheetState extends ConsumerState<TerminalPasteSheet> {
 
   void _onEdited() => setState(() => _error = null);
 
-  // 底部面板是抬起后的页面层：里面的块、胶囊从这一层再往上数，深色下不然会和面板同色。
   @override
-  Widget build(BuildContext context) => prism.Theme(
-        data: prism.Theme.of(context).elevated,
-        child: Builder(builder: _content),
-      );
+  Widget build(BuildContext context) => _content(context);
 
   Widget _content(BuildContext context) {
     // 连接断开、恢复、标签关闭都会改会话状态，跟着重建，按钮和提示跟上。

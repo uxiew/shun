@@ -62,8 +62,6 @@ class TailscaleCatalogScreen extends ConsumerStatefulWidget {
 
 class _TailscaleCatalogScreenState
     extends ConsumerState<TailscaleCatalogScreen> {
-  final _scaffold = GlobalKey<ScaffoldState>();
-
   List<CatalogCache>? _sources;
   List<MissingCatalogSource> _missing = const [];
   String? _error;
@@ -146,7 +144,7 @@ class _TailscaleCatalogScreenState
 
   /// 新建来源走 Tailscale 设置页（R26）：填 key、默认用户名，保存后读一次，再进它的设备页。
   Future<void> _add() async {
-    final result = await showTailscaleSettingsOn(_scaffold.currentState!);
+    final result = await openTailscaleSettings(context);
     if (result == null || result.removed || !mounted) {
       await _load();
       return;
@@ -191,7 +189,6 @@ class _TailscaleCatalogScreenState
   Widget build(BuildContext context) {
     final sources = _sources;
     return ShunSubPage(
-      scaffoldKey: _scaffold,
       title: const LText('Tailscale 设备目录'),
       actions: [
         const HintButton(title: 'Tailscale 设备目录', message: _catalogAbout),
@@ -288,8 +285,6 @@ class CatalogSourceScreen extends ConsumerStatefulWidget {
 }
 
 class _CatalogSourceScreenState extends ConsumerState<CatalogSourceScreen> {
-  final _scaffold = GlobalKey<ScaffoldState>();
-
   CatalogCache? _cache;
   bool _hasSaved = false;
   bool _busy = false;
@@ -341,8 +336,8 @@ class _CatalogSourceScreenState extends ConsumerState<CatalogSourceScreen> {
   }
 
   Future<void> _settings() async {
-    final result = await showTailscaleSettingsOn(
-      _scaffold.currentState!,
+    final result = await openTailscaleSettings(
+      context,
       catalogId: widget.catalogId,
     );
     if (!mounted) return;
@@ -401,7 +396,7 @@ class _CatalogSourceScreenState extends ConsumerState<CatalogSourceScreen> {
         .compareTo(catalogDeviceName(b).toLowerCase()));
     final now = DateTime.now();
     return ShunSubPage(
-      scaffoldKey: _scaffold, // 还没读到缓存时先空着，别闪一下内部 ID。
+      // 还没读到缓存时先空着，别闪一下内部 ID。
       title: Text(cache == null ? '' : catalogSourceName(cache)),
       actions: [
         if (_hasSaved)

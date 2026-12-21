@@ -22,7 +22,6 @@ import '../../infrastructure/tailscale/catalog_cache.dart';
 import '../../infrastructure/tailscale/catalog_cache_repository.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
-import '../ui/non_modal_panel.dart';
 import 'catalog_text.dart';
 import '../ui/choice_segments.dart';
 import '../vault/connection_route_draft.dart';
@@ -38,27 +37,24 @@ import 'tailscale_catalog_screen.dart';
 /// 设置页的结果：保存了哪个来源（新建时是新的 ID），或者来源被移除了。取消是 null。
 typedef TailscaleSettingsResult = ({String catalogId, bool removed});
 
+/// 与全应用其他表单弹层统一走 [showShunFormSheet]（Prism 标准模态弹层与顶部拖拽条）。
 Future<TailscaleSettingsResult?> openTailscaleSettings(
   BuildContext context, {
   String? catalogId,
-}) =>
-    showTailscaleSettingsOn(Scaffold.of(context), catalogId: catalogId);
-
-/// 非模态（所有者 11-02）：不盖遮罩，背后的列表照常能看能点；下滑、返回键、切底栏都关。
-/// 代价是没保存的 key 跟着没了，剪贴板里一般还有，重新粘就行。面板本身见 ui/non_modal_panel.dart。
-Future<TailscaleSettingsResult?> showTailscaleSettingsOn(
-  ScaffoldState scaffold, {
-  String? catalogId,
-}) =>
-    showNonModalPanel<TailscaleSettingsResult>(
-      scaffold,
-      builder: (_, close) => prism.ElevatedSurfaceTheme(
-        child: TailscaleSettingsScreen(
-          catalogId: catalogId,
-          onDone: close,
-        ),
-      ),
-    );
+}) {
+  var closed = false;
+  return showShunFormSheet<TailscaleSettingsResult>(
+    context: context,
+    builder: (sheetContext) => TailscaleSettingsScreen(
+      catalogId: catalogId,
+      onDone: (result) {
+        if (closed || !sheetContext.mounted) return;
+        closed = true;
+        Navigator.of(sheetContext).pop(result);
+      },
+    ),
+  );
+}
 
 /// Tailscale 设置（R26、R75，学 TermRover：浮在列表上的面板，常用的就两项；多了路线、地址类型和分组，都收进高级）。
 ///
@@ -118,6 +114,7 @@ class _TailscaleSettingsScreenState
 
   /// 「高级」开没开。null：表单还没画出来过，第一次画时按路线坏没坏定（见 build）。
   bool? _advancedOpen;
+  final _advancedKey = GlobalKey();
 
   late var _sync = ref.read(settingsControllerProvider).tailscaleSyncSeconds;
 
@@ -286,13 +283,35 @@ class _TailscaleSettingsScreenState
     return _routePreview(vault).error;
   }
 
+  void _toggleAdvanced(bool currentlyOpen) {
+    final next = !currentlyOpen;
+    setState(() => _advancedOpen = next);
+    if (next) _revealAdvanced();
+  }
+
+  void _revealAdvanced() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _advancedKey.currentContext;
+      if (!mounted || target == null) return;
+      unawaited(Scrollable.ensureVisible(
+        target,
+        alignment: 0.0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      ));
+    });
+  }
+
   Future<void> _save() async {
     final vault = ref.read(vaultControllerProvider).data;
     final advanced = _invalidAdvanced(vault);
     final invalid = _invalidBasics(vault) ?? advanced;
     if (invalid != null) {
       // 错在收着的高级里就打开：不然底下说端口不对，面板上却找不到端口。
-      if (advanced != null) _advancedOpen = true;
+      if (advanced != null) {
+        _advancedOpen = true;
+        _revealAdvanced();
+      }
       _message(invalid);
       return;
     }
@@ -648,6 +667,7 @@ class _TailscaleSettingsScreenState
                     // 一行 Prism 分组卡片（R89，写法同主机表单的「高级」）：读屏是带「已展开 / 已收起」的按钮，
                     // ⓘ 自成节点。收着时下面的字段不建出来，默认就只有两个输入框。
                     prism.ItemPositionProvider(
+                      key: _advancedKey,
                       position: prism.ItemPosition.startAndEnd,
                       child: ShunListRow(
                         key: const ValueKey('ts-settings-advanced'),
@@ -674,8 +694,7 @@ class _TailscaleSettingsScreenState
                           ],
                         ),
                         expanded: advancedOpen,
-                        onTap: () =>
-                            setState(() => _advancedOpen = !advancedOpen),
+                        onTap: () => _toggleAdvanced(advancedOpen),
                       ),
                     ),
                     if (advancedOpen) ...[

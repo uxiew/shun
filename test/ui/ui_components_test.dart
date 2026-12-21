@@ -5,13 +5,17 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/application/app/app_lock.dart';
 import 'package:shun/application/app/sensitive_screen.dart';
 import 'package:shun/domain/models/settings.dart';
 import 'package:shun/infrastructure/platform/device_auth.dart';
 import 'package:shun/infrastructure/platform/window_security.dart';
-import 'package:shun/presentation/ui/non_modal_panel.dart';
+import 'package:shun/infrastructure/storage/vault_repository.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/ui/prism_theme.dart';
+import 'package:shun/presentation/vault/host_editor.dart';
 import 'package:shun/presentation/ui/shun_ui_host.dart';
 import 'package:shun/presentation/ui/form_gap.dart';
 import 'package:shun/presentation/ui/hint.dart';
@@ -26,8 +30,16 @@ void main() {
   final realGuard = SensitiveScreenGuard.instance;
   late _RecordingWindow window;
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (_) async => null,
+    );
+    final vault = await VaultRepository.open();
     container = ProviderContainer(overrides: [
+      vaultRepositoryProvider.overrideWithValue(vault),
       appLockControllerProvider.overrideWith((ref) => AppLockController(
             auth: _NoDeviceAuth(),
             settings: const AppSettings(),
@@ -46,6 +58,7 @@ void main() {
     WidgetTester tester, {
     double width = 390,
     double textScale = 1,
+    ThemeMode themeMode = ThemeMode.light,
   }) async {
     tester.view.physicalSize = Size(width * 2, 2400 * 2);
     tester.view.devicePixelRatio = 2;
@@ -58,7 +71,7 @@ void main() {
         navigatorKey: GlobalKey<NavigatorState>(),
         theme: ShunUiTheme.resolve(Brightness.light, 'snow'),
         darkTheme: ShunUiTheme.resolve(Brightness.dark, 'midnight'),
-        themeMode: ThemeMode.light,
+        themeMode: themeMode,
         locale: const Locale('zh', 'CN'),
         home: const ComponentGallery(),
       ),
@@ -361,53 +374,97 @@ void main() {
   });
 
   group('面板', () {
-    testWidgets('非模态面板：不新增遮罩，背后的按钮真点得到；返回键关掉返回 null', (tester) async {
-      final gallery = await pump(tester);
-      final barriers = find.byType(ModalBarrier).evaluate().length;
+    testWidgets('统一 Prism 模态弹层：带顶部拖拽条、阻断背后误触，深浅色下拖拽头与内嵌 Scaffold 底色完全一致',
+        (tester) async {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        final gallery = await pump(tester, themeMode: mode);
+        final barriers = find.byType(ModalBarrier).evaluate().length;
 
-      await tester.tap(key('gallery-open-panel'));
-      await settle(tester);
-      expect(find.byKey(nonModalPanelKey), findsOneWidget);
-      expect(find.byType(ModalBarrier).evaluate().length, barriers,
-          reason: '面板没加遮罩');
+        await tester.tap(key('gallery-open-panel'));
+        await settle(tester);
+        final sheetScaffold = key('gallery-sheet-scaffold');
+        expect(sheetScaffold, findsOneWidget);
+        expect(find.byType(prism.SheetDragHandle), findsOneWidget);
+        expect(
+          find.byType(ModalBarrier).evaluate().length,
+          greaterThan(barriers),
+          reason: '统一为模态弹层，带遮罩防误触',
+        );
 
-      // 命中测试落在背后的按钮上，不是被什么透明层接走。
-      final target = key('gallery-background');
-      final center = tester.getCenter(target);
-      final path = tester.hitTestOnBinding(center);
-      final button = tester.renderObject(target);
-      expect(
-          path.path.any((entry) => identical(entry.target, button)) ||
-              path.path.any((entry) =>
-                  entry.target is RenderObject &&
-                  _isDescendant(entry.target as RenderObject, button)),
-          isTrue);
-      await tester.tap(target);
-      await tester.pump();
-      expect(gallery.taps['background'], 1);
-      expect(find.byKey(nonModalPanelKey), findsOneWidget, reason: '点背后不关面板');
+        final dragHandleContext =
+            tester.element(find.byType(prism.SheetDragHandle));
+        final innerScaffoldContext = tester.element(sheetScaffold);
+        final sheetSurfaceColor = prism.SurfaceLevel.page
+            .colorOf(prism.Theme.of(dragHandleContext).colorScheme);
+        expect(
+          Theme.of(innerScaffoldContext).scaffoldBackgroundColor,
+          sheetSurfaceColor,
+          reason: '$mode 下内嵌 Scaffold 背景色必须与顶部拖拽条表面色完全一致，无断层',
+        );
+        expect(
+          Theme.of(innerScaffoldContext).appBarTheme.backgroundColor,
+          sheetSurfaceColor,
+          reason: '$mode 下弹层顶栏背景色必须与顶部拖拽条表面色完全一致',
+        );
+        if (mode == ThemeMode.dark) {
+          final rootColor = ShunUiTheme.resolve(Brightness.dark, 'midnight')
+              .prismTheme
+              .scaffoldBackgroundColor;
+          expect(
+            sheetSurfaceColor,
+            isNot(rootColor),
+            reason: '深色模式下弹层整体抬升一层，且拖拽头与主体统一用抬升后的底色',
+          );
+        }
 
-      await tester.binding.handlePopRoute();
-      await settle(tester);
-      expect(find.byKey(nonModalPanelKey), findsNothing);
-      expect(gallery.panelResult, isNull);
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+        expect(sheetScaffold, findsNothing);
+        expect(gallery.panelResult, isNull);
+      }
     });
 
-    testWidgets('面板里点保存：关掉并把结果交回；再开一个先关旧的', (tester) async {
+    testWidgets(
+        '新建连接表单弹层（showShunFormSheet）：深色模式下顶部拖拽条区域与 HostEditor Scaffold 底色完全一致',
+        (tester) async {
+      await pump(tester, themeMode: ThemeMode.dark);
+      final hostContext = tester.element(find.byType(ComponentGallery));
+      showShunFormSheet<void>(
+        context: hostContext,
+        expanded: true,
+        builder: (_) => const HostEditor(),
+      );
+      await settle(tester);
+      expect(find.byType(HostEditor), findsOneWidget);
+      expect(find.byType(prism.SheetDragHandle), findsOneWidget);
+
+      final dragContext = tester.element(find.byType(prism.SheetDragHandle));
+      final editorScaffoldContext = tester.element(
+        find.descendant(
+          of: find.byType(HostEditor),
+          matching: find.byType(Scaffold),
+        ),
+      );
+      final expectedColor = prism.SurfaceLevel.page
+          .colorOf(prism.Theme.of(dragContext).colorScheme);
+      expect(
+        Theme.of(editorScaffoldContext).scaffoldBackgroundColor,
+        expectedColor,
+      );
+      expect(
+        Theme.of(editorScaffoldContext).appBarTheme.backgroundColor,
+        expectedColor,
+      );
+    });
+
+    testWidgets('面板里点保存：关掉并把结果交回', (tester) async {
       final gallery = await pump(tester);
       await tester.tap(key('gallery-open-panel'));
       await settle(tester);
       await tester.tap(key('gallery-panel-done'));
       await settle(tester);
       expect(gallery.panelResult, 'saved');
-      expect(find.byKey(nonModalPanelKey), findsNothing);
-
-      await tester.tap(key('gallery-open-panel'));
-      await settle(tester);
-      await tester.tap(key('gallery-open-panel'));
-      await settle(tester);
-      expect(find.byKey(nonModalPanelKey), findsOneWidget);
-      expect(gallery.panelResult, isNull, reason: '旧的那次被顶掉，返回 null');
+      expect(key('gallery-sheet-scaffold'), findsNothing);
     });
 
     testWidgets('普通确认仍是模态：开着时背后点不到', (tester) async {
@@ -432,15 +489,6 @@ Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
-}
-
-bool _isDescendant(RenderObject node, RenderObject ancestor) {
-  RenderObject? current = node;
-  while (current != null) {
-    if (identical(current, ancestor)) return true;
-    current = current.parent;
-  }
-  return false;
 }
 
 class _RecordingWindow implements WindowSecurity {

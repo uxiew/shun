@@ -4,6 +4,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import 'prism_theme.dart';
 
 final _themes = <(ShunUiTheme, bool), ThemeData>{};
+final _prismThemes = <(prism.ThemeData, bool), ThemeData>{};
 
 /// 没迁到 Prism 的 Material 部件看到的主题，以及读 Material 主题的终端配色、锁罩（R83）。
 ///
@@ -14,11 +15,21 @@ final _themes = <(ShunUiTheme, bool), ThemeData>{};
 /// [reduceMotion] 是系统的「移除动画」（MediaQuery.disableAnimations，Prism 的 motionDuration
 /// 也看它）：开着时展开/收起直接到位。同一组参数只建一次，宿主重建拿到同一个对象。
 ThemeData materialThemeFor(ShunUiTheme ui, {bool reduceMotion = false}) =>
-    _themes[(ui, reduceMotion)] ??= _build(ui, reduceMotion: reduceMotion);
+    _themes[(ui, reduceMotion)] ??=
+        materialThemeFromPrism(ui.prismTheme, reduceMotion: reduceMotion);
 
-ThemeData _build(ShunUiTheme ui, {required bool reduceMotion}) {
-  final colors = ui.colorScheme;
-  final prismTheme = ui.prismTheme;
+/// 把当前生效的 [prism.ThemeData]（包括底部弹层、侧栏经 `ElevatedSurfaceTheme` 抬升后的主题）
+/// 同步成对应的 Material [ThemeData]，保证弹层内的 `Scaffold`、顶栏、卡片与拖拽头表面同色。
+ThemeData materialThemeFromPrism(
+  prism.ThemeData prismTheme, {
+  bool reduceMotion = false,
+}) =>
+    _prismThemes[(prismTheme, reduceMotion)] ??=
+        _build(prismTheme, reduceMotion: reduceMotion);
+
+ThemeData _build(prism.ThemeData prismTheme, {required bool reduceMotion}) {
+  final colors = prismTheme.colorScheme;
+  final page = prism.SurfaceLevel.page.colorOf(colors);
   final card = prism.SurfaceLevel.card.colorOf(colors);
   // 弹窗、菜单落在 prism 的 floating 层（浅色卡片、深色块），底部面板是抬起后的页面层。
   final floating = prism.SurfaceLevel.floatingOf(colors).colorOf(colors);
@@ -31,7 +42,7 @@ ThemeData _build(ShunUiTheme ui, {required bool reduceMotion}) {
     platform: prismTheme.platform,
     colorScheme: _colorScheme(colors),
     textTheme: text,
-    scaffoldBackgroundColor: prismTheme.scaffoldBackgroundColor,
+    scaffoldBackgroundColor: page,
     canvasColor: floating,
     cardColor: card,
     dividerColor: colors.outlineVariant,
@@ -44,7 +55,7 @@ ThemeData _build(ShunUiTheme ui, {required bool reduceMotion}) {
             ? MaterialTapTargetSize.padded
             : MaterialTapTargetSize.shrinkWrap,
     appBarTheme: AppBarTheme(
-      backgroundColor: prismTheme.scaffoldBackgroundColor,
+      backgroundColor: page,
       foregroundColor: colors.onSurface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,

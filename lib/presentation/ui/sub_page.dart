@@ -13,12 +13,10 @@ Future<T?> pushShunPage<T>(BuildContext context, WidgetBuilder builder) =>
 class ShunSubPage extends StatelessWidget {
   const ShunSubPage(
       {super.key,
-      this.scaffoldKey,
       required this.title,
       required this.body,
       this.actions = const [],
       this.leading});
-  final GlobalKey<ScaffoldState>? scaffoldKey;
   final Widget title, body;
   final List<Widget> actions;
   final Widget? leading;
@@ -29,7 +27,6 @@ class ShunSubPage extends StatelessWidget {
     final colors = prism.Theme.of(context);
     // 外层只提供 SnackBar 和旧控件所需的 Material；键盘高度由 Prism 扣一次。
     return Scaffold(
-        key: scaffoldKey,
         resizeToAvoidBottomInset: false,
         body: prism.PrismScaffold(
           bar: PreferredSize(

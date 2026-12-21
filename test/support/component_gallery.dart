@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shun/presentation/ui/components.dart';
-import 'package:shun/presentation/ui/non_modal_panel.dart';
 import 'package:shun/presentation/ui/choice_segments.dart';
 import 'package:shun/presentation/ui/empty_state.dart';
 import 'package:shun/presentation/ui/form_gap.dart';
@@ -214,9 +213,11 @@ class ComponentGalleryState extends State<ComponentGallery> {
                     label: '打开面板',
                     kind: ShunButtonKind.tonal,
                     onPressed: () async {
-                      final result = await showNonModalPanel<String>(
-                        Scaffold.of(context),
-                        builder: (_, close) => _Panel(onDone: close),
+                      final result = await showShunSheet<String>(
+                        context: context,
+                        builder: (sheet) => _Panel(
+                          onDone: (value) => Navigator.pop(sheet, value),
+                        ),
                       );
                       if (mounted) setState(() => panelResult = result);
                     },
@@ -272,15 +273,15 @@ class _Panel extends StatelessWidget {
   final ValueChanged<String?> onDone;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
+  Widget build(BuildContext context) => Scaffold(
+        key: const ValueKey('gallery-sheet-scaffold'),
+        appBar: const ShunSheetBar(title: Text('面板')),
+        body: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('面板', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 16),
               ShunButton(
                 key: const ValueKey('gallery-panel-done'),
                 label: '保存',

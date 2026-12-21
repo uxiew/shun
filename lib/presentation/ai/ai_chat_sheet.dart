@@ -598,13 +598,10 @@ class _AiChatSheetState extends State<AiChatSheet> {
                 behavior: HitTestBehavior.opaque,
                 onVerticalDragUpdate: widget.onResize,
                 child: Column(children: [
-                  const SizedBox(height: 8),
-                  Container(
-                      width: 38,
-                      height: 4,
-                      decoration: ShapeDecoration(
-                          color: colors.onSurfaceVariant.withValues(alpha: .35),
-                          shape: prism.AppShape.full)),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 4),
+                    child: Center(child: prism.SheetDragHandle()),
+                  ),
                   _buildHeader(context),
                 ]),
               ),
