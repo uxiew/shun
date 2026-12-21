@@ -4,7 +4,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../localization/localized_widgets.dart';
 import '../terminal/ghostty_terminal_view.dart';
-import '../widgets/app_lock_gate.dart';
+import 'app_lock_gate.dart';
 import 'material_compat.dart';
 import 'prism_localizations.dart';
 import 'prism_theme.dart';

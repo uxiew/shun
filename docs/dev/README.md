@@ -39,7 +39,7 @@ env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u AL
 
 R39 首批：`HostProfile.protocol` 用 `unknown` 表示明确但不支持的协议，只有缺省/null 继续按旧 SSH 处理；原始 JSON 不改。RoutePlan 在拨号前拒绝未知目标/跳板，列表和 `UnsupportedConnectionPage` 不把未知字段当 SSH 配置解析。`ConnectionEndpointFields` 负责地址/用户名/端口显示与校验，草稿、凭据、路由仍由 HostEditor 及现有 RoutePlan 管理；Telnet 不索要未使用的 SSH 用户名。SSH/Mosh 保存时保留 Mosh 端口范围，仅在 Mosh 表单校验和运行时使用。定向回归见 `test/host_route_editor_test.dart`、`test/vault_model_test.dart`、`test/route_fail_closed_test.dart`。
 
-R39 独立远控：`domain/remote_entry.dart` 定义仅本机的条目元数据；`infrastructure/storage/remote_entry_store.dart` 负责一次性迁移和加密快照的写入/读回验证；两个 provider 的 typed store、controller 仍分别管理自己的秘密和调用。存储文件/钥匙串 namespace 不变，新增 `rustdesk.entries.v2` / `uuremote.entries.v2`，每个快照同时保存条目、绑定及 UU pending。v1 键仅保留作恢复副本；只要 v2 存在，读取损坏也不回退旧数据，避免复活已删除条目/已消费回调。恢复旧副本不是自动回滚，需先确认当前数据和待回调已失效，不能直接降级 App 复用旧 pending。
+R39 独立远控：`domain/vault/remote_entry.dart` 定义仅本机的条目元数据；`infrastructure/storage/remote_entry_store.dart` 负责一次性迁移和加密快照的写入/读回验证；两个 provider 的 typed store、controller 仍分别管理自己的秘密和调用。存储文件/钥匙串 namespace 不变，新增 `rustdesk.entries.v2` / `uuremote.entries.v2`，每个快照同时保存条目、绑定及 UU pending。v1 键仅保留作恢复副本；只要 v2 存在，读取损坏也不回退旧数据，避免复活已删除条目/已消费回调。恢复旧副本不是自动回滚，需先确认当前数据和待回调已失效，不能直接降级 App 复用旧 pending。
 
 旧 owner ID 在各 provider namespace 内继续作为本地条目 ID，源 SSH ID 和目录引用另存为显式关联元数据；新建条目不关联任何 SSH 主机。`deviceLinksOf` 接收迁移后的条目元数据，不按名称/IP 合并，SSH 删除后仍能保留原有跨 provider 关联。迁入条目保留旧路由提示，发起时复核仍在的源主机路线；外部远控永不继承 SSH 路由。`ConnectionTypeScreen` 只选择类型/探测可用性，不连接、不授权；新建 SSH/Mosh 共用表单并可互换；编辑旧条目仍保留原协议转换入口，用于修复带残留路线的旧插件配置。首页远控列表和条目编辑操作已拆成共用 widgets，旧主机详情入口不再保留。
 
@@ -47,7 +47,7 @@ R39 独立远控：`domain/remote_entry.dart` 定义仅本机的条目元数据�
 
 R41 主机编辑页（分区、高级折叠、底部操作栏）的定向入口是 `test/host_editor_r41_test.dart`；Mosh 覆盖项和测试连接的只读 tmux 查询在 `test/mosh_fixture_test.dart` 的 R41 两组（要先 `tool/mosh-fixture/up.sh`，含 Debian 那台 moshalt）。键盘弹出时真实触摸点保存、真实返回键要确认，在模拟器上用 `SHUN_R39_AVD=shun-r39-a30 python3 tool/r41-device.py` 跑（用法、拦截哪些设备见脚本开头）。结果只看 `plan/v3/evidence/R41.md`。
 
-R43 主机列表：菜单里列哪些项在 `lib/application/host_actions.dart`（纯判断，不碰网络），Tailscale 分节的数据在 `lib/application/catalog_overview.dart`（只读本机缓存，只有 `refresh` 发请求）。定向入口 `test/vault_host_menu_test.dart`、`test/vault_catalog_section_test.dart`、`test/connection_switch_test.dart` 的「主机菜单（R43）」组。模拟器上先起 `tool/fixture-environment/up.sh`，再 `SHUN_R39_AVD=shun-r39-a30 python3 tool/r43-device.py`：脚本自己起假 Tailscale API、转 18480 / 22201、截图，跑完清掉 App 数据；模拟器上要是先手动存过主机也没关系，开跑前会 `pm clear`。结果只看 `plan/v3/evidence/R43.md`。
+R43 主机列表：菜单里列哪些项在 `lib/application/vault/host_actions.dart`（纯判断，不碰网络），Tailscale 分节的数据在 `lib/application/tailscale/catalog_overview.dart`（只读本机缓存，只有 `refresh` 发请求）。定向入口 `test/vault_host_menu_test.dart`、`test/vault_catalog_section_test.dart`、`test/connection_switch_test.dart` 的「主机菜单（R43）」组。模拟器上先起 `tool/fixture-environment/up.sh`，再 `SHUN_R39_AVD=shun-r39-a30 python3 tool/r43-device.py`：脚本自己起假 Tailscale API、转 18480 / 22201、截图，跑完清掉 App 数据；模拟器上要是先手动存过主机也没关系，开跑前会 `pm clear`。结果只看 `plan/v3/evidence/R43.md`。
 
 R24 借用标签连接的功能（文件、转发、性能监控面板）：怎么借、三种结果、绕开的 dartssh2 坑见 [architecture.md 「借用标签连接的功能」](architecture.md#借用标签连接的功能r24)。先跑不连网的 `flutter test --no-pub test/r24_borrowers_test.dart`（约 3 秒），再起 `tool/fixture-environment/up.sh` 跑 `flutter test --no-pub test/integration_ssh_fixture_test.dart --plain-name R24`（约 10 秒，会杀容器里的 sshd 会话）。设备上从主机 ⋮ 菜单进文件页那一段：模拟器开好、拿了锁（第 3 节）以后 `SHUN_R39_AVD=shun-r39-a30 python3 tool/r24-device.py`，约 2 分钟，docker 要在 PATH 里（脚本按测试的 `R24 KILL` 标记去杀容器里的会话），跑完清掉 App 数据。结果只看 `plan/v3/evidence/R24.md`。
 
@@ -94,11 +94,11 @@ python3 tool/r81-ui-baseline.py summarize --build-dir build/r81-profile-01
 
 产物先落在仓库内 `build/`；验收完成后把截图索引、原始帧、内存记录和摘要存档到本项目的 `../.toolchain/artifacts/`，再运行可能清空 build 的命令。不要把含临时测试凭据的 APK 或临时定义文件放进公开证据。未完成的阶段、失败日志和真实设备缺口保留；最终结论看 `plan/v3/evidence/R81.md`。R97 在相同环境/脚本口径下复验，API 30 模拟器读数不等于真机流畅度。
 
-R40 的 `lib/presentation/widgets/connection_route_editor.dart` 是共用链式编辑器，接收页面已有 `RoutePlan`，通过 `describeRoute` 显示已验证的节点；无有效计划时只显示草稿和错误。`connection_route_draft.dart` 管理选择及兼容字段，保留未修正的失效引用和旧内联配置；不读仓库、不执行网络请求。两页负责预览和提交，只有 `resolveRoutePlan` 决定路线规则。`domain/jump_route_choices.dart` 是 RoutePlan 库的一部分，集中做有界展开、首跳代理候选及确认复核；`jump_route_choice_dialog.dart` 只展示方案并返回明确选择。确认前、来源变化后和后续跳板自带代理时均拒绝执行。
+R40 的 `lib/presentation/vault/connection_route_editor.dart` 是共用链式编辑器，接收页面已有 `RoutePlan`，通过 `describeRoute` 显示已验证的节点；无有效计划时只显示草稿和错误。`connection_route_draft.dart` 管理选择及兼容字段，保留未修正的失效引用和旧内联配置；不读仓库、不执行网络请求。两页负责预览和提交，只有 `resolveRoutePlan` 决定路线规则。`domain/connection/jump_route_choices.dart` 是 RoutePlan 库的一部分，集中做有界展开、首跳代理候选及确认复核；`jump_route_choice_dialog.dart` 只展示方案并返回明确选择。确认前、来源变化后和后续跳板自带代理时均拒绝执行。
 
 R40 确认信息保存在原 `hostChain` 的 `shunRouteConfirmation` 扩展中：只有版本、顺序、来源的非秘密路线信息和入口选择，没有密码或私钥。`hostIds`、`proxyProfileId` / `proxyConfig` 仍是完整平面路线，不迁移或修改其他主机；缺失/损坏/失效确认一律拒绝。旧客户端的确认语义未实测，不以 JSON 字段兼容冒充跨端执行兼容。
 
-代理 UI 分为 `proxy_profiles_page.dart`（列表、选择、删除确认）和 `proxy_profile_editor.dart`（表单、旧内联配置另存）。`domain/proxy_profiles.dart` 校验配置和确认范围；`VaultController.saveProxyProfile/deleteProxyProfile` 复用主机写入队列并复核旧配置、删除引用，调用现有仓库加密保存。未知桌面字段保留，删除不改主机引用；钥匙串/同步原有的直接 `replace` 路径并未因本轮改成统一事务队列。定向入口：
+代理 UI 分为 `proxy_profiles_page.dart`（列表、选择、删除确认）和 `proxy_profile_editor.dart`（表单、旧内联配置另存）。`domain/connection/proxy_profiles.dart` 校验配置和确认范围；`VaultController.saveProxyProfile/deleteProxyProfile` 复用主机写入队列并复核旧配置、删除引用，调用现有仓库加密保存。未知桌面字段保留，删除不改主机引用；钥匙串/同步原有的直接 `replace` 路径并未因本轮改成统一事务队列。定向入口：
 
 ```bash
 flutter test --no-pub test/connection_route_editor_test.dart test/host_route_editor_test.dart test/proxy_profiles_test.dart test/proxy_profiles_page_test.dart test/route_plan_test.dart test/route_fail_closed_test.dart test/localization_coverage_test.dart
@@ -115,7 +115,7 @@ flutter analyze --no-pub  # 应为 No issues found（连 spikes/、packages/ 一
 
 R55 的 AI CLI 检测有两组本机测试。普通单元/widget 测试随全量执行；真实 SSH 路由测试连接同一套 Docker 主环境，须与会重启 sshd、统计连接数的 `integration_ssh_fixture_test.dart` 分开跑。全量命令用 `flutter test -j 4 --exclude-tags ai-cli-ssh-fixture`；主环境启动后单独执行 `flutter test test/ai_cli_ssh_fixture_test.dart`。这组验证 Direct、SOCKS、Jump、组合路线、拒绝未知指纹与错误代理口令、活动终端零探测输入；若同时启动 `tool/ai-cli-fixture`，还会只读检查本机隔离容器中真实安装的 Claude Code/Codex 文件和相邻 package.json，不登录或运行工具。检测范围、操作入口和版本含义见[使用手册](../user/README.md#19-发现启动与继续-ai-命令行工具)。
 
-AI CLI 的身份规则在 `lib/domain/ai_cli_identity.dart` / `host_identity.dart`，首页、启动与返回共用，存储模块只负责读写。`lib/infrastructure/ssh/ai_cli_launch_handshake.dart` 负责启动确认的分包、长度限制与失败状态；`ssh_service.dart` 负责连接、15 秒期限、取消和释放资源。调整协议时先跑 `test/ai_cli_launch_handshake_test.dart` 和 `test/ai_cli_identity_test.dart`，再跑原有启动/存储/返回测试。身份序列化影响已保存入口，不能随重构修改；普通 SSH 原始字节流和 tmux 协议保持各自处理。
+AI CLI 的身份规则在 `lib/domain/ai/ai_cli_identity.dart` / `host_identity.dart`，首页、启动与返回共用，存储模块只负责读写。`lib/infrastructure/ssh/ai_cli_launch_handshake.dart` 负责启动确认的分包、长度限制与失败状态；`ssh_service.dart` 负责连接、15 秒期限、取消和释放资源。调整协议时先跑 `test/ai_cli_launch_handshake_test.dart` 和 `test/ai_cli_identity_test.dart`，再跑原有启动/存储/返回测试。身份序列化影响已保存入口，不能随重构修改；普通 SSH 原始字节流和 tmux 协议保持各自处理。
 
 启动 fixture 前先确认 Docker daemon 已运行（本机为 OrbStack），再运行各环境的 `up.sh`；先前环境未启动而跳过的测试不能算复验通过。`up.sh` 构建时报 `failed to fetch anonymous token: Get "https://auth.docker.io/token?...": ... i/o timeout`，是 Docker 直连 Docker Hub 连不上：先 `python3 tool/docker-pull-via-proxy.py <Dockerfile 里 FROM 的镜像>` 经本机代理把基础镜像拉下来（不改 OrbStack 全局设置，用法和校验见脚本开头），再重跑 `up.sh`。2026-10-16 本机拉 `alpine:3.22` + `debian:trixie-slim` 用了约 11 分钟。模拟器要有足够空闲磁盘；清理本项目 Gradle transforms 缓存前，确认没有正在进行的构建并停止空闲 daemon，避免它保留已删除 JAR 的引用。历史测试日志/截图不作为构建缓存删除，其他项目的容器与 AVD 不清理。
 
@@ -309,7 +309,7 @@ mkdir ../.toolchain/locks/emulator && echo "<你是谁>" > ../.toolchain/locks/e
 emulator -avd shun-r39-a30 -port 5580 -no-window -no-snapshot -gpu host &   # 要看画面就去掉 -no-window
 adb -s emulator-5580 wait-for-device; adb -s emulator-5580 shell getprop sys.boot_completed   # 等到 1
 flutter run -d emulator-5580
-adb -s emulator-5580 logcat -s flutter      # 看 Flutter 框架报的错。App 不往 logcat 写自己的日志；崩溃、出错、同步记在 App 里「设置 → 连接 → 日志」（去敏后只存本机，lib/application/app_log.dart）
+adb -s emulator-5580 logcat -s flutter      # 看 Flutter 框架报的错。App 不往 logcat 写自己的日志；崩溃、出错、同步记在 App 里「设置 → 连接 → 日志」（去敏后只存本机，lib/application/app/app_log.dart）
 adb -s emulator-5580 emu kill && rm -r ../.toolchain/locks/emulator   # 关机、还锁
 ```
 
@@ -379,11 +379,11 @@ tool/build-release.sh && adb install -r build/app/outputs/flutter-apk/app-releas
   - profile 包（`flutter run/build/drive --profile`）是 `top.xdwa.shun.profile`。Flutter 插件照 debug 复制 profile 时 debug 还没加后缀，
     `build.gradle.kts` 不单独写的话它就是正式包的 `top.xdwa.shun`（10-25 编出来看过），在装着正式包的手机上会同样把它连数据卸掉。
   - 两个都装着时，UU 远程在两边都发不出请求：它们声明了同一个回调地址 `shun-uuremote://callback`，各自把对方当成抢回调的 App，
-    报「另有 App 也声明了本 App 的 UU 回调地址……先卸载它再试：top.xdwa.shun.debug」（按 `UuRemoteBridge.kt` 的检测和 `lib/application/uuremote.dart` 的报错推的，没实测）。
+    报「另有 App 也声明了本 App 的 UU 回调地址……先卸载它再试：top.xdwa.shun.debug」（按 `UuRemoteBridge.kt` 的检测和 `lib/application/plugins/uuremote.dart` 的报错推的，没实测）。
     在正式版里用 UU 之前先 `adb uninstall top.xdwa.shun.debug`。`flutter test` 跑完默认会自己卸（加了 `--no-uninstall` 就不卸），`flutter run` 不卸。
 - 要发给别人的包用 CI 的：本机打的 release 包会把构建目录的绝对路径编进 `libapp.so`（10-21 实测含 `/Users/<用户名>/...`），
   CI 包里只有 `/home/runner/...`。
-- AI、检查更新、GitHub 同步默认关闭且不显示，开关在 `lib/application/fork_features.dart`。
+- AI、检查更新、GitHub 同步默认关闭且不显示，开关在 `lib/application/app/fork_features.dart`。
 
 真机 Pixel 9 Pro 接在 xdwmbp 上，项目现在也在 xdwmbp 上跑（10-21 确认，`scutil --get LocalHostName` 输出 `xdwmbp`），插上就是本机设备，按上面的命令直接用。
 在别的电脑上开发、手机还接在 xdwmbp 时，用 `tool/remote-device/`，见那里的 README。
@@ -508,7 +508,7 @@ Android SDK 在 `../.toolchain/android-sdk`（3.3 GB）：`build-tools`、`cmake
   `tester.tap` 只给一句警告、照样在那个坐标点下去，点中的是底下的导航栏。R25 的设备测试打开了
   `WidgetController.hitTestWarningShouldBeFatal`，点不中就直接失败；新写设备测试也建议这样。
 - **回放输入法的键盘只有 200dp，还盖住了底部导航栏**：终端页只被压掉一百来 dp。照「键盘压掉多少」开按键面板就太矮了，
-  所以面板有最低高度（竖屏 256dp、横屏 156dp），见 `lib/presentation/screens/terminal_screen_input.dart`。
+  所以面板有最低高度（竖屏 256dp、横屏 156dp），见 `lib/presentation/terminal/terminal_screen_input.dart`。
 - **想数远端收到几次窗口变化，在交互 shell 里 `trap ... WINCH` 数不到**：断线恢复后的新 shell 是测试环境的 busybox sh，
   它的 WINCH trap 不记数（R25 第一次跑全是 0）。在前台跑一个只数 SIGWINCH 的 bash 往文件里记（`r25_input_panel_test.dart` 第 4 段）。
 - **页面测试结束时报 `A Timer is still pending`，挂在 `_sendSize` 的 100ms 定时器上**：面板换回系统键盘后要给键盘空 700ms 的位置，

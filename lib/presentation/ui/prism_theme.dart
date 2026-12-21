@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import '../theme.dart';
+import 'theme.dart';
 
 /// 一套主题设置（浅/深 + uiThemeId）解析出的唯一语义主题（R83）。
 ///

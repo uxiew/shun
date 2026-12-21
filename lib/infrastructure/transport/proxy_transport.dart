@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
-import '../../domain/connection_route.dart';
+import '../../domain/connection/connection_route.dart';
 import '../../domain/models/host.dart';
 
 /// 代理握手失败。消息直接给用户看，不含代理口令。

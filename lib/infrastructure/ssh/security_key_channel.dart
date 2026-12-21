@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
-import '../../domain/security_key.dart';
+import '../../domain/vault/security_key.dart';
 
 /// 一次跟钥匙打交道走到哪一步了，给界面显示用。
 enum SecurityKeyStage {

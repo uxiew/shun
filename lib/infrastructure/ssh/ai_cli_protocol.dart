@@ -1,4 +1,4 @@
-import '../../domain/ai_cli.dart';
+import '../../domain/ai/ai_cli.dart';
 
 const aiCliProbeMaxBytes = 64 * 1024;
 const aiCliProbeMaxInstallations = 64;

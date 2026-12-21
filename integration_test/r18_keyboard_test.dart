@@ -20,8 +20,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/session_controller.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/connection/session_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/terminal_session_adapter.dart';
@@ -128,7 +128,8 @@ void main() {
               'remote=${rows}x$columns viewRows=${terminal.viewRows} '
               'sent=${(terminal as TerminalSessionAdapterBase).sentSize}',
         );
-        expect(inset > 0, keyboard, reason: '$name：软键盘${keyboard ? '应该' : '不该'}弹着');
+        expect(inset > 0, keyboard,
+            reason: '$name：软键盘${keyboard ? '应该' : '不该'}弹着');
         // 终端整块都在键盘上面，远端行数就是引擎按这块大小算出的行数：看得见的就是远端的。
         expect(rect.bottom, lessThanOrEqualTo(keyboardTop + 0.5),
             reason: '$name：终端被键盘挡住');

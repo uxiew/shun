@@ -9,7 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/host.dart';
 import '../../domain/models/settings.dart';
 import '../../domain/models/vault.dart';
-import '../../domain/vault_secrets.dart';
+import '../../domain/vault/vault_secrets.dart';
 import 'background_image_service.dart';
 import '../ai/ai_workspace.dart';
 

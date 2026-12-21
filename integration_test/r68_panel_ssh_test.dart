@@ -14,22 +14,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/settings_controller.dart';
-import 'package:shun/application/vault_controller.dart';
-import 'package:shun/domain/credential_identity.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/app/settings_controller.dart';
+import 'package:shun/application/vault/vault_controller.dart';
+import 'package:shun/domain/vault/credential_identity.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/vault.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/home_shell.dart';
-import 'package:shun/presentation/widgets/connection_prompts.dart';
-import 'package:shun/presentation/widgets/system_management/caddy_manager_panel.dart';
-import 'package:shun/presentation/widgets/system_management/docker_manager_panel.dart';
-import 'package:shun/presentation/widgets/system_management/process_manager_panel.dart';
-import 'package:shun/presentation/widgets/system_management/server_panel_sheet.dart';
-import 'package:shun/presentation/widgets/system_management/service_manager_panel.dart';
-import 'package:shun/presentation/widgets/system_management/tmux_manager_panel.dart';
+import 'package:shun/presentation/vault/connection_prompts.dart';
+import 'package:shun/presentation/server/caddy_manager_panel.dart';
+import 'package:shun/presentation/server/docker_manager_panel.dart';
+import 'package:shun/presentation/server/process_manager_panel.dart';
+import 'package:shun/presentation/server/server_panel_sheet.dart';
+import 'package:shun/presentation/server/service_manager_panel.dart';
+import 'package:shun/presentation/server/tmux_manager_panel.dart';
 
 const _raw = String.fromEnvironment('SHUN_FIXTURE');
 final Map<String, dynamic> fixture =
@@ -152,7 +152,8 @@ void main() {
 
     /// 三个入口打开的都是同一个面板、同一个标签，概览读到真数据。
     Future<void> expectPanelOpen(String entry) async {
-      await waitFor(tester, () => panel.evaluate().isNotEmpty, what: '$entry 打开');
+      await waitFor(tester, () => panel.evaluate().isNotEmpty,
+          what: '$entry 打开');
       expect(tester.widget<ServerPanelSheet>(panel).session, same(session));
       await waitFor(
         tester,

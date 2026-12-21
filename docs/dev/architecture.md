@@ -29,13 +29,13 @@
 
 - `domain` 不引其他三层。
 - `application` 引 `domain`（60 条）和 `infrastructure`（57 条）。
-- `infrastructure` 引 `domain`；反向只有一处：`infrastructure/storage/remote_entry_store.dart` 引了 `application/external_remote.dart`。
+- `infrastructure` 引 `domain`；反向只有一处：`infrastructure/storage/remote_entry_store.dart` 引了 `application/plugins/external_remote.dart`。
 - `presentation` 三层都引，直接引 `infrastructure` 有 83 条，比如页面拿 `ActiveTerminalSession.sshClient` 开 SFTP、跑 tmux 查询。所以「页面只经 application 访问外界」**现在不成立**，估改动范围时别按它推。
 
 有测试守着的边界只有终端引擎这一条，`test/terminal_layering_test.dart` 按源码检查：
 
 - `lib/` 里只有 `infrastructure/terminal/ghostty_terminal_adapter.dart` 和 `presentation/terminal/ghostty_terminal_view.dart` 能 import flterm、libghostty；
-- 连接层、会话控制器、终端页、各 widget 不认识 Ghostty 的类（建终端只在 `application/terminal_engine.dart`，挑视图只在 `presentation/terminal/terminal_view.dart`）；
+- 连接层、会话控制器、终端页、各 widget 不认识 Ghostty 的类（建终端只在 `application/terminal/terminal_engine.dart`，挑视图只在 `presentation/terminal/terminal_view.dart`）；
 - `lib/infrastructure/terminal/` 不许 import `dart:io`、dartssh2、flutter_secure_storage、shared_preferences、`domain/`、`application/`，以及同层的 `ssh/`、`transport/`、`storage/`、`tailscale/`、`plugins/`：终端适配层拿不到网络和凭据；
 - `lib/` 里不许出现 xterm2；
 - `infrastructure/ssh/ssh_service.dart` 里必须原样出现 `session.stdout.listen(terminal.feed)` 和 Telnet 的 `terminal.feed(Uint8List.fromList(visible))`（远端字节不转字符串）。这条按字符串匹配，重构这两行要同步改测试。
@@ -54,18 +54,18 @@ Riverpod 2（`flutter_riverpod ^2.6.1`），写法是 `StateNotifierProvider` / 
 
 | provider | 文件 | 管什么 |
 |---|---|---|
-| `sessionControllerProvider` | `application/session_controller.dart` | 全部终端标签、待连接卡片、自动恢复、保活服务开关（第 2、6 节） |
+| `sessionControllerProvider` | `application/connection/session_controller.dart` | 全部终端标签、待连接卡片、自动恢复、保活服务开关（第 2、6 节） |
 | `sshServiceProvider`、`tmuxServiceProvider` | 同上 | `SshService` 建 SSH/Telnet 连接；`TmuxService` 切换连接方式时核对 tmux 客户端，测试换替身 |
-| `vaultControllerProvider` | `application/vault_controller.dart` | 保险库读写（第 8 节） |
+| `vaultControllerProvider` | `application/vault/vault_controller.dart` | 保险库读写（第 8 节） |
 | `connectionPlatformProvider` | `infrastructure/ssh/connection_platform_service.dart` | 保活服务、锁屏、网络状态的平台通道；桌面和 `flutter test` 下是什么都不做的 `NoConnectionPlatform` |
-| `terminalEngineStatusProvider`、`terminalAdapterFactoryProvider` | `application/terminal_engine.dart` | 建终端、记下引擎成没成（第 4 节） |
-| `moshRuntimeProvider` | `application/mosh_session.dart` | Mosh 插件运行时（第 3 节） |
+| `terminalEngineStatusProvider`、`terminalAdapterFactoryProvider` | `application/terminal/terminal_engine.dart` | 建终端、记下引擎成没成（第 4 节） |
+| `moshRuntimeProvider` | `application/connection/mosh_session.dart` | Mosh 插件运行时（第 3 节） |
 | `pluginRegistryProvider`、`pluginDiscoveryProvider`、`pluginSessionManagerProvider`、`pluginHostConnectorProvider` | `application/plugin_*.dart` | 插件（第 9 节） |
-| `portForwardControllerProvider` | `application/port_forward_controller.dart` | 端口转发 |
-| `settingsControllerProvider` | `application/settings_controller.dart` | 本机设置 `AppSettings` |
-| `autoSyncControllerProvider` | `application/auto_sync_controller.dart` | 自动云端备份 |
-| `forkFeaturesProvider` | `application/fork_features.dart` | AI 聊天、云端备份、检查更新三个总开关，默认全关；做成 provider 是为了测试能打开 |
-| `rustDeskProvider`、`uuRemoteProvider` | `application/rustdesk.dart`、`uuremote.dart` | 外部远控 App 的条目 |
+| `portForwardControllerProvider` | `application/connection/port_forward_controller.dart` | 端口转发 |
+| `settingsControllerProvider` | `application/app/settings_controller.dart` | 本机设置 `AppSettings` |
+| `autoSyncControllerProvider` | `application/sync/auto_sync_controller.dart` | 自动云端备份 |
+| `forkFeaturesProvider` | `application/app/fork_features.dart` | AI 聊天、云端备份、检查更新三个总开关，默认全关；做成 provider 是为了测试能打开 |
+| `rustDeskProvider`、`uuRemoteProvider` | `application/plugins/rustdesk.dart`、`uuremote.dart` | 外部远控 App 的条目 |
 | `tailscaleCatalogProvider` 等 | `application/tailscale_catalog_*.dart` | Tailscale 设备目录 |
 
 一个容易踩的坑：`SessionState` 是不可变快照，但里面的 `ActiveTerminalSession` 是可变对象（`connected`、`restoreHold` 这些字段直接改），改完靠 `state = state.copyWith(sessions: [...state.sessions])` 换一个新列表通知界面。只改字段不换列表，界面不刷新。
@@ -94,9 +94,9 @@ sequenceDiagram
 
 ### 2.1 入口和待连接卡片
 
-主机列表点「连接」走 `presentation/screens/vault_screen.dart` 的 `_connect`：先把页签切到终端（`homeTabProvider` 置 1），再 `await SessionController.connect(host, _verifyHostKey, keyboardInteractive: …)`。返回 `false` 表示被取消或结果迟到，这时不能提示「已连接」。
+主机列表点「连接」走 `presentation/vault/vault_screen.dart` 的 `_connect`：先把页签切到终端（`homeTabProvider` 置 1），再 `await SessionController.connect(host, _verifyHostKey, keyboardInteractive: …)`。返回 `false` 表示被取消或结果迟到，这时不能提示「已连接」。
 
-其他入口最后都变成一次 `connect`：`openTmuxTerminal`（附着 tmux）、`openManagedTerminal`（性能监控面板开的一次性命令标签）、`openMoshInstallTerminal`、`openAiCliTerminal` / `openAiTmuxTerminal`、`switchTransport`、Mosh 和插件标签的 `reconnect`。它们多数先拷一份临时主机：data 里带 `_ephemeralTerminal: true`，`_sourceHostId`（`domain/host_identity.dart` 的 `sourceHostIdKey`）指回保险库里那台；之后凡是要找「这个标签对应哪台主机」都用 `sourceHostIdOf`。
+其他入口最后都变成一次 `connect`：`openTmuxTerminal`（附着 tmux）、`openManagedTerminal`（性能监控面板开的一次性命令标签）、`openMoshInstallTerminal`、`openAiCliTerminal` / `openAiTmuxTerminal`、`switchTransport`、Mosh 和插件标签的 `reconnect`。它们多数先拷一份临时主机：data 里带 `_ephemeralTerminal: true`，`_sourceHostId`（`domain/vault/host_identity.dart` 的 `sourceHostIdKey`）指回保险库里那台；之后凡是要找「这个标签对应哪台主机」都用 `sourceHostIdOf`。
 
 还没连上的标签是 `PendingTerminalConnection`，放在 `SessionState.pendingConnections`，和标签一起排在标签条上（`tabCount` = 标签数 + 待连接数）。字段：
 
@@ -108,7 +108,7 @@ sequenceDiagram
   `retryPending` 只拿 `pending.host` 再调一次 `connect`，那些参数带不回来；给 `connect` 加新的「特殊入口」参数时记得也让它把 `retryable` 置假，
   不然失败页的重试会把它连成普通 shell。
 
-卡片画在 `presentation/screens/terminal_screen_pane.dart` 的 `_ConnectionStatusPane`；失败后那句「下一步怎么办」来自 `application/connection_diagnosis.dart` 的 `connectionHint`。用户点「终止」走 `cancelPendingConnection`：先 `attempt.cancel()` 关掉已建好的 socket 和 client，再改界面。
+卡片画在 `presentation/terminal/terminal_screen_pane.dart` 的 `_ConnectionStatusPane`；失败后那句「下一步怎么办」来自 `application/connection/connection_diagnosis.dart` 的 `connectionHint`。用户点「终止」走 `cancelPendingConnection`：先 `attempt.cancel()` 关掉已建好的 socket 和 client，再改界面。
 
 ### 2.2 为什么先建终端
 
@@ -126,7 +126,7 @@ sequenceDiagram
 
 ### 2.4 RoutePlan：拨号前一次算好的路线
 
-代码在 `lib/domain/connection_route.dart`。
+代码在 `lib/domain/connection/connection_route.dart`。
 
 **数据从哪来**：保险库沿用桌面端 Netcatty 的字段——`hostChain.hostIds`（跳板机 id 列表）、`proxyProfileId`（引用一份代理配置）或 `proxyConfig`（主机自带代理）。`resolveRoutePlan` 每次连接把它们换算成一份 `RoutePlan`，不写回、不迁移，所以和桌面端互相同步不受影响。
 
@@ -140,7 +140,7 @@ sequenceDiagram
 
 **规则**，违反的一律在拨号前抛 `RouteConfigException`，一个连接都没开：
 
-- 路线只由目标主机决定。跳板机只贡献地址和登录身份，它自己配的代理、跳板不会被隐式套用；唯一例外是路线编辑器确认过的平面路线（`hostChain` 里的 `shunRouteConfirmation`，规则在 `domain/jump_route_choices.dart`）。
+- 路线只由目标主机决定。跳板机只贡献地址和登录身份，它自己配的代理、跳板不会被隐式套用；唯一例外是路线编辑器确认过的平面路线（`hostChain` 里的 `shunRouteConfirmation`，规则在 `domain/connection/jump_route_choices.dart`）。
 - 同一台主机既引用代理配置又自带代理：拒绝，不设隐藏优先级。
 - 目标上同时有代理和跳板 =「代理入口 + 跳板」：代理只用于手机连第一跳，之后每一跳经上一跳的 SSH 转发。
 - 找不到跳板、循环、超过 3 跳、同一台机器出现两次、跳板不是 SSH、地址或端口非法：拒绝。地址规则只在 `Endpoint.parse` 一处——IPv4/IPv6 字面量或 ASCII 域名；中文域名不自动转 Punycode（转换规则有好几个版本，猜错就连到另一台机器）；端口必须是数字，字符串 `"22"` 也拒。
@@ -149,9 +149,9 @@ sequenceDiagram
 
 **Tailscale 不是一种路线**。100.x 的机器在 `RoutePlan` 里和别的地址一样：经系统 VPN 就是直连，经 SOCKS 就是代理入口。Tailscale 只在两处出现：设备目录（导入主机，第 7 节）和 Tailscale SSH 登录方式（2.7）。
 
-路线编辑器（`presentation/widgets/connection_route_editor.dart`、`connection_route_draft.dart`）怎么用 `RoutePlan` 预览、怎么保留失效引用，[本机手册第 2 节](README.md#2-测试) R40 那几段写了，这里不重复。用户可见的说法见[使用手册第 3 节](../user/README.md#3-连接路径直连经代理经跳板机)。
+路线编辑器（`presentation/vault/connection_route_editor.dart`、`connection_route_draft.dart`）怎么用 `RoutePlan` 预览、怎么保留失效引用，[本机手册第 2 节](README.md#2-测试) R40 那几段写了，这里不重复。用户可见的说法见[使用手册第 3 节](../user/README.md#3-连接路径直连经代理经跳板机)。
 
-**冻结的路线**：连上之后 `ActiveTerminalSession.routePlan` 记着这次用的 `RoutePlan`。断线恢复、从这个标签附着 tmux、原地切换连接方式都沿用它，不按保险库重算——自动恢复不能因为用户期间改了配置就悄悄换代理、换身份。App 在后台满 10 分钟，`withoutSecrets()` 去掉里面的密码、私钥、代理口令，`secretsForgotten` 置真；之后要用，由 `application/connection_lifecycle.dart` 的 `rehydrateRoutePlan` 按保险库重算并比较 `RoutePlan.shape`（协议、入口、每跳地址、用户名、认证方式、私钥 id、登录模式，不含秘密），对不上就抛 `RouteChangedException` 停下等用户。改了会怎样：往 `shape` 里加一项，所有在后台待过 10 分钟的标签恢复时都会被判成「路线变了」。
+**冻结的路线**：连上之后 `ActiveTerminalSession.routePlan` 记着这次用的 `RoutePlan`。断线恢复、从这个标签附着 tmux、原地切换连接方式都沿用它，不按保险库重算——自动恢复不能因为用户期间改了配置就悄悄换代理、换身份。App 在后台满 10 分钟，`withoutSecrets()` 去掉里面的密码、私钥、代理口令，`secretsForgotten` 置真；之后要用，由 `application/connection/connection_lifecycle.dart` 的 `rehydrateRoutePlan` 按保险库重算并比较 `RoutePlan.shape`（协议、入口、每跳地址、用户名、认证方式、私钥 id、登录模式，不含秘密），对不上就抛 `RouteChangedException` 停下等用户。改了会怎样：往 `shape` 里加一项，所有在后台待过 10 分钟的标签恢复时都会被判成「路线变了」。
 
 ### 2.5 逐跳建立
 
@@ -167,7 +167,7 @@ Telnet 在 `_connect` 里按 `plan.protocol` 分出去，不走这一段（见�
 ### 2.6 主机指纹
 
 dartssh2 握手拿到服务器公钥后调 `HostKeyVerifier`，没通过就在发任何登录信息之前断开；每一跳各查各的。
-回调由 `presentation/widgets/connection_prompts.dart` 的 `hostKeyVerifier` 造，规则在 `application/host_trust.dart` 的 `verifyHostKeyWithKnownHosts`。
+回调由 `presentation/vault/connection_prompts.dart` 的 `hostKeyVerifier` 造，规则在 `application/vault/host_trust.dart` 的 `verifyHostKeyWithKnownHosts`。
 按什么记、第一次见和变了怎么处理、为什么不上云，都在[安全文档第 3 节](security.md#3-主机指纹)，这里不重复。
 
 流程上要知道一点：回调常在弹出它的菜单关掉以后才被调用（「用 Mosh 另开一个」「安装 mosh」都是先收菜单再连），
@@ -176,13 +176,13 @@ dartssh2 握手拿到服务器公钥后调 `HostKeyVerifier`，没通过就在�
 
 ### 2.7 键盘交互认证、安全密钥和 Tailscale SSH
 
-安全密钥（R59）走 dartssh2 的 `SSHIdentity.custom`：`loadHopIdentities` 认出句柄文件（`domain/security_key.dart`），签名时调 `SshService.securityKeySigner`，它在 `app.dart` 装上，弹 `security_key_prompt.dart`，桥是 `security_key_channel.dart` ↔ `SecurityKeyChannel.kt` → `SecurityKeyOperations.kt` → yubikit。签名格式按 OpenSSH 的 PROTOCOL.u2f 在 `encodeSecurityKeySignature` 拼。
+安全密钥（R59）走 dartssh2 的 `SSHIdentity.custom`：`loadHopIdentities` 认出句柄文件（`domain/vault/security_key.dart`），签名时调 `SshService.securityKeySigner`，它在 `app.dart` 装上，弹 `security_key_prompt.dart`，桥是 `security_key_channel.dart` ↔ `SecurityKeyChannel.kt` → `SecurityKeyOperations.kt` → yubikit。签名格式按 OpenSSH 的 PROTOCOL.u2f 在 `encodeSecurityKeySignature` 拼。
 
 改了会出事的地方：`authTimeout` 不能暂停，`_authTimeout` 给用安全密钥的跳加了 3 分钟，去掉的话默认 30 秒一到连接就断，用户还没碰就报登录超时。NFC 的 reader mode 只在前台有效，`MainActivity.onResume` 要通知桥重新打开，否则 USB 授权框弹过一次 NFC 就没反应了。签名失败会被 dartssh2 包成 `SSHAuthAbortError(reason: SSHInternalError(原错误))`，`securityKeyCauseOf` 负责认出来，不然会被当成「登录前被对方关掉」并自动重试。
 
 `_createClient` 给 dartssh2 的 `onUserInfoRequest`：有界面时交给 `keyboardInteractivePrompt`（同一个文件里的弹窗，逐条问，`echo` 为假的按密码框）；没有界面（测试、后台）时只走 `savedPasswordAnswer`——只在明确问密码时填一次保存的密码，验证码、PIN、改密码一律不答。`authMethod` 是 `key` 或没存密码时不给 `onPasswordRequest`。
 
-Tailscale SSH 是**一跳的登录方式**：主机 data 里写着 `shunSshLogin: "tailscale"`（`domain/tailscale_ssh.dart`）才算，地址是不是 100.x 一概不看。没复用 `authMethod` 是因为桌面端也读写它，多一个不认识的值可能把整台主机读坏。这种跳不给 dartssh2 任何私钥、密码、键盘交互回调，只剩 none 认证。服务器发来 check 链接时，`infrastructure/ssh/ssh_login_watch.dart` 的 `SshLoginWatch` 只认 `https://login.tailscale.com/a/<字母数字>`，最多等 10 分钟（`SshService.tailscaleCheckWait`），链接经 `checkPrompt` 显示在待连接卡片上，不进日志和报错。自动恢复时 `allowCheck` 为假，遇到 check 就停下等用户。
+Tailscale SSH 是**一跳的登录方式**：主机 data 里写着 `shunSshLogin: "tailscale"`（`domain/connection/tailscale_ssh.dart`）才算，地址是不是 100.x 一概不看。没复用 `authMethod` 是因为桌面端也读写它，多一个不认识的值可能把整台主机读坏。这种跳不给 dartssh2 任何私钥、密码、键盘交互回调，只剩 none 认证。服务器发来 check 链接时，`infrastructure/ssh/ssh_login_watch.dart` 的 `SshLoginWatch` 只认 `https://login.tailscale.com/a/<字母数字>`，最多等 10 分钟（`SshService.tailscaleCheckWait`），链接经 `checkPrompt` 显示在待连接卡片上，不进日志和报错。自动恢复时 `allowCheck` 为假，遇到 check 就停下等用户。
 
 ### 2.8 打开终端
 
@@ -194,7 +194,7 @@ Tailscale SSH 是**一跳的登录方式**：主机 data 里写着 `shunSshLogin
 - 主机的「连接后执行命令」（`startupCommand`）只在 `ConnectionPurpose.fresh` 时发。`restore`（断线恢复）和 `probe`（测试连接）都不发：性能监控面板开的一次性标签，启动命令就是那条管理命令（比如重启服务），恢复时重跑等于替用户再执行一遍。
 - 恢复出来的连接输入先关着，`SessionController` 把它正式换进标签后调 `activateInput()` 才放开。恢复过程中敲的字直接丢，不攒着发给新 shell。
 
-测试连接 `SshService.probe`（入口 `presentation/widgets/connection_probe_sheet.dart`）走同样的逐跳和指纹，只带 PTY 跑一条 `tty`、顺带只读查一下 tmux，然后全部关掉。不开交互 shell，因为那会触发用户 `.bashrc` 里自动起 tmux 之类的东西。
+测试连接 `SshService.probe`（入口 `presentation/vault/connection_probe_sheet.dart`）走同样的逐跳和指纹，只带 PTY 跑一条 `tty`、顺带只读查一下 tmux，然后全部关掉。不开交互 shell，因为那会触发用户 `.bashrc` 里自动起 tmux 之类的东西。
 
 ### 2.9 连上之后
 
@@ -208,11 +208,11 @@ Tailscale SSH 是**一跳的登录方式**：主机 data 里写着 `shunSshLogin
 
 - **值从哪来**：只从已有的事件取，不另拨号、不定时。`ConnectionAttempt`（`ssh_service.dart`）带一个从创建起走的 `Stopwatch`，`report()` 顺手把阶段和开始时刻记进 `timeline`；确认指纹、键盘交互这两个回调包在 `waitingForUser` 里，用时记在当前阶段的 `userWait`。`SessionController` 在新开（`connect`）、恢复（`_recoverOne`，带第几次；用户点「重新连接」开的那一轮第一次记成 `reconnect`）、原地切换、`_markDisconnected`、自动恢复停下这几处的结果处调 `_logAttempt` / `_logStop` / `_logEvent`；「断开前连了多久」用按连接对象记的 `_connectedClocks`。测试连接在 `connection_probe_sheet.dart` 里自己记，只记保险库里已有的主机。AI 工具面板（`ai_cli_tools_sheet.dart`）的 4 处临时拨号经 `loggedDial` 记成 `aiCli`：拨号里一开始在远端做事就调 `connected`，之后的错记「连上了」。新加类型时要知道：旧版读到不认识的 `k` 整条跳过。
 - **用时只用单调时钟**：墙上时钟只用来显示「几点」和算 7 天。拿 `DateTime.now()` 相减算用时，手机对时时会算出负数。
-- **存什么**（`application/connection_events.dart` 的 `ConnectionEvent`）：主机和各跳的保险库 ID、协议、入口类型（直连 / socks5 / http）、阶段名和时刻、结果、失败分类和失败跳。**不存**报错原话、`ConnectionStage.label/detail`、地址、用户名、banner、check 链接——这些里不是有地址就是有服务器发来的文字。要加字段，先想它会不会带上这些；`test/r25_connection_events_test.dart` 和测试环境里的「R25 连接日志」组会拿诱饵查存盘的 JSON。
+- **存什么**（`application/connection/connection_events.dart` 的 `ConnectionEvent`）：主机和各跳的保险库 ID、协议、入口类型（直连 / socks5 / http）、阶段名和时刻、结果、失败分类和失败跳。**不存**报错原话、`ConnectionStage.label/detail`、地址、用户名、banner、check 链接——这些里不是有地址就是有服务器发来的文字。要加字段，先想它会不会带上这些；`test/r25_connection_events_test.dart` 和测试环境里的「R25 连接日志」组会拿诱饵查存盘的 JSON。
 - **失败分类**在 `connection_diagnosis.dart`：`classifyConnectionFailure` 按异常类型分，失败页的 `connectionHint` 和记录页的 `failureNextStep` 都从它出，一句建议只写一处。`ConnectionFailureKind` 和 `ConnectionStep` 的**名字会写进文件**：改名等于旧记录读不出来（不认识的分类按「其他」，不认识的阶段整条丢掉），只加不改。
 - **存在哪**：`ApplicationSupportDirectory/diagnostics/connection_events.json`，先写 `.tmp` 再改名。不放 SharedPreferences：满 1000 条时几百 KB，会拖慢启动时整份读进来的那个 XML。不加密：里面没有凭据。上限 200 / 1000 / 7 天在 `pruneConnectionEvents`，新旧按记录先后（列表顺序）算，不按 `at`。保险库里主机没了，provider 里的 `ref.listen` 删它的记录，只比较「两次都已载入」的状态：保险库还在读、读失败时主机列表是空的。
 - **读写顺序**：`ConnectionEventLog` 写盘排队、总写最新状态，文件读完之前不写（否则刚记的几条会盖掉旧文件）。`app.dart` 启动时就建它，主机 ⋮ 菜单直接看已读到的状态判断「有没有记录」，**不要在界面里 await `ready`**：`flutter test` 里 path_provider 永远不回话，`ready` 一直不完成（菜单弹不出来、测试报「菜单是空的」）。widget 测试要看记录，把 `connectionEventStoreProvider` 换成 `MemoryConnectionEventStore`。
-- **字只在一处**：`presentation/widgets/connection_event_text.dart`，记录页和导出共用。带数字的句子写成 `{n}` 模板、整句翻译再填数。导出 `exportConnectionEvents` 不查保险库，主机编号、各跳只写角色。
+- **字只在一处**：`presentation/settings/connection_event_text.dart`，记录页和导出共用。带数字的句子写成 `{n}` 模板、整句翻译再填数。导出 `exportConnectionEvents` 不查保险库，主机编号、各跳只写角色。
 
 测试：不连网的 `test/r25_connection_events_test.dart`（修剪、JSON、诱饵、写盘顺序）、`r25_connection_log_screen_test.dart`（页面、导出、清除、UX02 规则）、`r25_probe_record_test.dart`；真实 OpenSSH 上的在 `test/integration_ssh_fixture_test.dart` 的「R25 连接日志」组；设备上的是 `integration_test/r25_connection_log_test.dart`，用 `tool/r25-device.py` 跑。
 
@@ -257,7 +257,7 @@ Tailscale SSH 是**一跳的登录方式**：主机 data 里写着 `shunSshLogin
 
 Mosh 是先用 SSH 登录、在远端拉起 `mosh-server`，拿到 UDP 端口和一次性会话 key，之后整个会话走 UDP。客户端不在 App 里，是单独安装的插件 APK（`plugins/mosh`，内含官方 mosh-client 1.4.0），为什么这样选见 [Mosh 运行时选择](../decisions/mosh-runtime-decision.md)。
 
-`application/mosh_session.dart` 的 `MoshBootstrapCoordinator.connect`，每一步失败就停在那一步，后面的事一件不做：
+`application/connection/mosh_session.dart` 的 `MoshBootstrapCoordinator.connect`，每一步失败就停在那一步，后面的事一件不做：
 
 1. `domain/plugins/mosh_route.dart` 的 `moshRouteProblem`：只许直连、没有跳板。代理的 CONNECT 和跳板的 direct-tcpip 都只转 TCP，承载不了 UDP；不是直连就一个连接都不拨，也不改成直连绕过用户选的路线。
 2. `MoshRuntime.prepare()`：每次都向系统重新发现插件、按当下的证书和描述符核对、确认已批准、能 ping 通。只认 pluginId `shun.mosh`（包名 `top.xdwa.shun.mosh`）。已经连着就沿用，因为桥的 connect 会断开同一插件的旧连接，第一个 Mosh 标签就断了。
@@ -273,11 +273,11 @@ Mosh 会话结束就是结束：`_markDisconnected` 对带 `plugin` 的标签直
 
 ### 插件主机
 
-`protocol: plugin` 的主机：`SessionController.connect` 不算路线、不查凭据，直接交给 `application/plugin_host_session.dart` 的 `PluginHostConnector`。它先拒绝主机上残留的代理、跳板设置（`domain/plugins/plugin_host.dart` 的 `pluginHostRouteProblem`，插件根本不走它们，不能悄悄忽略），再确认插件可用，然后 `openSession`——只带终端尺寸和字节流，主机地址、用户名、密码一概不给插件，插件连哪里由它自己的设置页决定。主机上只存 `shunPluginId`。申请了临时会话凭据权限的插件（Mosh 这种）不能走这条路。
+`protocol: plugin` 的主机：`SessionController.connect` 不算路线、不查凭据，直接交给 `application/plugins/plugin_host_session.dart` 的 `PluginHostConnector`。它先拒绝主机上残留的代理、跳板设置（`domain/plugins/plugin_host.dart` 的 `pluginHostRouteProblem`，插件根本不走它们，不能悄悄忽略），再确认插件可用，然后 `openSession`——只带终端尺寸和字节流，主机地址、用户名、密码一概不给插件，插件连哪里由它自己的设置页决定。主机上只存 `shunPluginId`。申请了临时会话凭据权限的插件（Mosh 这种）不能走这条路。
 
 ### 在终端里切换 SSH / Mosh
 
-判断和造主机副本在 `application/connection_switch.dart`，真正切换在 `SessionController.switchTransport`。用户看到的行为见[Mosh 使用指南第 7 节](../user/mosh.md#7-在终端里切换-ssh--mosh)。
+判断和造主机副本在 `application/connection/connection_switch.dart`，真正切换在 `SessionController.switchTransport`。用户看到的行为见[Mosh 使用指南第 7 节](../user/mosh.md#7-在终端里切换-ssh--mosh)。
 
 - 菜单内容 `transportMenu` 只查本机（保险库、Mosh 插件状态），不碰服务器。断开的、AI 专用的、一次性命令标签（`isManagedTerminal`）、主机已删、正在切换的都不让切；切到 Mosh 还要过路线、`directPeer`、Mosh 选项、插件可用这几关，不过就把原因写在菜单里。
 - **普通标签**另开一个新标签：`_openInOtherTransport` 按保险库现在的配置连 `transportCopy(source, to)`——协议换掉、不带启动命令、打上 `_shunTransportCopy` 记号（App 被结束后据此放回）。原标签和它的 shell 不动：普通 shell 跟着连接走，换不了底。
@@ -314,12 +314,12 @@ App 只经一个接口用终端：`infrastructure/terminal/terminal_session_adap
 | 输入方式 | 代码 | 要点 |
 |---|---|---|
 | 系统键盘、输入法 | flterm 的终端视图 | 中文输入法组字、语音改写的修正都是 fork 补丁，列在 `third_party/README.md` |
-| 快捷键栏 | `presentation/widgets/terminal_special_keys.dart`，键定义在 `terminal_keys.dart`、`terminal_key_button.dart` | Ctrl/Alt/Shift 按一下只管下一个键；App 进后台时清掉（`setBackgrounded`），免得回来第一个字成了控制键 |
-| 按键面板、大输入框 | `terminal_input_panel.dart`、`terminal_compose_box.dart`，摆法在 `screens/terminal_screen_input.dart` | 面板占系统键盘的位置；大输入框的草稿是 `application/terminal_compose.dart` 的 `TerminalComposeDrafts`，每标签一份、只在内存（里面可能是密码） |
+| 快捷键栏 | `presentation/terminal/terminal_special_keys.dart`，键定义在 `terminal_keys.dart`、`terminal_key_button.dart` | Ctrl/Alt/Shift 按一下只管下一个键；App 进后台时清掉（`setBackgrounded`），免得回来第一个字成了控制键 |
+| 按键面板、大输入框 | `terminal_input_panel.dart`、`terminal_compose_box.dart`，摆法在 `screens/terminal_screen_input.dart` | 面板占系统键盘的位置；大输入框的草稿是 `application/terminal/terminal_compose.dart` 的 `TerminalComposeDrafts`，每标签一份、只在内存（里面可能是密码） |
 | 硬件键盘 | `presentation/terminal/terminal_view.dart` | Ctrl+V、Ctrl+Shift+V、Meta+V 改成走粘贴预览 |
 | 命令片段 | 「片段」页 → `SessionController.send` | 按粘贴发；回车只看片段的「自动运行」 |
 
-粘贴和发送认的是用户动手那一刻的**连接对象**，不是标签 id。`targetProblem` 发现标签关了、连接断了、或者断线恢复成了新连接（同一个标签、新 shell），就抛 `TerminalTargetChangedException` 不发，也不等恢复后补发。多行、带控制字符的内容先进粘贴预览（`presentation/widgets/terminal_paste_sheet.dart`、`domain/terminal_paste.dart` 的 `PasteReview`）。
+粘贴和发送认的是用户动手那一刻的**连接对象**，不是标签 id。`targetProblem` 发现标签关了、连接断了、或者断线恢复成了新连接（同一个标签、新 shell），就抛 `TerminalTargetChangedException` 不发，也不等恢复后补发。多行、带控制字符的内容先进粘贴预览（`presentation/terminal/terminal_paste_sheet.dart`、`domain/terminal/terminal_paste.dart` 的 `PasteReview`）。
 
 分屏是 `terminal_screen.dart` 的 `_split`：两格各显示一个标签，快捷键栏的键发给用户点过的那一格。按键、分屏的用户说明见[使用手册第 9 节](../user/README.md#9-快捷键栏键盘与分屏)。
 
@@ -330,8 +330,8 @@ App 只经一个接口用终端：`infrastructure/terminal/terminal_session_adap
 | `domain/tmux/tmux_target.dart` | `TmuxTarget`（一个会话的完整身份）、`TmuxClientBinding`（一个标签和它的 tmux 客户端） |
 | `infrastructure/tmux/tmux_protocol.dart` | 远端脚本、输出解析、退出码：95 没有 tmux，96 登录用户换了，97 目标不在了，98 要分离的客户端不在了 |
 | `infrastructure/tmux/tmux_service.dart` | `TmuxService`：在一条**已登录**的 SSH 上跑这些命令，查询 10 秒、操作 15 秒，都有输出上限；不另建连接、不换路线 |
-| `presentation/widgets/system_management/tmux_manager_panel.dart` | 「性能监控 → tmux」那一页 |
-| `presentation/widgets/connection_transport_sheet.dart` | 标签条连接方式菜单里的「选 tmux 会话」 |
+| `presentation/server/tmux_manager_panel.dart` | 「性能监控 → tmux」那一页 |
+| `presentation/terminal/connection_transport_sheet.dart` | 标签条连接方式菜单里的「选 tmux 会话」 |
 
 **为什么目标要记这么多**：tmux 的 `-t 名字` 先精确匹配，找不到就按前缀、再按通配符——实测 tmux 2.7 和 3.5a 上 `kill-session -t work` 在 work 已经不在时结束的是 workshop；session ID（`$3`）只在同一个 server 进程里唯一，server 重启后又从 `$0` 数起。所以 `TmuxTarget` = `hostKey`（路线最终到达的 `主机:端口`）+ 远端 `id -u` 报的 uid + socket（默认、`-L 名字`、`-S 路径`）+ server 代次（socket 路径、pid、启动时间）+ session ID + session 创建时间。附着、结束、恢复都整体核对，任何一项对不上就当目标不在了。
 
@@ -353,7 +353,7 @@ App 只经一个接口用终端：`infrastructure/terminal/terminal_session_adap
 
 ## 6. 断线、后台与恢复
 
-规矩集中在 `application/connection_lifecycle.dart`（只有常量和纯函数），执行在 `SessionController`。用户看到什么见[使用手册第 7 节](../user/README.md#7-断线后台与恢复)。
+规矩集中在 `application/connection/connection_lifecycle.dart`（只有常量和纯函数），执行在 `SessionController`。用户看到什么见[使用手册第 7 节](../user/README.md#7-断线后台与恢复)。
 
 | 常量 | 值 | 干什么 |
 |---|---|---|
@@ -384,7 +384,7 @@ flowchart TD
 3. `_recoverOne`：沿用冻结路线（凭据清过就 rehydrate），先 `old.detachOutput()` 断开旧输出，再 `SshService.connect(purpose: restore, terminal: old.terminal, tmuxAttach: 原目标)`，同一块终端 `resetForNewConnection()` 丢掉旧的屏幕状态。成功后放回原位置、`activateInput()`；启动命令不重跑，终端里写一句说明。
 4. 失败按 `isTransientConnectionError` 分：socket 错误、超时、握手失败、登录前被对端断开（sshd 重启时会这样）、跳板转发失败、代理的暂时性错误 → 按退避再试；指纹、凭据、路线配置、Tailscale check、tmux 目标不在、不认识的错 → `untilUser`，一次都不重试，不拿同一套凭据反复去撞。
 
-`RestoreHold`（`domain/restore_hold.dart`）两种：`untilForeground`（回到 App 自动再给一轮）、`untilUser`（只有点「重新连接」）。界面顶上那条状态和按钮是 `terminal_screen_pane.dart` 的 `_ConnectionBanner`。
+`RestoreHold`（`domain/connection/restore_hold.dart`）两种：`untilForeground`（回到 App 自动再给一轮）、`untilUser`（只有点「重新连接」）。界面顶上那条状态和按钮是 `terminal_screen_pane.dart` 的 `_ConnectionBanner`。
 
 **后台保活**：每次状态变化 `_syncKeepAlive` 算一份 `KeepAliveRequest`——有连着的、在恢复的、在连接的才开，通知标题写清几个连着、几个在恢复、几个停了等你处理——经 `top.xdwa.shun/connection` 交给 Android 的 `SshKeepAliveService`（specialUse 前台服务，不拿唤醒锁，`START_NOT_STICKY`）。全部停了就关服务，不挂一个什么都不保的通知。每份请求带 `generation`，平台报回的「用户点了全部断开」「服务被停了」只认当前这一代，上一代迟到的事件不能断掉之后新开的会话。后台启动前台服务被系统拒绝时，原因写进 `SessionState.keepAliveProblem`，回前台再开一次。
 
@@ -404,16 +404,16 @@ flowchart TD
 |---|---|---|---|
 | SFTP | 底部「文件」页 `SftpScreen`，只列 `isSsh && connected` 的标签 | `infrastructure/ssh/sftp_service.dart`、`screens/sftp_screen*.dart` | `sshClient.sftp()` 开子系统，握手限 10 秒（dartssh2 不看服务器回复，服务器没开 SFTP 时会一直转圈）。读写都是 `Stream<Uint8List>`，不整份读进内存；先写 `<文件>.shun-part` 再改名，可续传；进度至少隔 200ms 或 256 KiB 才刷新；超过 1 MiB 的文件不进编辑器。`SftpServiceCache` 按标签缓存，关掉的标签必须 `retainOnly` 删掉（R20 实测开关 500 次后 504 个会话全被这张表拿住）。手机这一侧在 Android 上走 SAF 目录授权（`android_document_tree_service.dart` ↔ `DocumentTreeChannel.kt`） |
 | 跨服务器传输 | 「文件」页 | `infrastructure/ssh/file_selection.dart` 的 `TransferRoute` | 默认经手机中转；同一台服务器内用 `cp`/`mv`；「源服务器直传」要用户明确同意（这条连接不走手机为目标选的路线），目标带代理或跳板时拒绝，命令带 `BatchMode=yes`、`StrictHostKeyChecking=yes`（`server_transfer_commands.dart`） |
-| 端口转发 | 快捷键栏 → `PortForwardSheet` | `application/port_forward_controller.dart` | 只有本地转发（`ServerSocket.bind(127.0.0.1)` + `forwardLocal`）和动态 SOCKS（`forwardDynamic`），没有远程转发。每条记下当时的 `client`，按连接对象认 |
+| 端口转发 | 快捷键栏 → `PortForwardSheet` | `application/connection/port_forward_controller.dart` | 只有本地转发（`ServerSocket.bind(127.0.0.1)` + `forwardLocal`）和动态 SOCKS（`forwardDynamic`），没有远程转发。每条记下当时的 `client`，按连接对象认 |
 | 性能监控面板 | 终端右上角、快捷键栏「更多」、主机菜单 → `showServerPanel` → `ServerPanelSheet`：概览、进程、tmux、Docker（含 Compose）、服务、Caddy | `infrastructure/ssh/system_management_service.dart`、`widgets/system_management/` | 每条命令 `sshClient.execute`（exec 通道），默认 15 秒。服务对象每次打开面板新建，关面板就丢。「在终端里执行」开的是一次性标签（`openManagedTerminal`）。参数怎么过滤、哪些操作有确认框、sudo 怎么试，见[安全文档第 8 节](security.md#8-会在服务器上执行命令的功能) |
 | 面板的「概览」页 | `ServerOverviewPanel` | `infrastructure/ssh/server_monitor_service.dart` 的 `SessionMonitor` | 连上就开始采样，不是打开面板才开始；每 3 秒开一次 exec 读 `/proc`，留 60 个点；App 进后台 `pause()`，回前台 `resume()` |
-| AI 命令行工具 | 快捷键栏，或保险库主机菜单 → `AiCliToolsSheet` | `domain/ai_cli*.dart`、`infrastructure/ssh/ai_cli_*.dart`、`infrastructure/tmux/ai_cli_tmux_service.dart` | 检测：exec `/bin/sh -s`、不带 PTY，只看文件和相邻的 `package.json`，不运行发现的程序（连 `--version` 都不跑），10 秒、64 KiB；从主机菜单进来时先借路线形状相同的活标签，没有才按同一 `RoutePlan` 临时拨一条，用完释放。启动：每次新开专用标签，`requestId` 只能用一次（超时也算用过，防止界面重试悄悄发第二次）；带 PTY exec，等就绪标记最多 15 秒，标记前不放行键盘输入；确认前退出码 125/126 才算「明确被拒」，其余一律「结果未知」。最近工作存安全存储，键由 `domain/ai_cli_identity.dart` 的 `aiCliHostScope` 算——改这个序列化，已保存的记录全看不见。不受 `ForkFeatures` 控制。用户可见行为见[使用手册第 19 节](../user/README.md#19-发现启动与继续-ai-命令行工具) |
-| 连接日志 | 主机 ⋮ 菜单（有记录才列）、连接失败页、设置 → 连接 → 日志 → `AppLogScreen` | `application/connection_events.dart`、`screens/app_log_screen.dart` | 见 2.10。只读本机文件，打开页面不联网；导出只到剪贴板 |
+| AI 命令行工具 | 快捷键栏，或保险库主机菜单 → `AiCliToolsSheet` | `domain/ai_cli*.dart`、`infrastructure/ssh/ai_cli_*.dart`、`infrastructure/tmux/ai_cli_tmux_service.dart` | 检测：exec `/bin/sh -s`、不带 PTY，只看文件和相邻的 `package.json`，不运行发现的程序（连 `--version` 都不跑），10 秒、64 KiB；从主机菜单进来时先借路线形状相同的活标签，没有才按同一 `RoutePlan` 临时拨一条，用完释放。启动：每次新开专用标签，`requestId` 只能用一次（超时也算用过，防止界面重试悄悄发第二次）；带 PTY exec，等就绪标记最多 15 秒，标记前不放行键盘输入；确认前退出码 125/126 才算「明确被拒」，其余一律「结果未知」。最近工作存安全存储，键由 `domain/ai/ai_cli_identity.dart` 的 `aiCliHostScope` 算——改这个序列化，已保存的记录全看不见。不受 `ForkFeatures` 控制。用户可见行为见[使用手册第 19 节](../user/README.md#19-发现启动与继续-ai-命令行工具) |
+| 连接日志 | 主机 ⋮ 菜单（有记录才列）、连接失败页、设置 → 连接 → 日志 → `AppLogScreen` | `application/connection/connection_events.dart`、`screens/app_log_screen.dart` | 见 2.10。只读本机文件，打开页面不联网；导出只到剪贴板 |
 | AI 聊天 | 快捷键栏 AI 按钮，`ForkFeatures.ai` 为真才出现（默认关） | `infrastructure/ai/` | OpenAI 兼容的 `chat/completions`；服务商配置和密钥只存本机安全存储，不进保险库 |
 | Tailscale 设备目录 | 设置 → `TailscaleCatalogScreen` | `application/tailscale_catalog_*.dart`、`infrastructure/tailscale/` | 只请求写死的 `https://api.tailscale.com`，只要 `devices:core:read`。粘贴的 token 用一次就丢；OAuth client 只有用户要求持续刷新、且服务器确认只读时才存进独立的安全存储。目录缓存在 `ApplicationSupportDirectory/tailscale_catalog/`，不进保险库（保险库会导出、会同步）。导入只写主机，不连接、不写指纹信任 |
-| RustDesk、UU 远程 | 保险库页的远控条目（`widgets/remote_connections.dart`） | `application/rustdesk.dart`、`uuremote.dart`，`infrastructure/plugins/rustdesk_external.dart`、`uuremote_adapter.dart` | 不是插件 APK，是拉起官方 App 的内置适配器（`builtin.rustdesk`、`builtin.uuremote`）。外部 App 走它自己的网络，不继承 SSH 路线；条目关联的 SSH 主机经代理或跳板时，发起前要用户确认。条目存在 `infrastructure/storage/remote_entry_store.dart` 的加密快照里（写后读回比对）；迁移规则见[本机手册第 2 节](README.md#2-测试) R39 段 |
+| RustDesk、UU 远程 | 保险库页的远控条目（`widgets/remote_connections.dart`） | `application/plugins/rustdesk.dart`、`uuremote.dart`，`infrastructure/plugins/rustdesk_external.dart`、`uuremote_adapter.dart` | 不是插件 APK，是拉起官方 App 的内置适配器（`builtin.rustdesk`、`builtin.uuremote`）。外部 App 走它自己的网络，不继承 SSH 路线；条目关联的 SSH 主机经代理或跳板时，发起前要用户确认。条目存在 `infrastructure/storage/remote_entry_store.dart` 的加密快照里（写后读回比对）；迁移规则见[本机手册第 2 节](README.md#2-测试) R39 段 |
 
-同一台设备在几处的关联（主机上的目录绑定、远控条目的 `sourceHostId`）由 `application/device_links.dart` 的 `deviceLinksOf` 拼起来。它只认显式关联：名字、地址一样也不算同一台，改这里别加按名字猜的规则，不然两个 Tailscale 来源里同名的设备会被并成一台。
+同一台设备在几处的关联（主机上的目录绑定、远控条目的 `sourceHostId`）由 `application/vault/device_links.dart` 的 `deviceLinksOf` 拼起来。它只认显式关联：名字、地址一样也不算同一台，改这里别加按名字猜的规则，不然两个 Tailscale 来源里同名的设备会被并成一台。
 
 ## 8. 保险库、备份恢复
 
@@ -435,12 +435,12 @@ flowchart TD
 
 `infrastructure/storage/vault_repository.dart` 的 `VaultRepository`：
 
-- 非秘密部分在 SharedPreferences 键 `shun_vault_v1`，存的是 `domain/vault_secrets.dart` 的 `vaultWithoutSecrets` 处理过的 JSON；秘密逐条进 `flutter_secure_storage`。每样东西存在哪个键、为什么必须写 `sharedPreferencesName`、新加秘密字段要改哪几处，见[安全文档第 1 节](security.md#1-敏感数据放在哪)。
+- 非秘密部分在 SharedPreferences 键 `shun_vault_v1`，存的是 `domain/vault/vault_secrets.dart` 的 `vaultWithoutSecrets` 处理过的 JSON；秘密逐条进 `flutter_secure_storage`。每样东西存在哪个键、为什么必须写 `sharedPreferencesName`、新加秘密字段要改哪几处，见[安全文档第 1 节](security.md#1-敏感数据放在哪)。
 - 加载分两段：`loadVaultPreview()` 同步读 prefs，列表先画出来；`loadVault()` 再读安全存储把秘密补回去。解不开的凭据不拖垮整个保险库，怎么识别、连接前怎么拒，见[安全文档 1.2](security.md#12-凭据解不开时)。
 - 写入 `saveVault`：删掉已移除条目的秘密 → 逐条写秘密 → 写凭据清单 → 写 JSON → 广播 `VaultChange`。没有事务，也没有写后读回。
 - 其他 prefs 键：`shun_settings_v1`、`shun_sync_v1`、`shun_sync_version_v1`、`shun_pending_sync_v2`、`shun_device_id_v1`。改任何一个键名，老用户的数据就读不回来。
 
-`VaultController`（`application/vault_controller.dart`）：
+`VaultController`（`application/vault/vault_controller.dart`）：
 
 - `ready()` 等秘密加载完才返回；连接、编辑、导出、保存前都要 await 它。
 - 主机相关的写入（增删改、`markConnected`、`patchHost`、代理配置、导入）排进 `_serialHostWrite` 队列，每次都「读当前 → 改 → 存」，防止后写的拿旧列表盖掉先写的。钥匙串和同步仍直接调 `replace`，不在队列里。
@@ -452,11 +452,11 @@ flowchart TD
 
 | 入口（设置 → 数据） | 代码 |
 |---|---|
-| 云端备份 | `presentation/screens/cloud_backup_screen.dart`、`infrastructure/sync/cloud_sync_service.dart` |
+| 云端备份 | `presentation/settings/cloud_backup_screen.dart`、`infrastructure/sync/cloud_sync_service.dart` |
 | 备份到文件、从文件恢复 | `settings_screen.dart` 的 `_exportEncrypted`、`_import`；`infrastructure/storage/encrypted_vault_file.dart`、`vault_export_service.dart` |
-| 发到另一台手机、从另一台手机接收 | `presentation/screens/lan_transfer_screen.dart`、`infrastructure/sync/lan_transfer.dart` |
+| 发到另一台手机、从另一台手机接收 | `presentation/settings/lan_transfer_screen.dart`、`infrastructure/sync/lan_transfer.dart` |
 
-恢复：`application/vault_import.dart` 的 `planVaultImport` 先出计划给用户确认（`vault_import_dialog.dart`）。默认合并（备份优先，本机独有的保留），替换要用户明确选；`knownHosts` 只留本机的；本机凭据只在去向（协议、地址、端口、用户名）没变时沿用。
+恢复：`application/vault/vault_import.dart` 的 `planVaultImport` 先出计划给用户确认（`vault_import_dialog.dart`）。默认合并（备份优先，本机独有的保留），替换要用户明确选；`knownHosts` 只留本机的；本机凭据只在去向（协议、地址、端口、用户名）没变时沿用。
 
 明文 JSON 2026-10-31 去掉了：选到这种文件报「不是 shun 的加密备份」。
 
@@ -479,11 +479,11 @@ flowchart TD
 
 1. **契约**。Dart 端是 `packages/plugin_api/`（纯 Dart，宿主和作者自查共用）：描述符 `PluginDescriptor`（能力 `Capability`、权限 `Permission`，宿主 API 1.0）、准入 `AdmissionPolicy`、路线 `RequestedRoute`、会话状态 `SessionPhase`。权限清单是封闭的，没有 exec、文件、保险库、剪贴板。Android 端是 `plugins/provider-sdk/`：AIDL `IShunProvider` / `IShunHost`、`PluginContract`、`CallerVerifier`，宿主工程直接引用它（`android/settings.gradle.kts`）。
 2. **宿主**：
-   - `application/plugin_registry.dart` 的 `PluginRegistry`：合成每个插件的状态（ready、needsApproval、rejected、incompatible、disabled、missing）。5 个内置 provider 在构造时同步登记（`domain/plugins/builtin_plugins.dart`：`builtin.ssh`、`builtin.route`、`builtin.tailscale`、`builtin.uuremote`、`builtin.rustdesk`），不等任何 IO，所以核心 SSH 不依赖外部插件；内置 SSH 的会话归 `SessionController`，不进插件会话表。
-   - `application/plugin_discovery.dart` 的 `PluginDiscovery`：经 `AndroidPluginBridge` 向系统查装了哪些插件，只搬运事实，判断全在 `plugin_api`。App 启动时**不**自动发现，每次连插件主机或 Mosh 前查一遍；插件页打开时也查。
+   - `application/plugins/plugin_registry.dart` 的 `PluginRegistry`：合成每个插件的状态（ready、needsApproval、rejected、incompatible、disabled、missing）。5 个内置 provider 在构造时同步登记（`domain/plugins/builtin_plugins.dart`：`builtin.ssh`、`builtin.route`、`builtin.tailscale`、`builtin.uuremote`、`builtin.rustdesk`），不等任何 IO，所以核心 SSH 不依赖外部插件；内置 SSH 的会话归 `SessionController`，不进插件会话表。
+   - `application/plugins/plugin_discovery.dart` 的 `PluginDiscovery`：经 `AndroidPluginBridge` 向系统查装了哪些插件，只搬运事实，判断全在 `plugin_api`。App 启动时**不**自动发现，每次连插件主机或 Mosh 前查一遍；插件页打开时也查。
    - 批准记录 `infrastructure/plugins/plugin_approval_store.dart`：SharedPreferences 的 `shun.plugins.approvals.v1`（pluginId、包名、签名证书 SHA-256、能力），停用列表 `shun.plugins.disabled.v1`。放普通偏好是因为里面没有秘密，被改了最多变成待批准或被拒，准入仍要系统读出的证书完全一致。
-   - `application/plugin_sessions.dart`：`PluginSessionManager` 开会话、分代次；`PluginTerminalSession` 关闭幂等、等插件确认 2 秒，输出交给订阅者后才回 ack（背压的 Dart 这一半）。
-   - `application/plugin_terminal.dart` 的 `PluginTerminalProvider`：Mosh 和第三方插件共用的接线，终端输入 → `session.write`，`session.output` → `terminal.feed`，会话结束立即解绑。
+   - `application/plugins/plugin_sessions.dart`：`PluginSessionManager` 开会话、分代次；`PluginTerminalSession` 关闭幂等、等插件确认 2 秒，输出交给订阅者后才回 ack（背压的 Dart 这一半）。
+   - `application/plugins/plugin_terminal.dart` 的 `PluginTerminalProvider`：Mosh 和第三方插件共用的接线，终端输入 → `session.write`，`session.output` → `terminal.feed`，会话结束立即解绑。
 3. **插件 APK**（`plugins/`）：`mosh/`（真插件）、`example/`（样例 Hello 终端，独立 Gradle 工程）、`fixture-*`（只给测试用：echo、冒充者、假 UU、假 RustDesk、假浏览器、回放输入法，`build-fixtures.sh` 构建到 `plugins/out/`）。怎么编、怎么在设备上验：[plugins/README.md](../../plugins/README.md)。
 
 传输：控制走 AIDL（`bindService` 显式组件）；终端字节不过 Binder，宿主用 `ParcelFileDescriptor.createSocketPair()` 建一对 socket，一端交给插件。宿主侧 `PluginBridge.kt` 每块 16 KiB、窗口 4 块、输入积压上限 1 MiB；每个插件一条单线程 Binder 调用线程，卡住只卡它自己；插件抛的 RuntimeException 全部接住，不然宿主进程会被杀。
@@ -508,8 +508,8 @@ Kotlin 在 `android/app/src/main/kotlin/top/xdwa/shun/`，9 个文件共 2120 �
 | `top.xdwa.shun/picture_in_picture` | `MainActivity.kt` | `infrastructure/ssh/terminal_picture_in_picture_service.dart` | 画中画 |
 | `top.xdwa.shun/uuremote` | `UuRemoteBridge.kt`，回调入口 `UuCallbackActivity.kt` | `infrastructure/plugins/uuremote_adapter.dart` | 拉起 UU、取回调；回调原文交给 Dart 校验 |
 | `top.xdwa.shun/rustdesk` | `RustDeskBridge.kt` | `infrastructure/plugins/rustdesk_external.dart` | 拉起 RustDesk（它不回报结果，没有回调） |
-| `top.xdwa.shun/qr_scan` | `QrScanChannel.kt` | `infrastructure/qr_scanner.dart` | 手机互传扫码（R62），打开 zxing 的扫码页、拿回内容 |
-| `top.xdwa.shun/app_lock` | `AppLockChannel.kt` | `infrastructure/device_auth.dart` | 系统验证（BiometricPrompt，API 24–28 走系统 PIN 页）和最近任务缩略图开关，应用锁（R46）用；生命周期里的 onPause 也由它告诉 Dart |
+| `top.xdwa.shun/qr_scan` | `QrScanChannel.kt` | `infrastructure/platform/qr_scanner.dart` | 手机互传扫码（R62），打开 zxing 的扫码页、拿回内容 |
+| `top.xdwa.shun/app_lock` | `AppLockChannel.kt` | `infrastructure/platform/device_auth.dart` | 系统验证（BiometricPrompt，API 24–28 走系统 PIN 页）和最近任务缩略图开关，应用锁（R46）用；生命周期里的 onPause 也由它告诉 Dart |
 
 另外两个文件：`ProcessEngine.kt`（进程里唯一的 FlutterEngine，见第 6 节最后一段；连接通道和插件桥跟它同寿命）和 `SshKeepAliveService.kt`（保活前台服务，通知上的「全部断开」交给 Dart 去断，5 秒没反应就自己停）。
 
@@ -521,7 +521,7 @@ Kotlin 在 `android/app/src/main/kotlin/top/xdwa/shun/`，9 个文件共 2120 �
 
 命令、环境怎么起停、哪些要和别的测试错开跑，都在[本机手册第 2 节](README.md#2-测试)。这里只讲哪些测试对应上面哪一块。
 
-- `test/`：127 个 `*_test.dart`，`flutter test` 在电脑上跑。进程内假件在 `test/fixtures/`（SOCKS/HTTP 代理、陷阱服务器、假 Tailscale API 和仿 tailssh、录制的 VT 素材、假插件桥、桌面端 v2 保险库样本），测试辅助在 `test/support/`（测试用终端、xterm2 适配器、VT 素材读取、路线编辑器操作）。
+- `test/`：按与 `lib/` 对齐的领域子目录（`vault/`、`connection/`、`terminal/`、`sftp/`、`server/`、`tailscale/`、`plugins/`、`ai/`、`sync/`、`security/`、`ui/`，另保留根级 UI 硬门禁 `test/ui_rules_test.dart`）组织全部 `*_test.dart`，`flutter test` 递归发现并在电脑上跑。进程内假件在 `test/fixtures/`（SOCKS/HTTP 代理、陷阱服务器、假 Tailscale API 和仿 tailssh、录制的 VT 素材、假插件桥、桌面端 v2 保险库样本），测试辅助在 `test/support/`（测试用终端、xterm2 适配器、VT 素材读取、路线编辑器操作）。
 - 要真服务器的测试读 `tool/<环境>/.run/` 里的配置，环境没起就整组跳过。**跳过不等于通过**，结果只认 `plan/v3/evidence/`。
 - 唯一的测试标签是 `ai-cli-ssh-fixture`（4 个文件），仓库根没有 `dart_test.yaml`。
 

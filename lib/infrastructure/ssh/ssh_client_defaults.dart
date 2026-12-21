@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dartssh2/dartssh2.dart';
 
-import '../../domain/security_key.dart';
+import '../../domain/vault/security_key.dart';
 
 /// 每条 SSH 连接用的算法偏好。只改加密算法的顺序，其余用 dartssh2 的默认。
 ///

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../localization/localized_widgets.dart';
-import '../widgets/no_intrinsics.dart';
+import 'no_intrinsics.dart';
 
 // 始终从调用处入栈；AppLockGate 必须同时盖住页面和弹层。
 Future<T?> showShunDialog<T>({

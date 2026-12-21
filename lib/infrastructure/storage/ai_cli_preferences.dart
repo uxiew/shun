@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../../domain/ai_cli.dart';
+import '../../domain/ai/ai_cli.dart';
 
 abstract interface class AiCliPreferencesStore {
   Future<AiCliScanRequest> load(String scope);

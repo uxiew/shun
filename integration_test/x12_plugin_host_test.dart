@@ -21,14 +21,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shun/presentation/ui/components.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/plugin_discovery.dart';
-import 'package:shun/application/plugin_registry.dart';
-import 'package:shun/application/plugin_terminal.dart';
-import 'package:shun/application/session_controller.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/plugins/plugin_discovery.dart';
+import 'package:shun/application/plugins/plugin_registry.dart';
+import 'package:shun/application/plugins/plugin_terminal.dart';
+import 'package:shun/application/connection/session_controller.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/terminal_session_adapter.dart';
-import 'package:shun/presentation/screens/plugins_screen.dart';
+import 'package:shun/presentation/plugins/plugins_screen.dart';
 import 'package:plugin_api/plugin_api.dart' show SessionPhase;
 
 const helloPackage =

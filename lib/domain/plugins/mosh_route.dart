@@ -1,6 +1,6 @@
 import 'package:plugin_api/plugin_api.dart' show RequestedRoute;
 
-import '../connection_route.dart';
+import '../connection/connection_route.dart';
 import '../models/host.dart';
 import 'mosh_bootstrap.dart';
 

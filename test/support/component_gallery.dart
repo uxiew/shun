@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/ui/non_modal_panel.dart';
-import 'package:shun/presentation/widgets/choice_segments.dart';
-import 'package:shun/presentation/widgets/empty_state.dart';
-import 'package:shun/presentation/widgets/form_gap.dart';
-import 'package:shun/presentation/widgets/hint.dart';
+import 'package:shun/presentation/ui/choice_segments.dart';
+import 'package:shun/presentation/ui/empty_state.dart';
+import 'package:shun/presentation/ui/form_gap.dart';
+import 'package:shun/presentation/ui/hint.dart';
 
 /// R84 公共控件的一页图库：正常、禁用、处理中、校验失败、帮助各一份，
 /// 外加打开非模态面板和普通模态确认的按钮。test/ui_components_test.dart 在它上面走行为，

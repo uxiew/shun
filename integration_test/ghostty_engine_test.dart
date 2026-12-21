@@ -17,12 +17,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/terminal_engine.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/terminal/terminal_engine.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
-import 'package:shun/presentation/screens/terminal_screen.dart';
+import 'package:shun/presentation/terminal/terminal_screen.dart';
 import 'package:shun/presentation/terminal/ghostty_terminal_view.dart';
 import 'package:shun/presentation/terminal/terminal_view.dart';
 
@@ -172,8 +172,10 @@ void main() {
           what: 'stty');
       final lines = terminal.allText().split('\n');
       final i = lines.lastIndexWhere((line) => line.startsWith('$tag-42'));
-      report('stty.$tag', '${lines.sublist(i < 3 ? 0 : i - 3, i + 1)} '
-          'sent=${terminal.sentSize} viewRows=${terminal.viewRows}');
+      report(
+          'stty.$tag',
+          '${lines.sublist(i < 3 ? 0 : i - 3, i + 1)} '
+              'sent=${terminal.sentSize} viewRows=${terminal.viewRows}');
       final parts = lines[i - 1].trim().split(' ');
       return (int.parse(parts[0]), int.parse(parts[1]));
     }

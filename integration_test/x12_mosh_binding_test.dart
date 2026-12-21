@@ -12,10 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/plugin_discovery.dart';
-import 'package:shun/application/plugin_registry.dart';
+import 'package:shun/application/plugins/plugin_discovery.dart';
+import 'package:shun/application/plugins/plugin_registry.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
-import 'package:shun/presentation/screens/plugins_screen.dart';
+import 'package:shun/presentation/plugins/plugins_screen.dart';
 
 const fakePackage = 'example.shun.fixture.fakemosh';
 const moshPackage = 'top.xdwa.shun.mosh';

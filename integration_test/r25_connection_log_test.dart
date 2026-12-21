@@ -18,14 +18,14 @@ import 'package:shun/presentation/ui/components.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/connection_events.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/connection/connection_events.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
-import 'package:shun/presentation/screens/app_log_screen.dart';
-import 'package:shun/presentation/screens/settings_screen.dart';
+import 'package:shun/presentation/settings/app_log_screen.dart';
+import 'package:shun/presentation/settings/settings_screen.dart';
 
 const _raw = String.fromEnvironment('R25_SSH');
 final Map<String, dynamic> config =

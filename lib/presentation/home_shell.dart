@@ -4,20 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import '../application/home_navigation.dart';
-import '../application/settings_controller.dart';
+import '../application/app/home_navigation.dart';
+import '../application/app/settings_controller.dart';
 import '../infrastructure/ssh/terminal_picture_in_picture_service.dart';
 import 'localization/localized_widgets.dart';
-import 'screens/settings_screen.dart';
-import 'screens/sftp_screen.dart';
-import 'screens/snippets_screen.dart';
-import 'screens/terminal_screen.dart';
-import 'screens/uuremote_screen.dart';
-import 'screens/vault_screen.dart';
+import 'settings/settings_screen.dart';
+import 'sftp/sftp_screen.dart';
+import 'snippets/snippets_screen.dart';
+import 'terminal/terminal_screen.dart';
+import 'plugins/uuremote_screen.dart';
+import 'vault/vault_screen.dart';
 import 'ui/nav_glyphs.dart';
-import 'widgets/custom_background.dart';
-import 'widgets/session_overview.dart';
-import 'widgets/two_finger_swipe.dart';
+import 'ui/custom_background.dart';
+import 'terminal/session_overview.dart';
+import 'terminal/two_finger_swipe.dart';
 
 /// 内容自己滚到浮动底栏底下的页（连接、片段、设置）：它们从 [prism.BottomInsetScope] 拿到底栏的高度，
 /// 在列表末尾留白。终端和文件整页停在底栏上方。

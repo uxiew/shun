@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../../application/external_remote.dart';
-import '../../domain/remote_entry.dart';
+import '../../application/plugins/external_remote.dart';
+import '../../domain/vault/remote_entry.dart';
 import 'package:plugin_api/plugin_api.dart';
 
 class RemoteEntryStorageException implements Exception {

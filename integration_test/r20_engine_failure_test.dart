@@ -10,10 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/connection_diagnosis.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/terminal_engine.dart';
+import 'package:shun/application/connection/connection_diagnosis.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/terminal/terminal_engine.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/terminal_session_adapter.dart';
@@ -103,7 +103,8 @@ void main() {
       r20('fail.sessions', controller.state.sessions.length);
       r20('fail.pending',
           pending.map((p) => '${p.phase.name}: ${p.error}').join(' | '));
-      r20('fail.hint', jsonEncode(error == null ? null : connectionHint(error)));
+      r20('fail.hint',
+          jsonEncode(error == null ? null : connectionHint(error)));
       await shot(tester, 'fail-connect');
       expect(error, isA<TerminalEngineUnavailableException>());
       expect(controller.state.sessions, isEmpty, reason: '没有用别的引擎开出标签');

@@ -14,10 +14,10 @@ import 'package:dartssh2/src/hostkey/hostkey_rsa.dart';
 // ignore: implementation_imports
 import 'package:dartssh2/src/utils/bcrypt.dart';
 
-import '../../domain/connection_route.dart';
+import '../../domain/connection/connection_route.dart';
 import '../../domain/models/host.dart';
-import '../../domain/security_key.dart';
-import '../../domain/tailscale_ssh.dart';
+import '../../domain/vault/security_key.dart';
+import '../../domain/connection/tailscale_ssh.dart';
 
 /// 私钥读不出来、口令不对、被删了或内容坏了。[message] 是给人看的一句话，不含任何私钥内容。
 class SshIdentityException implements Exception {

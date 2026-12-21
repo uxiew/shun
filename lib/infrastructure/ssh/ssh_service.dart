@@ -5,16 +5,16 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
-import '../../domain/connection_route.dart';
-import '../../domain/ai_cli_launch.dart';
+import '../../domain/connection/connection_route.dart';
+import '../../domain/ai/ai_cli_launch.dart';
 import '../../domain/tmux/ai_cli_tmux_run.dart';
 import '../../domain/models/host.dart';
 import '../../domain/models/server_stats.dart';
 import '../../domain/plugins/mosh_bootstrap.dart';
 import '../../domain/plugins/mosh_install_hint.dart';
-import '../../domain/restore_hold.dart';
-import '../../domain/security_key.dart';
-import '../../domain/tailscale_ssh.dart';
+import '../../domain/connection/restore_hold.dart';
+import '../../domain/vault/security_key.dart';
+import '../../domain/connection/tailscale_ssh.dart';
 import '../../domain/tmux/tmux_target.dart';
 import '../terminal/terminal_input_controller.dart';
 import '../terminal/terminal_session_adapter.dart';

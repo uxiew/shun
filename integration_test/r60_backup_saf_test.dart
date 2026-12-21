@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shun/application/vault_import.dart';
+import 'package:shun/application/vault/vault_import.dart';
 import 'package:shun/domain/models/vault.dart';
 import 'package:shun/infrastructure/storage/encrypted_vault_file.dart';
 import 'package:shun/infrastructure/storage/vault_export_service.dart';

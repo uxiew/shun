@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../../domain/ai_cli_work.dart';
+import '../../domain/ai/ai_cli_work.dart';
 
 abstract interface class AiCliRecentWorkStore {
   Future<List<AiCliWorkItem>> load(String hostScope);

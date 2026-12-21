@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shun/presentation/ui/components.dart';
-import 'package:shun/presentation/widgets/connection_route_editor.dart';
+import 'package:shun/presentation/vault/connection_route_editor.dart';
 
 Future<void> tapRoute(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);

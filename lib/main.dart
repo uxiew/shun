@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
-import 'application/app_log.dart';
+import 'application/app/app_log.dart';
 import 'infrastructure/storage/picked_files.dart';
 import 'infrastructure/storage/vault_repository.dart';
 

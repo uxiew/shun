@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../domain/ai_cli_launch.dart';
+import '../../domain/ai/ai_cli_launch.dart';
 
 enum _State { waiting, confirmed, failed }
 

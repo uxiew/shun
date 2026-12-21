@@ -4,19 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'application/app_lock.dart';
-import 'application/auto_sync_controller.dart';
-import 'application/catalog_overview.dart';
-import 'application/connection_events.dart';
-import 'application/fork_features.dart';
-import 'application/sensitive_screen.dart';
-import 'application/settings_controller.dart';
-import 'application/session_controller.dart';
+import 'application/app/app_lock.dart';
+import 'application/sync/auto_sync_controller.dart';
+import 'application/tailscale/catalog_overview.dart';
+import 'application/connection/connection_events.dart';
+import 'application/app/fork_features.dart';
+import 'application/app/sensitive_screen.dart';
+import 'application/app/settings_controller.dart';
+import 'application/connection/session_controller.dart';
 import 'infrastructure/ssh/connection_platform_service.dart';
 import 'presentation/home_shell.dart';
 import 'presentation/ui/prism_theme.dart';
 import 'presentation/ui/shun_ui_host.dart';
-import 'presentation/widgets/security_key_prompt.dart';
+import 'presentation/vault/security_key_prompt.dart';
 
 class ShunApp extends ConsumerStatefulWidget {
   const ShunApp({super.key});

@@ -19,15 +19,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/settings_controller.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/app/settings_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import 'package:shun/infrastructure/terminal/terminal_session_adapter.dart';
-import 'package:shun/presentation/widgets/tailscale_check_card.dart'
+import 'package:shun/presentation/tailscale/tailscale_check_card.dart'
     show externalLinkLauncherProvider;
 
 import 'r18_remote_capture.dart';

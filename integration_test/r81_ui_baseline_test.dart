@@ -17,9 +17,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/settings.dart';
 import 'package:shun/domain/models/vault.dart';
@@ -28,11 +28,11 @@ import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/terminal/ghostty_terminal_adapter.dart';
 import '../test/support/home_navigation.dart';
 import 'package:shun/presentation/home_shell.dart';
-import 'package:shun/presentation/screens/settings_screen.dart';
-import 'package:shun/presentation/screens/tailscale_settings_screen.dart';
-import 'package:shun/presentation/screens/vault_screen.dart';
-import 'package:shun/presentation/widgets/host_editor.dart';
-import 'package:shun/presentation/widgets/session_overview.dart';
+import 'package:shun/presentation/settings/settings_screen.dart';
+import 'package:shun/presentation/tailscale/tailscale_settings_screen.dart';
+import 'package:shun/presentation/vault/vault_screen.dart';
+import 'package:shun/presentation/vault/host_editor.dart';
+import 'package:shun/presentation/terminal/session_overview.dart';
 
 const _rawFixture = String.fromEnvironment('R81_FIXTURE');
 const _runId = String.fromEnvironment('R81_RUN_ID');
@@ -96,7 +96,8 @@ class _Vm {
   }
 
   Future<Map<String, dynamic>> call(String method,
-      [Map<String, Object?> parameters = const {}, bool vmLevel = false]) async {
+      [Map<String, Object?> parameters = const {},
+      bool vmLevel = false]) async {
     final id = '${++serial}';
     final answer = replies.firstWhere((event) => event['id'] == id);
     socket.add(jsonEncode({
@@ -132,7 +133,8 @@ class _Evidence {
   }
 
   Future<void> write(String name, Object value) async {
-    await File('${root.path}/$name').writeAsString(jsonEncode(value), flush: true);
+    await File('${root.path}/$name')
+        .writeAsString(jsonEncode(value), flush: true);
     files.add(name);
     await gate('FILE', name);
   }
@@ -199,8 +201,7 @@ Future<Map<String, Object?>> _capture(
   SchedulerBinding.instance.addTimingsCallback(collect);
   var actions = 0;
   try {
-    actions = await _repeatFor(
-        const Duration(seconds: _sampleSeconds), action);
+    actions = await _repeatFor(const Duration(seconds: _sampleSeconds), action);
     endUs = developer.Timeline.now;
     // Profile timings arrive in batches. Let the last batch arrive, filtering
     // by the engine timestamp so neither warm-up nor the drain joins the window.
@@ -213,11 +214,17 @@ Future<Map<String, Object?>> _capture(
   expect(tester.view.display.refreshRate, hz,
       reason: 'Refresh rate changed during capture');
   final budgetUs = 1000000 / hz;
-  final builds = [for (final frame in timings) frame.buildDuration.inMicroseconds];
-  final rasters = [for (final frame in timings) frame.rasterDuration.inMicroseconds];
-  final janky = timings.where((frame) =>
-      frame.buildDuration.inMicroseconds > budgetUs ||
-      frame.rasterDuration.inMicroseconds > budgetUs).length;
+  final builds = [
+    for (final frame in timings) frame.buildDuration.inMicroseconds
+  ];
+  final rasters = [
+    for (final frame in timings) frame.rasterDuration.inMicroseconds
+  ];
+  final janky = timings
+      .where((frame) =>
+          frame.buildDuration.inMicroseconds > budgetUs ||
+          frame.rasterDuration.inMicroseconds > budgetUs)
+      .length;
   final summary = <String, Object?>{
     'scene': scene,
     'repetition': repetition,
@@ -242,9 +249,12 @@ Future<Map<String, Object?>> _capture(
         {
           'vsyncStartUs': frame.timestampInMicroseconds(FramePhase.vsyncStart),
           'buildStartUs': frame.timestampInMicroseconds(FramePhase.buildStart),
-          'buildFinishUs': frame.timestampInMicroseconds(FramePhase.buildFinish),
-          'rasterStartUs': frame.timestampInMicroseconds(FramePhase.rasterStart),
-          'rasterFinishUs': frame.timestampInMicroseconds(FramePhase.rasterFinish),
+          'buildFinishUs':
+              frame.timestampInMicroseconds(FramePhase.buildFinish),
+          'rasterStartUs':
+              frame.timestampInMicroseconds(FramePhase.rasterStart),
+          'rasterFinishUs':
+              frame.timestampInMicroseconds(FramePhase.rasterFinish),
           'buildUs': frame.buildDuration.inMicroseconds,
           'rasterUs': frame.rasterDuration.inMicroseconds,
           'totalSpanUs': frame.totalSpan.inMicroseconds,
@@ -271,18 +281,20 @@ void main() {
 
   testWidgets('R81 current UI: profile frames, fixture SSH and resources',
       (tester) async {
-    expect(kProfileMode, isTrue, reason: 'Use flutter drive --profile --no-dds');
+    expect(kProfileMode, isTrue,
+        reason: 'Use flutter drive --profile --no-dds');
     expect(Platform.isAndroid, isTrue);
     expect(_rawFixture, isNotEmpty, reason: 'Use tool/r81-ui-baseline.py');
     expect(RegExp(r'^[0-9a-f]{32}$').hasMatch(_runId), isTrue);
     final fixture = jsonDecode(_rawFixture) as Map<String, dynamic>;
-    final root = Directory(
-        '${(await getApplicationSupportDirectory()).path}/r81');
+    final root =
+        Directory('${(await getApplicationSupportDirectory()).path}/r81');
     await root.create(recursive: true);
     final evidence = _Evidence(root);
     await evidence.gate('CONFIG', 'run');
-    final config = jsonDecode(await File('${root.path}/config.json').readAsString())
-        as Map<String, dynamic>;
+    final config =
+        jsonDecode(await File('${root.path}/config.json').readAsString())
+            as Map<String, dynamic>;
     final stage = config['stage'] as String;
     const groups = <String, List<String>>{
       'all': _sceneNames,
@@ -353,23 +365,25 @@ void main() {
     }
 
     HostProfile host(String id) => HostProfile({
-      'id': id,
-      'label': id.replaceFirst('r81-', ''),
-      'hostname': '127.0.0.1',
-      'port': fixture['port'],
-      'username': fixture['user'],
-      'password': fixture['password'],
-      'authMethod': 'password',
-      'protocol': 'ssh',
-      '_ephemeralTerminal': true,
-    });
+          'id': id,
+          'label': id.replaceFirst('r81-', ''),
+          'hostname': '127.0.0.1',
+          'port': fixture['port'],
+          'username': fixture['user'],
+          'password': fixture['password'],
+          'authMethod': 'password',
+          'protocol': 'ssh',
+          '_ephemeralTerminal': true,
+        });
 
     Future<ActiveTerminalSession> connect(String id) async {
       final before = controller.state.sessions.length;
-      final connected = await controller.connect(
-        host(id),
-        (_, __, fingerprint) async => fingerprint == fixture['fingerprint'],
-      ).timeout(const Duration(seconds: 40));
+      final connected = await controller
+          .connect(
+            host(id),
+            (_, __, fingerprint) async => fingerprint == fixture['fingerprint'],
+          )
+          .timeout(const Duration(seconds: 40));
       expect(connected, isTrue, reason: 'Controlled fixture SSH must connect');
       expect(controller.state.sessions.length, before + 1);
       final session = controller.state.sessions.last;
@@ -410,8 +424,9 @@ rm $remote/source &&
 printf '%s' '$encoded' | base64 -d > $remote/stream.sh
 ''';
     await sessions.first.sshClient!.run(setup);
-    final corpusSize = utf8.decode(
-        await sessions.first.sshClient!.run('wc -c < $remote/load')).trim();
+    final corpusSize = utf8
+        .decode(await sessions.first.sshClient!.run('wc -c < $remote/load'))
+        .trim();
     expect(int.parse(corpusSize), _seedBytesPerSession);
     addTearDown(() async {
       if (sessions.first.connected) {
@@ -421,9 +436,9 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
 
     Future<void> load(ActiveTerminalSession session, int marker,
         {bool small = false}) async {
-      session.terminal.sendText(
-          '${small ? 'head -c 65536' : 'cat'} $remote/load; '
-          "printf '\\033[0m\\r\\n'; echo R81_SEED_\$(($marker))\r");
+      session.terminal
+          .sendText('${small ? 'head -c 65536' : 'cat'} $remote/load; '
+              "printf '\\033[0m\\r\\n'; echo R81_SEED_\$(($marker))\r");
       await _waitFor(
           () => _recent(session).contains('R81_SEED_$marker'), 'VT corpus',
           seconds: 90);
@@ -447,6 +462,7 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
       await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
       await _delay(450);
     }
+
     await hidePanel();
     final media = MediaQuery.of(tester.element(find.byType(HomeShell)));
     final manifest = <String, Object?>{
@@ -476,8 +492,10 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
       'textScaleAt14': media.textScaler.scale(14) / 14,
       'refreshHz': tester.view.display.refreshRate,
       'continuousProducer': 'four SSH PTYs, one ANSI/CJK line per 50ms target',
-      'nonModalProbe': 'Tailscale persistent sheet; cancel and real background navigation tap',
-      'inputPanelSurface': 'embedded terminal input column, separate from the non-modal sheet',
+      'nonModalProbe':
+          'Tailscale persistent sheet; cancel and real background navigation tap',
+      'inputPanelSurface':
+          'embedded terminal input column, separate from the non-modal sheet',
       'scope': 'emulator regression baseline; no phone smoothness claim',
       'notMeasured': [
         'input-to-SSH-write latency',
@@ -503,19 +521,22 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
               : find.byType(VaultScreen);
           // VaultScreen has horizontal search/chip scrollables before its
           // host list. Choose the actual vertical viewport, not the first one.
-          final scrollable = find.descendant(
-            of: within,
-            matching: find.byWidgetPredicate((widget) =>
-                widget is Scrollable &&
-                (widget.axisDirection == AxisDirection.down ||
-                    widget.axisDirection == AxisDirection.up)),
-          ).first;
+          final scrollable = find
+              .descendant(
+                of: within,
+                matching: find.byWidgetPredicate((widget) =>
+                    widget is Scrollable &&
+                    (widget.axisDirection == AxisDirection.down ||
+                        widget.axisDirection == AxisDirection.up)),
+              )
+              .first;
           tester.state<ScrollableState>(scrollable).position.jumpTo(0);
           await _delay(350);
           action = () async {
             final position = tester.state<ScrollableState>(scrollable).position;
             final before = position.pixels;
-            await tester.timedDrag(scrollable,
+            await tester.timedDrag(
+                scrollable,
                 Offset(0, (actionIndex++).isEven ? -420 : 420),
                 const Duration(milliseconds: 400));
             await _delay(100);
@@ -538,8 +559,8 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
           action = () async {
             // This is the same public entry called by VaultScreen. No account
             // or API key is supplied, and cancellation performs no API request.
-            final closed = openTailscaleSettings(
-                tester.element(find.byType(VaultScreen)));
+            final closed =
+                openTailscaleSettings(tester.element(find.byType(VaultScreen)));
             await _delay(450);
             expect(find.byType(TailscaleSettingsScreen), findsOneWidget);
             if ((actionIndex++).isEven) {
@@ -588,12 +609,12 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
           controller.activate(0);
           final limit = (_warmSeconds + _sampleSeconds + 20) * 20;
           for (var i = 0; i < sessions.length; i++) {
-            sessions[i].terminal.sendText(
-                'sh $remote/stream.sh $i $limit\r');
+            sessions[i].terminal.sendText('sh $remote/stream.sh $i $limit\r');
           }
           await _waitFor(
-              () => sessions.indexed.every((entry) =>
-                  _tick(entry.$2, entry.$1) >= 0), 'continuous SSH output');
+              () => sessions.indexed
+                  .every((entry) => _tick(entry.$2, entry.$1) >= 0),
+              'continuous SSH output');
           action = () async {
             container.read(sessionOverviewRequestProvider.notifier).state++;
             await _delay(350);
@@ -604,8 +625,8 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
             expect(find.byType(SessionOverview), findsNothing);
           };
         }
-        final warmActions = await _repeatFor(
-            const Duration(seconds: _warmSeconds), action);
+        final warmActions =
+            await _repeatFor(const Duration(seconds: _warmSeconds), action);
         final beforeTicks = scene == 'vt-overview'
             ? [for (var i = 0; i < 4; i++) _tick(sessions[i], i)]
             : <int>[];
@@ -618,8 +639,8 @@ printf '%s' '$encoded' | base64 -d > $remote/stream.sh
             for (var i = 0; i < 4; i++) _tick(sessions[i], i),
           ];
           for (var i = 0; i < 4; i++) {
-            expect(afterTicks[i] - beforeTicks[i],
-                greaterThan(_sampleSeconds * 2),
+            expect(
+                afterTicks[i] - beforeTicks[i], greaterThan(_sampleSeconds * 2),
                 reason: 'Each real SSH PTY must keep producing during capture');
             sessions[i].terminal.sendText('\x03');
           }

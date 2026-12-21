@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../../domain/device_references.dart';
+import '../../domain/vault/device_references.dart';
 import 'tailscale_api.dart';
 
 /// 目录凭据的存储后端。抽出来只为测试能换成内存实现并数写入次数。

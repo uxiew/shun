@@ -2,8 +2,8 @@
 // 不放进 r46_app_lock_test.dart：flutter test 收尾会把 App 卸载，写的东西全没了。
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shun/application/settings_controller.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/app/settings_controller.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 

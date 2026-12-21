@@ -10,8 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shun/application/plugin_registry.dart';
-import 'package:shun/application/uuremote.dart';
+import 'package:shun/application/plugins/plugin_registry.dart';
+import 'package:shun/application/plugins/uuremote.dart';
 import 'package:shun/infrastructure/plugins/uuremote_adapter.dart';
 
 void report(String key, Object? value) => debugPrint('X11 $key=$value');

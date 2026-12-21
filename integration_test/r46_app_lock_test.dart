@@ -7,15 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/app_lock.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/settings_controller.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/app/app_lock.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/app/settings_controller.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
-import 'package:shun/presentation/screens/settings_screen.dart';
-import 'package:shun/presentation/screens/terminal_screen.dart';
+import 'package:shun/presentation/settings/settings_screen.dart';
+import 'package:shun/presentation/terminal/terminal_screen.dart';
 
 const _raw = String.fromEnvironment('SHUN_FIXTURE');
 final Map<String, dynamic> fixture =

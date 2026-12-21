@@ -3,9 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shun/application/mosh_session.dart';
-import 'package:shun/application/plugin_registry.dart';
-import 'package:shun/application/plugin_sessions.dart';
+import 'package:shun/application/connection/mosh_session.dart';
+import 'package:shun/application/plugins/plugin_registry.dart';
+import 'package:shun/application/plugins/plugin_sessions.dart';
 import 'package:shun/domain/plugins/builtin_plugins.dart';
 import 'package:shun/domain/plugins/mosh_bootstrap.dart';
 import 'package:shun/infrastructure/plugins/android_plugin_bridge.dart';

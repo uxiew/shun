@@ -12,15 +12,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/sensitive_screen.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/app/sensitive_screen.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/models/vault.dart';
-import 'package:shun/infrastructure/qr_scanner.dart';
+import 'package:shun/infrastructure/platform/qr_scanner.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/sync/lan_transfer.dart';
-import 'package:shun/presentation/screens/lan_transfer_screen.dart';
-import 'package:shun/presentation/screens/settings_screen.dart';
+import 'package:shun/presentation/settings/lan_transfer_screen.dart';
+import 'package:shun/presentation/settings/settings_screen.dart';
 
 import '../test/support/prism_test_host.dart';
 

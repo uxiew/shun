@@ -22,12 +22,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:shun/application/mosh_session.dart';
-import 'package:shun/application/plugin_discovery.dart';
-import 'package:shun/application/plugin_registry.dart';
-import 'package:shun/application/plugin_sessions.dart';
-import 'package:shun/presentation/screens/plugin_session_test_screen.dart';
-import 'package:shun/presentation/screens/plugins_screen.dart';
+import 'package:shun/application/connection/mosh_session.dart';
+import 'package:shun/application/plugins/plugin_discovery.dart';
+import 'package:shun/application/plugins/plugin_registry.dart';
+import 'package:shun/application/plugins/plugin_sessions.dart';
+import 'package:shun/presentation/plugins/plugin_session_test_screen.dart';
+import 'package:shun/presentation/plugins/plugins_screen.dart';
 import 'package:plugin_api/plugin_api.dart' show SessionPhase;
 
 import 'mosh_session_test.dart'

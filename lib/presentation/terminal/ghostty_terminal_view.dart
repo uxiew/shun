@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-import '../../domain/terminal_link.dart';
+import '../../domain/terminal/terminal_link.dart';
 import '../../infrastructure/terminal/ghostty_terminal_adapter.dart';
 import '../../infrastructure/terminal/terminal_session_adapter.dart';
 import '../localization/localized_widgets.dart';
-import '../widgets/terminal_link_sheet.dart';
+import 'terminal_link_sheet.dart';
 import 'terminal_view.dart';
 
 /// 终端跟着 App 主题用的颜色。视图里再按选项配字号、透明度；没挂视图的终端用它回答远端的颜色查询。

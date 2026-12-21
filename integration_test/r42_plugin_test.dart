@@ -25,12 +25,12 @@ import 'package:flutter/material.dart';
 import 'package:shun/presentation/ui/components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:shun/application/connection_switch.dart';
-import 'package:shun/application/mosh_session.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/connection/connection_switch.dart';
+import 'package:shun/application/connection/mosh_session.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
-import 'package:shun/presentation/widgets/connection_transport_sheet.dart';
+import 'package:shun/presentation/terminal/connection_transport_sheet.dart';
 
 import '../test/fixtures/net/socks5_fixture.dart';
 import 'mosh_session_test.dart'

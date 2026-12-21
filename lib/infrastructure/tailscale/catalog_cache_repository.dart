@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../../domain/device_references.dart';
+import '../../domain/vault/device_references.dart';
 import 'catalog_cache.dart';
 
 /// 缓存文件由更新版本的 App 写入（schemaVersion 更高）。回滚到旧版时会遇到：

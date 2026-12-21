@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shun/application/plugin_discovery.dart';
-import 'package:shun/application/plugin_registry.dart';
-import 'package:shun/application/rustdesk.dart';
-import 'package:shun/application/uuremote.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/plugins/plugin_discovery.dart';
+import 'package:shun/application/plugins/plugin_registry.dart';
+import 'package:shun/application/plugins/rustdesk.dart';
+import 'package:shun/application/plugins/uuremote.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/plugins/plugin_host.dart';
 import 'package:shun/infrastructure/plugins/rustdesk_external.dart';
 import 'package:shun/infrastructure/plugins/uuremote_adapter.dart';
-import 'package:shun/presentation/widgets/host_editor.dart';
+import 'package:shun/presentation/vault/host_editor.dart';
 
 import 'r39_fixture.dart';
 import 'r39_ui.dart';

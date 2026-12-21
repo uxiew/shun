@@ -1,0 +1,1006 @@
+@Timeout(Duration(minutes: 3))
+library;
+
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import '../fixtures/desktop_v2_vault.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shun/domain/models/host.dart';
+import 'package:shun/domain/models/settings.dart';
+import 'package:shun/domain/models/vault.dart';
+import 'package:shun/infrastructure/storage/vault_repository.dart';
+import 'package:shun/infrastructure/sync/cloud_sync_service.dart';
+import 'package:shun/infrastructure/sync/convergent_sync_adapter.dart';
+import 'package:shun/infrastructure/sync/vault_crypto.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const secureStorageChannel =
+      MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  final secureValues = <String, String>{};
+
+  setUp(() {
+    secureValues.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorageChannel, (call) async {
+      final arguments = Map<String, dynamic>.from(call.arguments as Map);
+      final key = arguments['key']?.toString();
+      switch (call.method) {
+        case 'write':
+          secureValues[key!] = arguments['value'].toString();
+          return null;
+        case 'read':
+          return secureValues[key];
+        case 'delete':
+          secureValues.remove(key);
+          return null;
+        case 'deleteAll':
+          secureValues.clear();
+          return null;
+        case 'readAll':
+          return Map<String, String>.from(secureValues);
+        case 'containsKey':
+          return secureValues.containsKey(key);
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorageChannel, null);
+  });
+
+  test('unretained Gist writes never report success or advance the checkpoint',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+        type: SyncProviderType.githubGist,
+        endpoint: '',
+        secret: 'test-token',
+        resourceId: 'lost-write'));
+    await repository.saveMasterPassword('sync-password');
+    final file = await VaultCrypto.encrypt(
+        vault: VaultData.empty(),
+        password: 'sync-password',
+        deviceId: 'pc',
+        deviceName: 'PC',
+        appVersion: 'test');
+    var writes = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'PATCH') {
+        writes++;
+        return http.Response('{}', 200);
+      }
+      return http.Response(
+          jsonEncode({
+            'files': {
+              'shun-vault.json': {
+                'content': jsonEncode(file.toJson()),
+                'truncated': false,
+              }
+            }
+          }),
+          200); // No ETag, and the provider silently loses every write.
+    });
+    final service = CloudSyncService(repository,
+        client: client, deviceId: 'phone', appVersion: 'test');
+    await expectLater(
+        service.synchronize(VaultData.empty().copyWith(customGroups: ['New'])),
+        throwsA(isA<CloudSyncConflictException>()));
+    expect(writes, 3);
+    expect(await repository.loadSyncVersionCheckpoint(), isNull);
+    expect((await repository.loadVault()).customGroups, isEmpty);
+  });
+
+  test(
+      'a corrupt baseline stops writes rather than treating old data as a first sync',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+        type: SyncProviderType.githubGist,
+        endpoint: '',
+        secret: 'test-token',
+        resourceId: 'corrupt-base'));
+    await repository.saveMasterPassword('sync-password');
+    await repository.saveSyncVersionCheckpoint(const SyncVersionCheckpoint(
+      target: 'github:corrupt-base',
+      version: 1,
+      vaultFingerprint: 'test',
+      encryptedBase: {'meta': {}, 'payload': 'invalid'},
+    ));
+    var requests = 0;
+    final service =
+        CloudSyncService(repository, client: MockClient((request) async {
+      requests++;
+      return http.Response('{}', 200);
+    }), deviceId: 'phone', appVersion: 'test');
+    await expectLater(service.synchronize(VaultData.empty()), throwsStateError);
+    expect(requests, 0);
+  });
+
+  test('v2 retry reuses durable causal writes after a lost upload response',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+        type: SyncProviderType.githubGist,
+        endpoint: '',
+        secret: 'test-token',
+        resourceId: 'recovery'));
+    await repository.saveMasterPassword('sync-password');
+    var file = await VaultCrypto.encrypt(
+        vault: _desktopV2Vault(),
+        password: 'sync-password',
+        deviceId: 'pc',
+        deviceName: 'PC',
+        appVersion: 'test');
+    await _seedCheckpoint(repository, file, 'github:recovery');
+    var writes = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'PATCH') {
+        writes++;
+        final json = jsonDecode(request.body) as Map;
+        file = SyncedVaultFile.fromJson(
+            jsonDecode(json['files']['shun-vault.json']['content'])
+                as Map<String, dynamic>);
+        throw http.ClientException('response lost');
+      }
+      return http.Response(
+          jsonEncode({
+            'files': {
+              'shun-vault.json': {
+                'content': jsonEncode(file.toJson()),
+                'truncated': false,
+              }
+            }
+          }),
+          200,
+          headers: {'etag': '"revision-$writes"'});
+    });
+    final local = _desktopV2Vault().copyWith(customGroups: ['Added']);
+    final service = CloudSyncService(repository,
+        client: client, deviceId: 'phone', appVersion: 'test');
+    await expectLater(
+        service.synchronize(local), throwsA(isA<http.ClientException>()));
+    expect(await repository.loadPendingSyncReplica(), isNotNull);
+    expect((await repository.loadSyncVersionCheckpoint())?.version, 1);
+    final result = await service.synchronize(local);
+    expect(writes, 1,
+        reason: 'Same changes must not mint new dots or upload again');
+    expect(result.vault.customGroups, ['Added']);
+    await result.acknowledge!();
+    expect(await repository.loadPendingSyncReplica(), isNull);
+    expect(await repository.loadSyncVersionCheckpoint(), isNotNull);
+  });
+
+  test('Gist update verifies the revision without If-Match on PATCH', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+      type: SyncProviderType.githubGist,
+      endpoint: '',
+      username: 'octocat',
+      secret: 'token',
+      resourceId: 'gist-1',
+    ));
+    await repository.saveMasterPassword('sync-password');
+
+    final remoteVault = VaultData.empty();
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: remoteVault,
+      password: 'sync-password',
+      deviceId: 'remote-device',
+      deviceName: 'Remote',
+      appVersion: '1.3.0',
+      previousVersion: 3,
+    );
+    var gistResponse = jsonEncode({
+      'files': {
+        'shun-vault.json': {
+          'content': jsonEncode(remoteFile.toJson()),
+          'truncated': false,
+        },
+      },
+    });
+    var getCount = 0;
+    var patchCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        getCount++;
+        return http.Response(
+          gistResponse,
+          200,
+          headers: {'etag': '"revision-1"'},
+        );
+      }
+      if (request.method == 'PATCH') {
+        patchCount++;
+        expect(request.headers.containsKey('if-match'), isFalse);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final files = body['files'] as Map<String, dynamic>;
+        final vaultFile = jsonDecode(
+          (files['shun-vault.json'] as Map<String, dynamic>)['content']
+              as String,
+        ) as Map<String, dynamic>;
+        expect((vaultFile['meta'] as Map<String, dynamic>)['version'], 5);
+        gistResponse = jsonEncode({'files': files});
+        return http.Response('{}', 200);
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+    final local = VaultData.empty().copyWith(hosts: [
+      HostProfile.create(
+        id: 'host-1',
+        label: 'Server',
+        hostname: 'server.example.com',
+        username: 'root',
+      ),
+    ]);
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'local-device',
+      appVersion: '1.3.1',
+    ).push(local);
+
+    expect(getCount, 3,
+        reason: 'download, revision preflight, read-back verification');
+    expect(patchCount, 1);
+    expect(result.versions.localVersion, 5);
+    expect(result.versions.cloudVersion, 5);
+    expect(result.versions.hasLocalChanges, isFalse);
+    expect(await repository.loadSyncVersionCheckpoint(), isNull,
+        reason: 'Do not checkpoint before local apply succeeds');
+    await result.acknowledge!();
+    final checkpoint = await repository.loadSyncVersionCheckpoint();
+    expect(checkpoint?.target, 'github:gist-1');
+    expect(checkpoint?.version, 5);
+    expect(checkpoint?.encryptedBase, isNotNull);
+  });
+
+  test(
+      'first v2 contact adopts an empty device but blocks stale nonempty data without a base',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+        type: SyncProviderType.githubGist,
+        endpoint: '',
+        secret: 'test-token',
+        resourceId: 'bootstrap'));
+    await repository.saveMasterPassword('sync-password');
+    final original = _desktopV2Vault();
+    final deleted = updateConvergentSyncPayload(
+        remote: original,
+        desired: original.copyWith(hosts: []),
+        deviceId: 'desktop-device',
+        timestamp: 200);
+    final file = await VaultCrypto.encrypt(
+        vault: deleted,
+        password: 'sync-password',
+        deviceId: 'pc',
+        deviceName: 'PC',
+        appVersion: 'test');
+    var writes = 0;
+    final service = CloudSyncService(repository,
+        deviceId: 'phone',
+        appVersion: 'test', client: MockClient((request) async {
+      if (request.method != 'GET') writes++;
+      return http.Response(
+          jsonEncode({
+            'files': {
+              'shun-vault.json': {
+                'content': jsonEncode(file.toJson()),
+                'truncated': false
+              }
+            }
+          }),
+          200);
+    }));
+    await expectLater(service.synchronize(original), throwsStateError);
+    expect(await repository.loadSyncVersionCheckpoint(), isNull);
+    final adopted = await service.synchronize(VaultData.empty());
+    expect(adopted.vault.hosts, isEmpty);
+    expect(writes, 0);
+    await adopted.acknowledge!();
+    expect(await repository.loadSyncVersionCheckpoint(), isNotNull);
+  });
+
+  test('version inspection marks a local edit as the next pending version',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    const connection = SyncConnection(
+      type: SyncProviderType.githubGist,
+      endpoint: '',
+      secret: 'token',
+      resourceId: 'gist-2',
+    );
+    await repository.saveSyncConnection(connection);
+    await repository.saveMasterPassword('sync-password');
+    final original = VaultData.empty();
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: original,
+      password: 'sync-password',
+      deviceId: 'remote-device',
+      deviceName: 'Remote',
+      appVersion: '1.3.0',
+      previousVersion: 6,
+    );
+    var currentFile = remoteFile;
+    final initialClient = MockClient((request) async {
+      if (request.method == 'PATCH') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final files = body['files'] as Map<String, dynamic>;
+        currentFile = SyncedVaultFile.fromJson(
+          jsonDecode(
+            (files['shun-vault.json'] as Map<String, dynamic>)['content']
+                as String,
+          ) as Map<String, dynamic>,
+        );
+        return http.Response('{}', 200);
+      }
+      return http.Response(
+        jsonEncode({
+          'files': {
+            'shun-vault.json': {
+              'content': jsonEncode(currentFile.toJson()),
+              'truncated': false,
+            },
+          },
+        }),
+        200,
+        headers: {'etag': '"revision-${currentFile.meta['version']}"'},
+      );
+    });
+    final service = CloudSyncService(
+      repository,
+      client: initialClient,
+      deviceId: 'local-device',
+      appVersion: '1.3.1',
+    );
+    final synchronized = await service.pullAndMerge(original);
+    await synchronized.acknowledge!();
+    final edited = synchronized.vault.copyWith(customGroups: ['Production']);
+
+    final versions = await service.inspectVersions(edited);
+
+    expect(versions.baseVersion, 7);
+    expect(versions.localVersion, 8);
+    expect(versions.cloudVersion, 7);
+    expect(versions.hasLocalChanges, isTrue);
+  });
+
+  test('future convergent cloud format fails closed without writing', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+      type: SyncProviderType.githubGist,
+      endpoint: '',
+      secret: 'token',
+      resourceId: 'gist-v2',
+    ));
+    await repository.saveMasterPassword('sync-password');
+    final encrypted = await VaultCrypto.encrypt(
+      vault: VaultData.empty(),
+      password: 'sync-password',
+      deviceId: 'desktop-device',
+      deviceName: 'Desktop',
+      appVersion: '1.4.1',
+    );
+    final v2 = SyncedVaultFile(
+      meta: {...encrypted.meta, 'syncSchemaVersion': 3},
+      payload: encrypted.payload,
+    );
+    var writes = 0;
+    final client = MockClient((request) async {
+      if (request.method != 'GET') writes++;
+      return http.Response(
+        jsonEncode({
+          'files': {
+            'shun-vault.json': {
+              'content': jsonEncode(v2.toJson()),
+              'truncated': false,
+            },
+          },
+        }),
+        200,
+        headers: {'etag': '"v2"'},
+      );
+    });
+
+    await expectLater(
+      CloudSyncService(repository, client: client)
+          .synchronize(VaultData.empty()),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('停止写入'),
+        ),
+      ),
+    );
+    expect(writes, 0);
+  });
+
+  test('desktop host and key deletions are not uploaded back from mobile',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+      type: SyncProviderType.githubGist,
+      endpoint: '',
+      secret: 'token',
+      resourceId: 'gist-desktop-deletion',
+    ));
+    await repository.saveMasterPassword('sync-password');
+    final local = VaultData.empty().copyWith(
+      hosts: [
+        HostProfile.create(
+          id: 'deleted-host',
+          label: 'Deleted on desktop',
+          hostname: 'deleted.example.com',
+          username: 'root',
+        ),
+      ],
+      keys: [
+        SshKeyProfile({
+          'id': 'deleted-key',
+          'label': 'Deleted key',
+          'privateKey': 'secret',
+        }),
+      ],
+    );
+    final baseFile = await VaultCrypto.encrypt(
+      vault: local,
+      password: 'sync-password',
+      deviceId: 'mobile-device',
+      deviceName: 'Mobile',
+      appVersion: '1.4.0',
+      previousVersion: 3,
+    );
+    await repository.saveSyncVersionCheckpoint(
+      SyncVersionCheckpoint(
+        target: 'github:gist-desktop-deletion',
+        version: 4,
+        vaultFingerprint: 'existing-base',
+        encryptedBase: baseFile.toJson(),
+      ),
+    );
+    final desktopSnapshot = local.copyWith(hosts: [], keys: []);
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: desktopSnapshot,
+      password: 'sync-password',
+      deviceId: 'desktop-device',
+      deviceName: 'Desktop',
+      appVersion: '1.4.0',
+      previousVersion: 4,
+    );
+    var gistResponse = jsonEncode({
+      'files': {
+        'shun-vault.json': {
+          'content': jsonEncode(remoteFile.toJson()),
+          'truncated': false,
+        },
+      },
+    });
+    VaultData? uploadedVault;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          gistResponse,
+          200,
+          headers: {'etag': '"desktop-deletion"'},
+        );
+      }
+      if (request.method == 'PATCH') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final files = body['files'] as Map<String, dynamic>;
+        final encrypted = SyncedVaultFile.fromJson(
+          jsonDecode(
+            (files['shun-vault.json'] as Map<String, dynamic>)['content']
+                as String,
+          ) as Map<String, dynamic>,
+        );
+        uploadedVault = await VaultCrypto.decrypt(
+          encrypted,
+          'sync-password',
+        );
+        gistResponse = jsonEncode({'files': files});
+        return http.Response('{}', 200);
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'mobile-device',
+      appVersion: '1.4.0',
+    ).pullAndMerge(local);
+
+    expect(result.vault.hosts, isEmpty);
+    expect(result.vault.keys, isEmpty);
+    expect(uploadedVault?.hosts, isEmpty);
+    expect(uploadedVault?.keys, isEmpty);
+    final deletions =
+        ((uploadedVault!.extras['syncMeta'] as Map)['deletions'] as List)
+            .cast<Map>();
+    expect(
+      deletions.map((entry) => '${entry['entityType']}:${entry['id']}'),
+      containsAll(['hosts:deleted-host', 'keys:deleted-key']),
+    );
+  });
+
+  test('Gist sync reads and preserves desktop convergent v2 vaults', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+      type: SyncProviderType.githubGist,
+      endpoint: '',
+      secret: 'token',
+      resourceId: 'gist-desktop-v2',
+    ));
+    await repository.saveMasterPassword('sync-password');
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: _desktopV2Vault(),
+      password: 'sync-password',
+      deviceId: 'desktop-device',
+      deviceName: 'Desktop',
+      appVersion: '1.4.1',
+      previousVersion: 4,
+    );
+    var gistResponse = jsonEncode({
+      'files': {
+        'shun-vault.json': {
+          'content': jsonEncode(remoteFile.toJson()),
+          'truncated': false,
+        },
+      },
+    });
+    SyncedVaultFile? uploaded;
+    var getCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        getCount++;
+        return http.Response(
+          gistResponse,
+          200,
+          headers: {'etag': '"desktop-v2"'},
+        );
+      }
+      if (request.method == 'PATCH') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final files = body['files'] as Map<String, dynamic>;
+        uploaded = SyncedVaultFile.fromJson(
+          jsonDecode(
+            (files['shun-vault.json'] as Map<String, dynamic>)['content']
+                as String,
+          ) as Map<String, dynamic>,
+        );
+        gistResponse = jsonEncode({'files': files});
+        return http.Response('{}', 200);
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+    final local = VaultData.fromJson({
+      ..._desktopV2Vault().toJson(legacySyncSnapshot: true),
+      'customGroups': ['Mobile'],
+    });
+
+    await _seedCheckpoint(repository, remoteFile, 'github:gist-desktop-v2');
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'mobile-device',
+      appVersion: '1.4.1',
+    ).synchronize(local);
+
+    expect(getCount, 3,
+        reason: 'download, revision preflight, read-back verification');
+    expect(result.vault.customGroups, contains('Mobile'));
+    expect(uploaded?.meta['syncSchemaVersion'], 2);
+    final roundTrip = await VaultCrypto.decrypt(
+      uploaded!,
+      'sync-password',
+    );
+    expect(roundTrip.customGroups, contains('Mobile'));
+    validateConvergentSyncPayload(roundTrip);
+  });
+
+  test('WebDAV upload uses the desktop temp PUT and MOVE replacement flow',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+      type: SyncProviderType.webdav,
+      endpoint: 'dav.example.com/netcatty',
+      username: '同步用户',
+      secret: '应用密码',
+    ));
+    await repository.saveMasterPassword('sync-password');
+
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: VaultData.empty(),
+      password: 'sync-password',
+      deviceId: 'desktop-device',
+      deviceName: 'Desktop',
+      appVersion: '1.3.4',
+      previousVersion: 3,
+    );
+    var canonical = <int>[...utf8.encode(jsonEncode(remoteFile.toJson()))];
+    List<int>? temporary;
+    var moveCount = 0;
+    final expectedAuthorization =
+        'Basic ${base64Encode(utf8.encode('同步用户:应用密码'))}';
+    final client = MockClient((request) async {
+      expect(request.url.scheme, 'https');
+      expect(request.headers['authorization'], expectedAuthorization);
+      expect(request.headers.containsKey('if-match'), isFalse);
+      expect(request.headers.containsKey('if-none-match'), isFalse);
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('shun-vault.json')) {
+        return http.Response.bytes(canonical, 200, headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'etag': '"desktop-revision"',
+        });
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('.tmp')) {
+        return http.Response('', 404);
+      }
+      if (request.method == 'PUT' && request.url.path.endsWith('.tmp')) {
+        temporary = List<int>.from(request.bodyBytes);
+        return http.Response('', 201);
+      }
+      if (request.method == 'MOVE') {
+        moveCount++;
+        expect(request.headers['overwrite'], 'T');
+        expect(
+          request.headers['destination'],
+          'https://dav.example.com/netcatty/shun-vault.json',
+        );
+        canonical = temporary!;
+        return http.Response('', 201);
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+    final local = VaultData.empty().copyWith(hosts: [
+      HostProfile.create(
+        id: 'mobile-host',
+        label: 'Mobile server',
+        hostname: 'mobile.example.com',
+        username: 'root',
+      ),
+    ]);
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'mobile-device',
+      appVersion: '1.3.4',
+    ).push(local);
+
+    expect(moveCount, 1);
+    expect(result.vault.hosts.single.id, 'mobile-host');
+    final uploaded = SyncedVaultFile.fromJson(
+      jsonDecode(utf8.decode(canonical)) as Map<String, dynamic>,
+    );
+    expect(uploaded.meta['version'], 5);
+  });
+
+  test('WebDAV sync reads and preserves desktop convergent v2 vaults',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+      type: SyncProviderType.webdav,
+      endpoint: 'https://dav.example.com/netcatty/',
+      username: 'user',
+      secret: 'password',
+    ));
+    await repository.saveMasterPassword('sync-password');
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: _desktopV2Vault(),
+      password: 'sync-password',
+      deviceId: 'desktop-device',
+      deviceName: 'Desktop',
+      appVersion: '1.4.1',
+      previousVersion: 4,
+    );
+    var canonical = <int>[...utf8.encode(jsonEncode(remoteFile.toJson()))];
+    List<int>? temporary;
+    SyncedVaultFile? uploaded;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path.endsWith('.tmp')) {
+        return http.Response('', 404);
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('shun-vault.json')) {
+        return http.Response.bytes(
+          canonical,
+          200,
+          headers: {'etag': '"desktop-v2"'},
+        );
+      }
+      if (request.method == 'PUT' && request.url.path.endsWith('.tmp')) {
+        temporary = List<int>.from(request.bodyBytes);
+        uploaded = SyncedVaultFile.fromJson(
+          jsonDecode(utf8.decode(temporary!)) as Map<String, dynamic>,
+        );
+        return http.Response('', 201);
+      }
+      if (request.method == 'MOVE') {
+        canonical = temporary!;
+        return http.Response('', 201);
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+    final local = VaultData.fromJson({
+      ..._desktopV2Vault().toJson(legacySyncSnapshot: true),
+      'customGroups': ['Mobile'],
+    });
+
+    await _seedCheckpoint(repository, remoteFile,
+        'webdav:https://dav.example.com/netcatty/shun-vault.json');
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'mobile-device',
+      appVersion: '1.4.1',
+    ).synchronize(local);
+
+    expect(result.vault.customGroups, contains('Mobile'));
+    expect(uploaded?.meta['syncSchemaVersion'], 2);
+    final roundTrip = await VaultCrypto.decrypt(
+      uploaded!,
+      'sync-password',
+    );
+    expect(roundTrip.customGroups, contains('Mobile'));
+    validateConvergentSyncPayload(roundTrip);
+  });
+
+  test('WebDAV fallback pads a shorter vault for non-truncating servers',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    await repository.saveSyncConnection(const SyncConnection(
+      type: SyncProviderType.webdav,
+      endpoint: 'https://dav.example.com/netcatty/',
+      username: 'user',
+      secret: 'password',
+    ));
+    await repository.saveMasterPassword('sync-password');
+
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: VaultData.empty(),
+      password: 'sync-password',
+      deviceId: 'desktop-device',
+      deviceName: 'Desktop',
+      appVersion: '1.3.4',
+      previousVersion: 1,
+    );
+    final cleanRemote = utf8.encode(jsonEncode(remoteFile.toJson()));
+    var canonical = <int>[...cleanRemote, ...List<int>.filled(4096, 0x20)];
+    final originalLength = canonical.length;
+    var canonicalPutLength = 0;
+    var canonicalPutCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path.endsWith('.tmp')) {
+        return http.Response('', 404);
+      }
+      if (request.method == 'PUT' && request.url.path.endsWith('.tmp')) {
+        return http.Response('', 201);
+      }
+      if (request.method == 'MOVE') return http.Response('', 405);
+      if (request.method == 'DELETE') return http.Response('', 204);
+      if (request.method == 'GET') {
+        return http.Response.bytes(canonical, 200, headers: {
+          'content-type': 'application/json; charset=utf-8',
+        });
+      }
+      if (request.method == 'PUT') {
+        final bytes = request.bodyBytes;
+        canonicalPutLength = bytes.length;
+        canonicalPutCount++;
+        canonical = List<int>.from(bytes);
+        return http.Response('', 204);
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+    final local = VaultData.empty().copyWith(customGroups: ['Mobile']);
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'mobile-device',
+      appVersion: '1.3.4',
+    ).push(local);
+
+    expect(result.vault.customGroups, contains('Mobile'));
+    expect(canonicalPutCount, 1);
+    expect(canonicalPutLength, greaterThanOrEqualTo(originalLength));
+    expect(
+      utf8.decode(canonical).trimRight().endsWith('}'),
+      isTrue,
+    );
+  });
+
+  test('S3 sync signs and uploads the desktop-compatible vault object',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    const connection = SyncConnection(
+      type: SyncProviderType.s3,
+      endpoint: 'https://minio.example.com/storage',
+      region: 'us-east-1',
+      bucket: 'netcatty',
+      accessKeyId: 'mobile-access-key',
+      secret: 'mobile-secret-key',
+      sessionToken: 'temporary-session-token',
+      prefix: '/vaults/user/',
+    );
+    await repository.saveSyncConnection(connection);
+    await repository.saveMasterPassword('sync-password');
+
+    http.Request? uploaded;
+    final client = MockClient((request) async {
+      expect(
+        request.url.path,
+        '/storage/netcatty/vaults/user/shun-vault.json',
+      );
+      expect(
+        request.headers['authorization'],
+        startsWith('AWS4-HMAC-SHA256 Credential=mobile-access-key/'),
+      );
+      expect(
+          request.headers['x-amz-security-token'], 'temporary-session-token');
+      expect(request.headers['x-amz-content-sha256'], isNotEmpty);
+      if (request.method == 'GET') {
+        return uploaded == null
+            ? http.Response('', 404)
+            : http.Response(uploaded!.body, 200,
+                headers: {'etag': '"s3-revision"'});
+      }
+      if (request.method == 'PUT') {
+        uploaded = request;
+        return http.Response('', 200, headers: {'etag': '"s3-revision"'});
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+    final local = VaultData.empty().copyWith(customGroups: ['S3']);
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'mobile-device',
+      appVersion: '1.3.6',
+    ).push(local);
+
+    expect(uploaded, isNotNull);
+    final encrypted = SyncedVaultFile.fromJson(
+      jsonDecode(uploaded!.body) as Map<String, dynamic>,
+    );
+    expect(encrypted.meta['version'], 1);
+    expect(result.versions.cloudVersion, 1);
+    await result.acknowledge!();
+    expect(
+      (await repository.loadSyncVersionCheckpoint())?.target,
+      's3:https://minio.example.com/storage|netcatty|/vaults/user/',
+    );
+
+    final stored = await repository.loadSyncConnection();
+    expect(stored?.sessionToken, 'temporary-session-token');
+    final preferences = await SharedPreferences.getInstance();
+    final serialized = preferences.getString('shun_sync_v1') ?? '';
+    expect(serialized, isNot(contains('mobile-secret-key')));
+    expect(serialized, isNot(contains('temporary-session-token')));
+  });
+
+  test('S3 sync reads and preserves desktop convergent v2 vaults', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    const connection = SyncConnection(
+      type: SyncProviderType.s3,
+      endpoint: 'https://minio.example.com',
+      region: 'us-east-1',
+      bucket: 'netcatty',
+      accessKeyId: 'access',
+      secret: 'secret',
+    );
+    await repository.saveSyncConnection(connection);
+    await repository.saveMasterPassword('sync-password');
+    final remoteFile = await VaultCrypto.encrypt(
+      vault: _desktopV2Vault(),
+      password: 'sync-password',
+      deviceId: 'desktop-device',
+      deviceName: 'Desktop',
+      appVersion: '1.4.1',
+      previousVersion: 4,
+    );
+    SyncedVaultFile? uploaded;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode((uploaded ?? remoteFile).toJson()),
+          200,
+          headers: {'etag': '"desktop-v2"'},
+        );
+      }
+      if (request.method == 'PUT') {
+        uploaded = SyncedVaultFile.fromJson(
+          jsonDecode(request.body) as Map<String, dynamic>,
+        );
+        return http.Response('', 200, headers: {'etag': '"mobile-v2"'});
+      }
+      fail('Unexpected ${request.method} request to ${request.url}');
+    });
+    final local = VaultData.fromJson({
+      ..._desktopV2Vault().toJson(legacySyncSnapshot: true),
+      'customGroups': ['Mobile'],
+    });
+
+    await _seedCheckpoint(
+        repository, remoteFile, 's3:https://minio.example.com|netcatty|');
+
+    final result = await CloudSyncService(
+      repository,
+      client: client,
+      deviceId: 'mobile-device',
+      appVersion: '1.4.1',
+    ).synchronize(local);
+
+    expect(result.vault.customGroups, contains('Mobile'));
+    expect(uploaded?.meta['syncSchemaVersion'], 2);
+    final roundTrip = await VaultCrypto.decrypt(
+      uploaded!,
+      'sync-password',
+    );
+    expect(roundTrip.customGroups, contains('Mobile'));
+    validateConvergentSyncPayload(roundTrip);
+  });
+
+  test('S3 virtual-host mode signs a bucket host connection test', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = await VaultRepository.open();
+    const connection = SyncConnection(
+      type: SyncProviderType.s3,
+      endpoint: 's3.example.com/api',
+      region: 'eu-west-1',
+      bucket: 'vault-bucket',
+      accessKeyId: 'access',
+      secret: 'secret',
+      forcePathStyle: false,
+    );
+    final client = MockClient((request) async {
+      expect(request.method, 'HEAD');
+      expect(request.url.host, 'vault-bucket.s3.example.com');
+      expect(request.url.path, '/api');
+      expect(request.headers['authorization'], contains('/eu-west-1/s3/'));
+      return http.Response('', 200);
+    });
+
+    await CloudSyncService(repository, client: client)
+        .testS3Connection(connection);
+  });
+}
+
+Future<void> _seedCheckpoint(
+        VaultRepository repository, SyncedVaultFile file, String target) =>
+    repository.saveSyncVersionCheckpoint(SyncVersionCheckpoint(
+      target: target,
+      version: file.meta['version'] as int,
+      vaultFingerprint: 'fixture-baseline',
+      encryptedBase: file.toJson(),
+    ));
+
+VaultData _desktopV2Vault() => desktopV2Vault();

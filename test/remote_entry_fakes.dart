@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:plugin_api/plugin_api.dart';
-import 'package:shun/application/external_remote.dart';
-import 'package:shun/domain/remote_entry.dart';
+import 'package:shun/application/plugins/external_remote.dart';
+import 'package:shun/domain/vault/remote_entry.dart';
 
 void seedRemoteEntries(
     Map<String, String> values, String prefix, List<RemoteControlHost> hosts) {

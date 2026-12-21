@@ -7,7 +7,7 @@ import '../test/support/prism_test_host.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
-import 'package:shun/presentation/widgets/host_editor.dart';
+import 'package:shun/presentation/vault/host_editor.dart';
 
 // R41 / UX07 on a device: the real soft keyboard, a real touch and the real back key.
 // Run it through tool/r41-device.py, which reads this test's output:

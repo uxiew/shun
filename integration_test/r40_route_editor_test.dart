@@ -11,8 +11,8 @@ import 'package:shun/presentation/ui/components.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shun/application/vault_controller.dart';
-import 'package:shun/domain/connection_route.dart';
+import 'package:shun/application/vault/vault_controller.dart';
+import 'package:shun/domain/connection/connection_route.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/vault.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
@@ -20,10 +20,10 @@ import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/infrastructure/tailscale/catalog_cache.dart';
 import 'package:shun/infrastructure/tailscale/tailscale_device.dart';
 import 'package:shun/presentation/localization/localized_widgets.dart';
-import 'package:shun/presentation/widgets/catalog_import_sheet.dart';
-import 'package:shun/presentation/widgets/connection_route_editor.dart';
-import 'package:shun/presentation/widgets/host_editor.dart';
-import 'package:shun/presentation/widgets/proxy_profiles_page.dart';
+import 'package:shun/presentation/tailscale/catalog_import_sheet.dart';
+import 'package:shun/presentation/vault/connection_route_editor.dart';
+import 'package:shun/presentation/vault/host_editor.dart';
+import 'package:shun/presentation/vault/proxy_profiles_page.dart';
 
 import '../test/support/prism_test_host.dart';
 

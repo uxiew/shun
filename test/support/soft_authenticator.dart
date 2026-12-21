@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/dart.dart';
 import 'package:dartssh2/dartssh2.dart';
-import 'package:shun/domain/security_key.dart';
+import 'package:shun/domain/vault/security_key.dart';
 
 Uint8List _sha256(List<int> bytes) =>
     Uint8List.fromList(const DartSha256().hashSync(bytes).bytes);

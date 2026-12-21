@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../localization/localized_widgets.dart';
-import '../widgets/secret_content.dart';
+import 'secret_content.dart';
 import 'components.dart' show ShunSectionItem;
 
 class _FieldFrame extends StatelessWidget {

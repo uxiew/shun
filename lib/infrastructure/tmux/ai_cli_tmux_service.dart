@@ -1,6 +1,6 @@
 import 'package:dartssh2/dartssh2.dart';
 
-import '../../domain/ai_cli_launch.dart';
+import '../../domain/ai/ai_cli_launch.dart';
 import '../../domain/tmux/ai_cli_tmux_run.dart';
 import '../../domain/tmux/tmux_target.dart';
 import 'tmux_protocol.dart';

@@ -25,14 +25,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
-import 'package:shun/application/home_navigation.dart';
-import 'package:shun/application/host_trust.dart';
-import 'package:shun/application/mosh_session.dart';
-import 'package:shun/application/plugin_discovery.dart';
-import 'package:shun/application/plugin_registry.dart';
-import 'package:shun/application/plugin_sessions.dart';
-import 'package:shun/application/session_controller.dart';
-import 'package:shun/application/vault_controller.dart';
+import 'package:shun/application/app/home_navigation.dart';
+import 'package:shun/application/vault/host_trust.dart';
+import 'package:shun/application/connection/mosh_session.dart';
+import 'package:shun/application/plugins/plugin_discovery.dart';
+import 'package:shun/application/plugins/plugin_registry.dart';
+import 'package:shun/application/plugins/plugin_sessions.dart';
+import 'package:shun/application/connection/session_controller.dart';
+import 'package:shun/application/vault/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/plugins/mosh_bootstrap.dart';
 import 'package:shun/domain/plugins/mosh_route.dart';
@@ -74,8 +74,7 @@ Future<void> settle(WidgetTester tester, [int ms = 800]) async {
 }
 
 /// 不跟随链接：跟随的话要 stat 每个 fd 的目标，列到一半有 fd 被关就抛 PathNotFoundException（X09 撞上过）。
-int fdCount() =>
-    Directory('/proc/self/fd').listSync(followLinks: false).length;
+int fdCount() => Directory('/proc/self/fd').listSync(followLinks: false).length;
 
 /// 独立于被测代码的检查通道：直接用 dartssh2 登录测试环境（算一次登录，证据里扣掉）。
 class Monitor {
@@ -95,8 +94,8 @@ class Monitor {
       utf8.decode(await _client.run(command)).trim();
 
   /// 记账脚本记下的 mosh-server 启动次数（tool/mosh-fixture/shims/mosh-server）。
-  Future<int> starts() async =>
-      int.parse(await run('cat /var/log/shun/mosh-server-starts.log 2>/dev/null | wc -l'));
+  Future<int> starts() async => int.parse(await run(
+      'cat /var/log/shun/mosh-server-starts.log 2>/dev/null | wc -l'));
 
   /// 此刻还在跑的 mosh-server（脱离出来、父进程是 1 的那个）。
   Future<int> running() async => int.parse(await run(
@@ -144,9 +143,15 @@ Future<(ProviderContainer, SessionController)> startApp(
   final entry = container
       .read(pluginRegistryProvider)
       .singleWhere((e) => e.packageName == moshPackage);
-  if (entry.status == PluginStatus.needsApproval) await discovery.approve(entry);
-  report('plugin.status',
-      container.read(pluginRegistryProvider).singleWhere((e) => e.packageName == moshPackage).status);
+  if (entry.status == PluginStatus.needsApproval) {
+    await discovery.approve(entry);
+  }
+  report(
+      'plugin.status',
+      container
+          .read(pluginRegistryProvider)
+          .singleWhere((e) => e.packageName == moshPackage)
+          .status);
   return (container, controller);
 }
 
@@ -177,10 +182,12 @@ void main() {
 
     Future<ActiveTerminalSession> open(HostProfile host) async {
       final result = controller.connect(host, verifyFixture);
-      await waitFor(tester, () => controller.state.sessions.any((s) => s.host.id == host.id),
+      await waitFor(tester,
+          () => controller.state.sessions.any((s) => s.host.id == host.id),
           timeout: const Duration(seconds: 40), what: 'Mosh 标签');
       expect(await result, isTrue);
-      final tab = controller.state.sessions.lastWhere((s) => s.host.id == host.id);
+      final tab =
+          controller.state.sessions.lastWhere((s) => s.host.id == host.id);
       await waitFor(tester, () => tab.terminal.allText().contains(r'$'),
           what: '远端提示符');
       return tab;
@@ -196,9 +203,11 @@ void main() {
         error = e;
       }
       await settle(tester, 300);
-      final pane = find.byKey(const ValueKey('terminal-connection-status-dialog'));
+      final pane =
+          find.byKey(const ValueKey('terminal-connection-status-dialog'));
       final texts = tester
-          .widgetList<Text>(find.descendant(of: pane, matching: find.byType(Text)))
+          .widgetList<Text>(
+              find.descendant(of: pane, matching: find.byType(Text)))
           .map((t) => t.data ?? '')
           .where((t) => t.isNotEmpty)
           .join(' | ');
@@ -223,7 +232,8 @@ void main() {
         report('direct.stages', '\n  ${stages.join('\n  ')}');
         final link = tab.plugin! as MoshTerminalProvider;
         final terminal = tab.terminal;
-        report('direct.link', '${link.protocol} ${link.detail} engine=${terminal.engine} isSsh=${tab.isSsh} sshClients=${tab.sshClients.length}');
+        report('direct.link',
+            '${link.protocol} ${link.detail} engine=${terminal.engine} isSsh=${tab.isSsh} sshClients=${tab.sshClients.length}');
         expect(tab.isSsh, isFalse);
         expect(link.detail, startsWith('UDP 10.0.2.2:'));
         expect(await monitor.starts(), starts0 + 1);
@@ -280,7 +290,8 @@ void main() {
           await settle(tester, 1500);
           final sent = (terminal as TerminalSessionAdapterBase).sentSize;
           final remote = await remoteSize();
-          report('size.$name', 'engine(cols,rows)=$sent remote(rows,cols)=$remote viewRows=${terminal.viewRows} resized=${link.session.lastResize}');
+          report('size.$name',
+              'engine(cols,rows)=$sent remote(rows,cols)=$remote viewRows=${terminal.viewRows} resized=${link.session.lastResize}');
           expect(sent, isNotNull);
           expect(remote, (sent!.$2, sent.$1), reason: '$name：远端尺寸和引擎不一致');
         }
@@ -288,13 +299,15 @@ void main() {
         FocusManager.instance.primaryFocus?.unfocus();
         await settle(tester);
         await checkSize('portrait');
-        await SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft]);
+        await SystemChrome.setPreferredOrientations(
+            const [DeviceOrientation.landscapeLeft]);
         await waitFor(tester, () {
           final s = tester.view.physicalSize;
           return s.width > s.height;
         }, what: '转横屏');
         await checkSize('landscape');
-        await SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+        await SystemChrome.setPreferredOrientations(
+            const [DeviceOrientation.portraitUp]);
         await waitFor(tester, () {
           final s = tester.view.physicalSize;
           return s.width < s.height;
@@ -302,15 +315,19 @@ void main() {
         await checkSize('portrait-again');
 
         // 大量带颜色、中文的输出：插件 FD 每次读 16 KiB、宿主按块转给 Ghostty，块边界落在哪里不由我们定。
-        await type('clear; for i in \$(seq 1 400); do printf "\\033[3%dm行%03d 中文ok\\033[0m\\n" \$((i%7+1)) \$i; done; echo vt-\$((6*7))\r');
+        await type(
+            'clear; for i in \$(seq 1 400); do printf "\\033[3%dm行%03d 中文ok\\033[0m\\n" \$((i%7+1)) \$i; done; echo vt-\$((6*7))\r');
         await screenHas('vt-42', timeout: const Duration(seconds: 40));
-        final lines = terminal.recentLines(terminal.viewRows).map((l) => l.text).toList();
+        final lines =
+            terminal.recentLines(terminal.viewRows).map((l) => l.text).toList();
         final at = lines.lastIndexWhere((l) => l.startsWith('vt-42'));
-        report('vt.tail', lines.sublist((at - 3).clamp(0, at), at + 1).join(' / '));
+        report('vt.tail',
+            lines.sublist((at - 3).clamp(0, at), at + 1).join(' / '));
         expect(lines[at - 1].trim(), '行400 中文ok');
         expect(lines[at - 2].trim(), '行399 中文ok');
 
-        report('writes', 'terminalInputs=${link.inputEvents} hostWrites=${link.session.writeCount} bytes=${link.session.bytesWritten} dropped=${link.droppedInputBytes}');
+        report('writes',
+            'terminalInputs=${link.inputEvents} hostWrites=${link.session.writeCount} bytes=${link.session.bytesWritten} dropped=${link.droppedInputBytes}');
         expect(link.inputEvents, link.session.writeCount, reason: '每次输入只写一次');
 
         // 关标签：插件让 mosh-client 按协议通知服务器，远端这个 mosh-server 退出。
@@ -321,7 +338,8 @@ void main() {
           await settle(tester, 200);
           left = await monitor.running();
         }
-        report('direct.close', 'serverLeft=$left after ${closeSw.elapsedMilliseconds} ms stopConfirmed=${link.session.stopConfirmed}');
+        report('direct.close',
+            'serverLeft=$left after ${closeSw.elapsedMilliseconds} ms stopConfirmed=${link.session.stopConfirmed}');
         expect(left, 0);
         await settle(tester, 1000);
         report('direct.fds', '$fd0 -> ${fdCount()}');
@@ -342,7 +360,11 @@ void main() {
           'socks': {'proxyConfig': socks},
           // TailSocks 在手机上就是本机的一个 SOCKS5 端口。
           'tailsocks': {
-            'proxyConfig': {'type': 'socks5', 'host': '127.0.0.1', 'port': 1055},
+            'proxyConfig': {
+              'type': 'socks5',
+              'host': '127.0.0.1',
+              'port': 1055
+            },
           },
           'http': {
             'proxyConfig': {'type': 'http', 'host': '127.0.0.1', 'port': 3128},
@@ -367,7 +389,8 @@ void main() {
           final error = await refused('route.$name', host);
           expect(error, isA<MoshRouteUnsupported>());
         }
-        report('route.counts', 'moshServerStartsDelta=${await monitor.starts() - startsBeforeRoutes} pluginSessions=${manager.sessions.length - opensBefore}');
+        report('route.counts',
+            'moshServerStartsDelta=${await monitor.starts() - startsBeforeRoutes} pluginSessions=${manager.sessions.length - opensBefore}');
         expect(await monitor.starts(), startsBeforeRoutes);
 
         // ---- MOS02：指纹、密码、缺 mosh-server ----
@@ -420,27 +443,32 @@ void main() {
         final missing = await refused('trust.noMoshServer',
             moshHost('x09-nomosh', extra: {'port': config['nomoshPort']}));
         expect(missing, isA<MoshBootstrapException>());
-        report('trust.counts', 'moshServerStartsDelta=${await monitor.starts() - startsBeforeTrust} pluginSessions=${manager.sessions.length - opensBefore}');
+        report('trust.counts',
+            'moshServerStartsDelta=${await monitor.starts() - startsBeforeTrust} pluginSessions=${manager.sessions.length - opensBefore}');
         expect(await monitor.starts(), startsBeforeTrust);
 
         // ---- 运行时退出码 1：UDP 端口没映射出来（60201），mosh-client 收不到服务器，自己超时退出 ----
         final udpTab = await () async {
           final host = moshHost('x09-noudp', extra: {moshPortsKey: '60201'});
           final result = controller.connect(host, verifyFixture);
-          await waitFor(tester, () => controller.state.sessions.any((s) => s.host.id == host.id),
+          await waitFor(tester,
+              () => controller.state.sessions.any((s) => s.host.id == host.id),
               timeout: const Duration(seconds: 40), what: 'Mosh 标签');
           expect(await result, isTrue);
-          return controller.state.sessions.lastWhere((s) => s.host.id == host.id);
+          return controller.state.sessions
+              .lastWhere((s) => s.host.id == host.id);
         }();
         final udpSw = Stopwatch()..start();
         await waitFor(tester, () => !udpTab.connected,
             timeout: const Duration(seconds: 120), what: 'mosh-client 自己退出');
         await settle(tester, 1000);
         final udpLink = udpTab.plugin! as MoshTerminalProvider;
-        report('noudp', 'ended after ${udpSw.elapsedMilliseconds} ms phase=${udpLink.session.phase} failure=${udpLink.session.failure} autoRestoreBlocked=${udpTab.autoRestoreBlocked}');
+        report('noudp',
+            'ended after ${udpSw.elapsedMilliseconds} ms phase=${udpLink.session.phase} failure=${udpLink.session.failure} autoRestoreBlocked=${udpTab.autoRestoreBlocked}');
         report('noudp.screen', '\n${udpTab.terminal.allText()}');
         expect(udpLink.session.failure, 'exit-1');
-        expect(udpTab.terminal.allText().replaceAll('\n', ''), contains('UDP 到不了服务器'));
+        expect(udpTab.terminal.allText().replaceAll('\n', ''),
+            contains('UDP 到不了服务器'));
         await controller.close(controller.state.sessions.indexOf(udpTab));
         await monitor.run('pkill -x mosh-server; true');
 
@@ -449,7 +477,8 @@ void main() {
         Future<void> cycle(int i) async {
           final tab = await open(moshHost('x09-cycle'));
           controller.typeInto(tab.id, 'echo cycle-$i\r');
-          await waitFor(tester, () => tab.terminal.allText().contains('cycle-$i'),
+          await waitFor(
+              tester, () => tab.terminal.allText().contains('cycle-$i'),
               what: 'cycle-$i');
           await controller.close(controller.state.sessions.indexOf(tab));
           await settle(tester, 500);
@@ -462,7 +491,8 @@ void main() {
           await cycle(i);
         }
         await settle(tester, 3000);
-        report('cycles', 'fds $fd0 -> ${fdCount()} serverLeft=${await monitor.running()} pluginSessions=${manager.sessions.length}');
+        report('cycles',
+            'fds $fd0 -> ${fdCount()} serverLeft=${await monitor.running()} pluginSessions=${manager.sessions.length}');
         report('cycles.READY', 'count plugin processes now');
         await settle(tester, 10000);
 
@@ -474,7 +504,8 @@ void main() {
         await waitFor(tester, () => !tab.connected,
             timeout: const Duration(seconds: 180), what: '插件被强杀');
         await settle(tester, 1000);
-        report('kill.phase', '${link.session.phase} autoRestoreBlocked=${tab.autoRestoreBlocked}');
+        report('kill.phase',
+            '${link.session.phase} autoRestoreBlocked=${tab.autoRestoreBlocked}');
         report('kill.screen', '\n${tab.terminal.allText()}');
         expect(link.session.phase.name, 'providerDied');
         // 回前台、自动恢复都不能悄悄再起一个 mosh-server。
@@ -482,7 +513,8 @@ void main() {
         controller.setBackgrounded(false);
         await controller.reconnectDisconnected();
         await settle(tester, 3000);
-        report('kill.afterRestore', 'startsDelta=${await monitor.starts() - starts} serverLeft=${await monitor.running()} tabs=${controller.state.sessions.length}');
+        report('kill.afterRestore',
+            'startsDelta=${await monitor.starts() - starts} serverLeft=${await monitor.running()} tabs=${controller.state.sessions.length}');
         expect(await monitor.starts(), starts);
         await controller.close(0);
         await monitor.run('pkill -x mosh-server; true');
@@ -491,7 +523,8 @@ void main() {
         // MOS05：回放输入法按真实输入法的调用顺序操作输入连接，经 Ghostty → 终端绑定 → 插件 FD → mosh-client → UDP → 远端 dd。
         final tab = await open(moshHost('x09-ime'));
         final link = tab.plugin! as MoshTerminalProvider;
-        await waitFor(tester, () => tester.view.viewInsets.bottom > 0, what: '输入法弹出');
+        await waitFor(tester, () => tester.view.viewInsets.bottom > 0,
+            what: '输入法弹出');
         final failures = <String>[];
         for (final MapEntry(key: script, value: check)
             in imeReplayExpectations.entries) {
@@ -503,9 +536,10 @@ void main() {
             () async => r18.report('READY', script),
           );
           final result = r18.replay(bytes);
-          report('ime.$script',
+          report(
+              'ime.$script',
               'bytes=[${r18.hex(bytes)}] lines=${result.lines} deletes=${result.deletes} '
-              'terminalInputs=${link.inputEvents - inputs} hostWrites=${link.session.writeCount - writes}');
+                  'terminalInputs=${link.inputEvents - inputs} hostWrites=${link.session.writeCount - writes}');
           if (link.inputEvents - inputs != link.session.writeCount - writes) {
             failures.add('$script: 终端输入次数和宿主写入次数不一致');
           }
@@ -537,7 +571,8 @@ void main() {
           }
           await tap(find.byKey(const ValueKey('terminal-input-tab-compose')));
           tester
-              .widget<TextField>(find.byKey(const ValueKey('terminal-compose-editor')))
+              .widget<TextField>(
+                  find.byKey(const ValueKey('terminal-compose-editor')))
               .controller!
               .text = '你好 mosh';
           await settle(tester, 300);
@@ -547,9 +582,10 @@ void main() {
           0x1b, 0x09, 0x1b, 0x5b, 0x41, 0x1b, 0x5b, 0x35, 0x7e, //
           ...utf8.encode('你好 mosh'), 0x0d,
         ];
-        report('panel',
+        report(
+            'panel',
             'bytes=[${r18.hex(bytes)}] expected=[${r18.hex(expected)}] '
-            'terminalInputs=${link.inputEvents - inputs} hostWrites=${link.session.writeCount - writes}');
+                'terminalInputs=${link.inputEvents - inputs} hostWrites=${link.session.writeCount - writes}');
         await controller.close(0);
         await settle(tester, 300);
         expect(r18.hex(bytes), r18.hex(expected));

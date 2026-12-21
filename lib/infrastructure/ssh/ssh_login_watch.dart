@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dartssh2/dartssh2.dart';
 
-import '../../domain/tailscale_ssh.dart';
+import '../../domain/connection/tailscale_ssh.dart';
 import 'ssh_client_defaults.dart';
 
 /// Tailscale SSH 登录时要你处理的一件事：打开 check 链接，或者知道链接被拒了。

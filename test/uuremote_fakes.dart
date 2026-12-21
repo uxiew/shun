@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:shun/application/external_remote.dart';
+import 'package:shun/application/plugins/external_remote.dart';
 import 'package:shun/infrastructure/plugins/uuremote_adapter.dart';
 
 // X06 测试共用：假平台（记下发出的 URI、手动喂回调）和内存存储。

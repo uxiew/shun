@@ -3,7 +3,7 @@ import 'package:prism_ui/icons/icons.dart' as glyphs;
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../localization/localized_widgets.dart';
-import '../widgets/hint.dart';
+import 'hint.dart';
 import 'overlays.dart';
 
 export 'fields.dart'

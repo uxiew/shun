@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
-import '../../domain/ai_cli.dart';
-import '../../domain/ai_cli_launch.dart';
+import '../../domain/ai/ai_cli.dart';
+import '../../domain/ai/ai_cli_launch.dart';
 import 'ai_cli_protocol.dart';
 import 'ssh_service.dart';
 
