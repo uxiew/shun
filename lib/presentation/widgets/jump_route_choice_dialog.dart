@@ -6,10 +6,10 @@ import '../ui/components.dart';
 
 Future<bool?> showJumpRouteChoice(
         BuildContext context, JumpRouteProposal proposal) =>
-    showDialog<bool>(
+    showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-              title: const LText('确认跳板路线'),
+        builder: (context) => ShunAlertDialog(
+              title: '确认跳板路线',
               content: SingleChildScrollView(
                   child: Column(
                       mainAxisSize: MainAxisSize.min,

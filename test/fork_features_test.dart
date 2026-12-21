@@ -58,7 +58,7 @@ void main() {
     final repository = await VaultRepository.open();
     // 设置页是懒加载 ListView：默认 800x600 的测试窗口里，云端备份/AI 那几项根本不会被构建，
     // "找不到"就不能说明被隐藏了。拉高窗口让整页一次构建出来，UI 断言才有意义。
-    tester.view.physicalSize = const Size(800, 20000);
+    tester.view.physicalSize = const Size(800, 6400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
@@ -89,8 +89,7 @@ void main() {
 
   Future<void> openCloudBackup(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('settings-cloud-backup')));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('默认开关下冷启动、打开设置、后台恢复都不发网络请求', (tester) async {
@@ -130,6 +129,7 @@ void main() {
       'https://dav.example.com/x',
     );
     await tester.tap(find.byTooltip('返回'));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
 

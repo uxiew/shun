@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/prism_test_host.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/widgets/host_editor.dart';
@@ -21,6 +22,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: HostEditor(
               onConnectRequested: () {},
               verifyHostKey: (_, __, ___) async => false)),
@@ -50,6 +53,8 @@ void main() {
       ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
         child: const MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: MediaQuery(
             data: MediaQueryData(viewInsets: EdgeInsets.only(bottom: 300)),
             child: HostEditor(),
@@ -76,7 +81,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
-        child: const MaterialApp(home: HostEditor()),
+        child: const MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
+            home: HostEditor()),
       ),
     );
     await tester.pump();
@@ -129,6 +137,8 @@ void main() {
       ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
         child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: HostEditor(
             host: host,
             onDelete: () async {
@@ -166,6 +176,8 @@ void main() {
       ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
         child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Builder(
             builder: (context) => Scaffold(
               body: FilledButton(

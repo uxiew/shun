@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
+import 'support/prism_test_host.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/vault.dart';
 import 'package:shun/domain/tailscale_ssh.dart';
@@ -40,6 +42,8 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
         child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
@@ -60,7 +64,10 @@ void main() {
     }
 
     Future<void> fill(WidgetTester tester, String label, String value) async {
-      await tester.enterText(find.widgetWithText(TextFormField, label), value);
+      await tester.enterText(
+          find.widgetWithText(
+              label == '密码（可选）' ? ShunSecretField : ShunTextFormField, label),
+          value);
       await tester.pump();
     }
 
@@ -170,6 +177,8 @@ void main() {
           }),
         ],
         child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
           home: Scaffold(
             body:
                 SingleChildScrollView(child: TailscaleCheckCard(prompt: value)),

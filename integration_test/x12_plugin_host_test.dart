@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/app.dart';
 import 'package:shun/application/home_navigation.dart';
@@ -111,14 +112,15 @@ void main() {
         what: '类型面板列出可用的插件');
     await tap(typeTile);
     report('editor.hostnameField',
-        find.widgetWithText(TextFormField, '主机名 / IP').evaluate().length);
+        find.widgetWithText(ShunTextFormField, '主机名 / IP').evaluate().length);
     report(
         'editor.plugin',
         tester
-            .widget<DropdownButtonFormField<String>>(
+            .widget<ShunOptionsRow<String>>(
                 find.byKey(const ValueKey('plugin-picker')))
-            .initialValue);
-    await tester.enterText(find.widgetWithText(TextFormField, '名称'), hostLabel);
+            .value);
+    await tester.enterText(
+        find.widgetWithText(ShunTextFormField, '名称'), hostLabel);
     report('editor.note',
         find.byKey(const ValueKey('plugin-network-note')).evaluate().length);
     await tap(find.text('保存'));

@@ -12,6 +12,9 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/screens/terminal_screen.dart';
 
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:shun/presentation/ui/components.dart';
+import 'support/prism_test_host.dart';
 import 'support/test_terminal.dart';
 
 /// 10-22 Pixel（Android 17）上调试包整页黑屏：终端页被搬家（GlobalKey 移动）时，flterm 的渲染对象重新 attach，
@@ -98,6 +101,60 @@ void main() {
         const StandardMethodCodec().encodeMethodCall(MethodCall(method, args));
     await tester.binding.defaultBinaryMessenger
         .handlePlatformMessage('flutter/backgesture', message, (_) {});
+  }
+
+  for (final mobile in [true, false]) {
+    testWidgets('pushShunPage 不给下层终端套快照或重挂 State：mobile=$mobile',
+        (tester) async {
+      await open(
+          tester,
+          (child) => MaterialApp(
+                localizationsDelegates: prismTestDelegates,
+                builder: (context, navigator) => prismTestBuilder(
+                    context,
+                    prism.ViewScope(
+                        size: MediaQuery.sizeOf(context),
+                        isMobile: mobile,
+                        child: navigator!)),
+                onGenerateRoute: (_) => PageRouteBuilder<void>(
+                    pageBuilder: (_, __, ___) => Scaffold(body: child)),
+              ));
+      final screen = find.byType(TerminalScreen, skipOffstage: false);
+      final before = tester.state(screen);
+      final below = ModalRoute.of(before.context);
+      expect(below, isA<PageRouteBuilder<void>>());
+      void stable() {
+        expect(tester.state(screen), same(before));
+        expect(
+            find.ancestor(
+                of: screen,
+                matching: find.byType(SnapshotWidget, skipOffstage: false)),
+            findsNothing);
+        expectAttached(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      final result = pushShunPage<String>(before.context,
+          (_) => const ShunSubPage(title: Text('上层'), body: Text('内容')));
+      await tester.pump();
+      await pumpFor(tester, const Duration(milliseconds: 100));
+      stable();
+      await pumpFor(tester, const Duration(seconds: 1));
+      stable();
+      final page = tester.element(find.text('内容'));
+      expect(
+          ModalRoute.of(page),
+          mobile
+              ? isA<prism.CardPageRoute<String>>()
+              : isA<prism.FadePageRoute<String>>());
+      Navigator.of(page).pop('ok');
+      await tester.pump();
+      await pumpFor(tester, const Duration(milliseconds: 100));
+      stable();
+      await pumpFor(tester, const Duration(seconds: 1));
+      expect(await result, 'ok');
+      stable();
+    });
   }
 
   for (final ending in ['commitBackGesture', 'cancelBackGesture']) {

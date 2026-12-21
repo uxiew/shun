@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
+import '../test/support/prism_test_host.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
@@ -41,7 +43,8 @@ void main() {
     }
   }
 
-  Finder field(String label) => find.widgetWithText(TextFormField, label);
+  Finder field(String label) => find.widgetWithText(
+      label == '密码（可选）' ? ShunSecretField : ShunTextFormField, label);
   Finder key(String value) => find.byKey(ValueKey(value));
 
   testWidgets('R41 UX07: keyboard up, real tap on save; real back asks first',
@@ -53,6 +56,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(

@@ -112,7 +112,6 @@ class _HostEditorState extends ConsumerState<HostEditor> {
 
   /// 新建时选了 RustDesk 或 UU：页面只留名称，其余字段还在，切回来照旧。
   RemoteConnectionType? _remote;
-  bool obscurePassword = true;
   bool pinned = false;
 
   /// 用户点了「断开和目录的关联」：保存时去掉关联字段，主机本身留着（R13）。
@@ -282,18 +281,17 @@ class _HostEditorState extends ConsumerState<HostEditor> {
       },
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        appBar: ShunAppBar(
-          leading: IconButton(
+        appBar: ShunSheetBar(
+          leading: ShunBarButton(
             key: const ValueKey('host-editor-cancel'),
             tooltip: localized('取消'),
             onPressed: _leave,
-            icon: const Icon(Icons.close),
+            icon: Icons.close,
           ),
           title: LText(widget.host == null ? '新建连接' : '编辑连接'),
         ),
         bottomNavigationBar: _bottomBar(preview),
-        body: ConnectionFieldTheme(
-            child: Form(
+        body: Form(
           key: _form,
           autovalidateMode: _triedSave
               ? AutovalidateMode.always
@@ -305,17 +303,17 @@ class _HostEditorState extends ConsumerState<HostEditor> {
               _typeRow(),
               if (_remote != null) ...[
                 const FormGap(),
-                TextFormField(
+                ShunTextFormField(
                   key: const ValueKey('remote-entry-name'),
                   controller: label,
-                  decoration: LInputDecoration(labelText: '名称'),
+                  label: '名称',
                   validator: _required,
                 ),
               ] else
                 ..._hostFields(vaultState, identities, preview, sshLike),
             ],
           ),
-        )),
+        ),
       ),
     );
   }
@@ -353,18 +351,11 @@ class _HostEditorState extends ConsumerState<HostEditor> {
             ),
           ),
         const FormGap(),
-        TextFormField(
-          controller: label,
-          decoration: protocol == HostProtocol.plugin
-              ? LInputDecoration(labelText: '名称')
-              : LInputDecoration(
-                  labelText: '名称',
-                  hintText: '留空用地址',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
-          // 插件主机没有地址可以拿来当名字。
-          validator: protocol == HostProtocol.plugin ? _required : null,
-        ),
+        ShunTextFormField(
+            controller: label,
+            label: '名称',
+            hintText: protocol == HostProtocol.plugin ? null : '留空用地址',
+            validator: protocol == HostProtocol.plugin ? _required : null),
         const FormGap(),
         HostGroupField(
           key: const ValueKey('host-group'),
@@ -429,14 +420,13 @@ class _HostEditorState extends ConsumerState<HostEditor> {
         ),
         if (widget.host != null && widget.onDelete != null) ...[
           const SizedBox(height: 28),
-          TextButton.icon(
+          ShunButton(
+            kind: ShunButtonKind.text,
+            danger: true,
             key: const ValueKey('delete-host-from-editor'),
             onPressed: _delete,
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            icon: const Icon(Icons.delete_outline),
-            label: const LText('删除此服务器'),
+            icon: Icons.delete_outline,
+            label: '删除此服务器',
           ),
         ],
       ];
@@ -485,30 +475,14 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     return fromCredential.isNotEmpty ? fromCredential : username.text;
   }
 
-  Widget _usernameField() => TextFormField(
+  Widget _usernameField() => ShunTextFormField(
         controller: username,
-        decoration: LInputDecoration(labelText: '用户名'),
+        label: '用户名',
         validator: _required,
       );
 
-  Widget _passwordField() => TextFormField(
-        controller: password,
-        obscureText: obscurePassword,
-        // 点小眼睛改成明文时也不让输入法学、不联想（R44）。
-        enableIMEPersonalizedLearning: false,
-        enableSuggestions: false,
-        autocorrect: false,
-        decoration: LInputDecoration(
-          labelText: '密码（可选）',
-          suffixIcon: IconButton(
-            onPressed: () => setState(() => obscurePassword = !obscurePassword),
-            tooltip: localized('显示或隐藏密码'),
-            icon: Icon(
-              obscurePassword ? Icons.visibility : Icons.visibility_off,
-            ),
-          ),
-        ),
-      );
+  Widget _passwordField() =>
+      ShunSecretField(controller: password, label: '密码（可选）');
 
   Widget _saveAsCredentialButton() => Align(
         alignment: Alignment.centerLeft,
@@ -867,10 +841,8 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                     ? ''
                     : '${_shownUsername()}@${hostname.text}:${port.text}',
                 onSelectProxy: (inline) => selectRouteProxy(context, inline),
-                onManageProxies: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const ProxyProfilesPage())),
+                onManageProxies: () => pushShunPage<void>(
+                    context, (_) => const ProxyProfilesPage()),
                 onChanged: _refresh,
               ),
             ],
@@ -889,37 +861,27 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                   '留空用 en_US.UTF-8。连接时报「没有可用的 UTF-8 语言环境」才填服务器上有的，比如 C.UTF-8。'),
             ]),
             children: [
-              TextFormField(
+              ShunTextFormField(
                 key: const ValueKey('mosh-server-path'),
                 controller: moshServerPath,
-                decoration: LInputDecoration(
-                  labelText: 'mosh-server 路径',
-                  hintText: '自动',
-                  // 没聚焦也让「自动」露出来：有 label 时 hint 默认只在聚焦后显示。
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
+                label: 'mosh-server 路径',
+                hintText: '自动',
                 validator: _validMoshServerPath,
               ),
               const FormGap(),
-              TextFormField(
+              ShunTextFormField(
                 key: const ValueKey('mosh-ports'),
                 controller: moshPorts,
-                decoration: LInputDecoration(
-                  labelText: 'Mosh UDP 端口范围',
-                  hintText: '自动（60001:60999）',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
+                label: 'Mosh UDP 端口范围',
+                hintText: '自动（60001:60999）',
                 validator: _validMoshPorts,
               ),
               const FormGap(),
-              TextFormField(
+              ShunTextFormField(
                 key: const ValueKey('mosh-locale'),
                 controller: moshLocale,
-                decoration: LInputDecoration(
-                  labelText: 'Mosh locale',
-                  hintText: '自动（en_US.UTF-8）',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
+                label: 'Mosh locale',
+                hintText: '自动（en_US.UTF-8）',
                 validator: _validMoshLocale,
               ),
             ],
@@ -930,11 +892,11 @@ class _HostEditorState extends ConsumerState<HostEditor> {
             title: '启动命令',
             hint: localized('连上后在 shell 里执行一次；断线恢复时不会再执行。'),
             children: [
-              TextFormField(
+              ShunTextFormField(
                 controller: startupCommand,
                 minLines: 1,
                 maxLines: 4,
-                decoration: LInputDecoration(labelText: '连接后执行命令（可选）'),
+                label: '连接后执行命令（可选）',
               ),
             ],
           ),
@@ -1000,9 +962,9 @@ class _HostEditorState extends ConsumerState<HostEditor> {
           id: 'organize',
           title: '标签和置顶',
           children: [
-            TextFormField(
+            ShunTextFormField(
               controller: tags,
-              decoration: LInputDecoration(labelText: '标签（逗号分隔）'),
+              label: '标签（逗号分隔）',
             ),
             const SizedBox(height: 12),
             prism.ItemPositionProvider(
@@ -1226,21 +1188,23 @@ class _HostEditorState extends ConsumerState<HostEditor> {
   }
 
   Future<bool> _confirmDiscard() async =>
-      await showDialog<bool>(
+      await showShunDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const LText('放弃没保存的改动？'),
+        builder: (context) => ShunAlertDialog(
+          destructive: true,
+          title: '放弃没保存的改动？',
           content: const LText('这次的修改还没保存，离开后就没了。'),
           actions: [
-            TextButton(
+            ShunButton(
+              kind: ShunButtonKind.text,
               key: const ValueKey('host-editor-keep-editing'),
               onPressed: () => Navigator.pop(context, false),
-              child: const LText('继续编辑'),
+              label: '继续编辑',
             ),
-            FilledButton(
+            ShunButton(
               key: const ValueKey('host-editor-discard'),
               onPressed: () => Navigator.pop(context, true),
-              child: const LText('放弃改动'),
+              label: '放弃改动',
             ),
           ],
         ),
@@ -1301,30 +1265,20 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     final routeProblem = pluginHostRouteProblem(draft);
     return [
       _section('用哪个插件'),
-      DropdownButtonFormField<String>(
-        key: const ValueKey('plugin-picker'),
-        initialValue: pluginId,
-        decoration: LInputDecoration(labelText: '插件'),
-        // 名字加 pluginId 在手机竖屏上放不下（模拟器上溢出 17 像素）：占满一行，放不下的用省略号。
-        isExpanded: true,
-        items: [
-          for (final e in usable.values)
-            DropdownMenuItem(
-              value: e.pluginId,
-              // 插件自己起的名字，不翻译。
-              child: Text(
-                '${e.descriptor!.displayName}（${e.pluginId}）',
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          if (pluginId != null && !usable.containsKey(pluginId))
-            DropdownMenuItem(
-              value: pluginId,
-              child: Text(pluginId!, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: (value) => setState(() => pluginId = value),
-      ),
+      ShunOptionsRow<String>(
+          key: const ValueKey('plugin-picker'),
+          title: '插件',
+          value: pluginId,
+          dataLabels: true,
+          options: [
+            for (final e in usable.values)
+              (e.pluginId!, '${e.descriptor!.displayName}（${e.pluginId}）'),
+            if (pluginId != null && !usable.containsKey(pluginId))
+              (pluginId!, pluginId!)
+          ],
+          onChanged: usable.isEmpty
+              ? null
+              : (value) => setState(() => pluginId = value)),
       if (usable.isEmpty && pluginId == null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -1672,10 +1626,8 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     FocusManager.instance.primaryFocus?.unfocus();
     final checked = _checkedDraft();
     if (checked == null || checked.plan == null) return;
-    await showModalBottomSheet<void>(
+    await showShunSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => ConnectionProbeSheet(
         host: checked.host,
         plan: checked.plan!,
@@ -1715,15 +1667,12 @@ class _AdvancedNumberField extends StatelessWidget {
   final int fallback;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
+  Widget build(BuildContext context) => ShunTextFormField(
         controller: controller,
         keyboardType: TextInputType.number,
-        decoration: LInputDecoration(
-          labelText: label,
-          hintText: '自动（$fallback）',
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          suffixText: '秒',
-        ),
+        label: label,
+        hintText: '自动（$fallback）',
+        suffixText: '秒',
         validator: (value) {
           final text = value?.trim() ?? '';
           final seconds = int.tryParse(text);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/application/vault_controller.dart';
 import 'package:shun/domain/models/host.dart';
@@ -100,7 +101,7 @@ void main() {
       (tester) async {
     await open(tester, const ProxyProfilesPage());
     await tapRoute(tester, find.byKey(const ValueKey('proxy-edit-p')));
-    await tapRoute(tester, find.byType(DropdownButtonFormField<ProxyType>));
+    await tapRoute(tester, find.byType(ShunOptionsRow<ProxyType>));
     await tapRoute(tester, find.text('HTTP').last);
     await tester.enterText(
         find.byKey(const ValueKey('proxy-host')), ' updated.example ');
@@ -171,7 +172,7 @@ void main() {
     await open(tester, HostEditor(host: original));
     await openRouteEditor(tester);
     await tapRoute(tester, find.byKey(const ValueKey('route-save-inline')));
-    await tester.pageBack();
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await tester.pumpAndSettle();
     expect((await repository.loadVault()).proxyProfiles.length, 1);
     await tapRoute(tester, find.byKey(const ValueKey('route-save-inline')));
@@ -203,7 +204,7 @@ void main() {
     await tapRoute(tester, find.text('代理管理'));
     await tapRoute(tester, find.byKey(const ValueKey('proxy-delete-p')));
     await tapRoute(tester, find.byKey(const ValueKey('proxy-delete-confirm')));
-    await tester.pageBack();
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await tester.pumpAndSettle();
     expect(find.textContaining('找不到代理配置'), findsOneWidget);
     final draft = tester
@@ -227,7 +228,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byType(ConnectionRouteEditor),
-            matching: find.byType(DropdownButtonFormField<String>)),
+            matching: find.byType(ShunOptionsRow<String>)),
         findsNothing);
     await tapRoute(tester, find.byKey(const ValueKey('jump-up-2')));
     expect(editor.draft.jumpHostIds, ['edge1', 'edge3', 'edge2']);
@@ -252,7 +253,7 @@ void main() {
     await tapRoute(
         tester,
         find.descendant(
-            of: find.byType(AlertDialog), matching: find.text('取消')));
+            of: find.byType(ShunAlertDialog), matching: find.text('取消')));
     var draft = tester
         .widget<ConnectionRouteEditor>(find.byType(ConnectionRouteEditor))
         .draft;
@@ -396,7 +397,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('proxy-profile-p')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('proxy-label')), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byKey(const ValueKey('shun-page-back')));
       await tester.pumpAndSettle();
       expect(
           (await repository.loadVault()).proxyProfiles.single.toJson(), before);

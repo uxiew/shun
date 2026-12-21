@@ -328,7 +328,7 @@ void main() {
         await open(tester, changed);
         expect(
           find.descendant(
-            of: find.byType(AlertDialog),
+            of: find.byType(ShunAlertDialog),
             matching: find.byType(ShunButton),
           ),
           findsNWidgets(2),

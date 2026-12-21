@@ -455,7 +455,7 @@ void main() {
       testWidgets('新建连接：键盘弹出时底栏在键盘上方', skip: skip != null, (tester) async {
         await pumpPage(tester, HostEditor(onOtherType: (_) {}), height: 844);
         await tester
-            .showKeyboard(find.widgetWithText(TextFormField, '主机名 / IP'));
+            .showKeyboard(find.widgetWithText(ShunTextFormField, '主机名 / IP'));
         tester.view.viewInsets = const FakeViewPadding(bottom: 600);
         await save(tester, 'host-new-keyboard-412x844-zh-s1');
       });

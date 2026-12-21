@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
@@ -311,7 +312,7 @@ void main() {
     if (accept.evaluate().isNotEmpty) {
       final shown = tester
           .widget<SelectableText>(find.descendant(
-              of: find.byType(AlertDialog),
+              of: find.byType(ShunAlertDialog),
               matching: find.byType(SelectableText)))
           .data!;
       expect(shown, contains('${config['fingerprint']}'));

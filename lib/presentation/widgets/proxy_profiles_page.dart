@@ -13,12 +13,11 @@ import 'proxy_profile_editor.dart';
 
 Future<String?> selectRouteProxy(
         BuildContext context, Map<String, dynamic>? inlineConfig) =>
-    Navigator.push<String>(
+    pushShunPage<String>(
         context,
-        MaterialPageRoute(
-            builder: (_) => inlineConfig == null
-                ? const ProxyProfilesPage(selecting: true)
-                : ProxyProfileEditor(inlineConfig: inlineConfig)));
+        (_) => inlineConfig == null
+            ? const ProxyProfilesPage(selecting: true)
+            : ProxyProfileEditor(inlineConfig: inlineConfig));
 
 class ProxyProfilesPage extends ConsumerStatefulWidget {
   const ProxyProfilesPage({super.key, this.selecting = false});
@@ -50,10 +49,8 @@ class _ProxyProfilesPageState extends ConsumerState<ProxyProfilesPage> {
         throw const ProxyProfileChanged();
       }
       if (!mounted) return;
-      final selected = await Navigator.push<String>(
-          context,
-          MaterialPageRoute(
-              builder: (_) => ProxyProfileEditor(profile: profile)));
+      final selected = await pushShunPage<String>(
+          context, (_) => ProxyProfileEditor(profile: profile));
       if (mounted && selected != null && widget.selecting) {
         Navigator.pop(context, selected);
       }
@@ -77,10 +74,11 @@ class _ProxyProfilesPageState extends ConsumerState<ProxyProfilesPage> {
       if (profile == null) throw const ProxyProfileChanged();
       final shown = ProxyDeletion(vault, profile);
       if (!mounted) return;
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-                title: const LText('删除代理'),
+          builder: (context) => ShunAlertDialog(
+                destructive: true,
+                title: '删除代理',
                 content: SizedBox(
                     width: 360,
                     child: SingleChildScrollView(
@@ -130,16 +128,15 @@ class _ProxyProfilesPageState extends ConsumerState<ProxyProfilesPage> {
         for (final identity in vaultIdentities(vault))
           identity.id: identity.label,
     };
-    return Scaffold(
-        appBar: ShunAppBar(
-            title: LText(widget.selecting ? '选择代理' : '代理管理'),
-            actions: [
-              ShunBarButton(
-                  key: const ValueKey('proxy-create'),
-                  onPressed: enabled ? () => _edit() : null,
-                  icon: Icons.add,
-                  tooltip: localized('新建代理'))
-            ]),
+    return ShunSubPage(
+        title: LText(widget.selecting ? '选择代理' : '代理管理'),
+        actions: [
+          ShunBarButton(
+              key: const ValueKey('proxy-create'),
+              onPressed: enabled ? () => _edit() : null,
+              icon: Icons.add,
+              tooltip: localized('新建代理'))
+        ],
         body: ListView(padding: const EdgeInsets.all(16), children: [
           if (state.loading) const LinearProgressIndicator(),
           if (state.error != null) const LText('代理无法读取或已变化，请重新打开后再操作。'),
@@ -172,16 +169,16 @@ class _ProxyProfilesPageState extends ConsumerState<ProxyProfilesPage> {
                         ? () => Navigator.pop(context, profile.id)
                         : () => _edit(profile.id),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
+                      ShunBarButton(
                           key: ValueKey('proxy-edit-${profile.id}'),
                           tooltip: localized('编辑'),
                           onPressed: enabled ? () => _edit(profile.id) : null,
-                          icon: const Icon(Icons.edit_outlined)),
-                      IconButton(
+                          icon: Icons.edit_outlined),
+                      ShunBarButton(
                           key: ValueKey('proxy-delete-${profile.id}'),
                           tooltip: localized('删除'),
                           onPressed: enabled ? () => _delete(profile.id) : null,
-                          icon: const Icon(Icons.delete_outline)),
+                          icon: Icons.delete_outline),
                     ])),
             ]),
         ]));

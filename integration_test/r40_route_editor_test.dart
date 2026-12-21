@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,7 +56,7 @@ Future<void> back(WidgetTester tester) async {
     final discard = find.byKey(const ValueKey('host-editor-discard'));
     if (discard.evaluate().isNotEmpty) await tap(tester, discard);
   } else {
-    await tester.pageBack();
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
   }
   await frames(tester);
 }
@@ -239,7 +240,7 @@ void main() {
     Future<void> jump(String label) async {
       final dropdown = find.descendant(
           of: find.byType(ConnectionRouteEditor),
-          matching: find.byType(DropdownButtonFormField<String>));
+          matching: find.byType(ShunOptionsRow<String>));
       await tap(tester, dropdown);
       await tap(tester, find.text(label).last);
     }
@@ -341,7 +342,7 @@ void main() {
       expect(
           find.descendant(
               of: find.byType(ConnectionRouteEditor),
-              matching: find.byType(DropdownButtonFormField<String>)),
+              matching: find.byType(ShunOptionsRow<String>)),
           findsNothing);
       await tap(tester, key('jump-up-2'));
       expect(editor().draft.jumpHostIds, ['edge', 'hop3', 'hop2']);
@@ -459,7 +460,7 @@ void main() {
       await tap(
           tester,
           find.descendant(
-              of: find.byType(AlertDialog), matching: find.text('取消')));
+              of: find.byType(ShunAlertDialog), matching: find.text('取消')));
       expect(editor().draft.confirmation, isNull);
       expect(editor().draft.jumpHostIds, ['nested-c']);
       await tap(tester, key('route-confirm-jumps'));
@@ -496,9 +497,9 @@ void main() {
       await tap(tester, key('route-save-inline'));
       expect(
           tester
-              .widget<DropdownButtonFormField<ProxyType>>(
-                  find.byType(DropdownButtonFormField<ProxyType>))
-              .initialValue,
+              .widget<ShunOptionsRow<ProxyType>>(
+                  find.byType(ShunOptionsRow<ProxyType>))
+              .value,
           isNull);
       await back(tester);
       await tap(tester, find.byKey(const ValueKey('host-editor-save')));
@@ -587,7 +588,7 @@ void main() {
       await open(const ProxyProfilesPage());
       await tap(tester, key('proxy-create'));
       await type(tester, key('proxy-label'), 'New HTTP proxy');
-      await tap(tester, find.byType(DropdownButtonFormField<ProxyType>));
+      await tap(tester, find.byType(ShunOptionsRow<ProxyType>));
       await tap(tester, find.text('HTTP').last);
       await type(tester, key('proxy-host'), '127.0.0.1');
       await type(tester, key('proxy-port'), '21081');

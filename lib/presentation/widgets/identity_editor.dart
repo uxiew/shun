@@ -8,7 +8,6 @@ import '../../domain/models/host.dart';
 import '../../domain/security_key.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
-import 'credential_field.dart' show CredentialFields;
 import 'form_gap.dart';
 import 'secret_content.dart';
 import 'security_key_actions.dart';
@@ -28,7 +27,7 @@ Future<Map<String, dynamic>?> editIdentity(
   Map<String, dynamic>? draft,
   bool passwordOnly = false,
 }) =>
-    showDialog<Map<String, dynamic>>(
+    showShunDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => SecretContent(
         child: _IdentityDialog(
@@ -205,139 +204,107 @@ class _IdentityDialogState extends ConsumerState<_IdentityDialog> {
       ref.watch(vaultControllerProvider).data?.keys ?? const [],
     );
     final askable = _kind == _Kind.password && !widget.passwordOnly;
-    return AlertDialog(
-      title: LText(widget.existing == null ? '新建凭据' : '编辑凭据'),
-      content: CredentialFields(
-          inDialog: true,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  key: const ValueKey('identity-label'),
-                  controller: _label,
-                  decoration: LInputDecoration(labelText: '名称（可选）'),
-                ),
-                const FormGap(),
-                TextField(
-                  key: const ValueKey('identity-username'),
-                  controller: _username,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  onChanged: (_) => setState(() {}),
-                  decoration: LInputDecoration(
-                    labelText: '用户名',
-                    errorText: _tried ? _usernameError : null,
-                  ),
-                ),
-                if (!widget.passwordOnly) ...[
-                  const FormGap(),
-                  DropdownButtonFormField<_Kind>(
-                    key: const ValueKey('identity-auth'),
-                    initialValue: _kind,
-                    isExpanded: true,
-                    decoration: LInputDecoration(labelText: '登录方式'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: _Kind.password,
-                        child: LText('密码'),
-                      ),
-                      DropdownMenuItem(
-                        value: _Kind.key,
-                        child: LText('SSH 密钥'),
-                      ),
-                      DropdownMenuItem(
-                        value: _Kind.securityKey,
-                        child: LText('安全密钥'),
-                      ),
-                      DropdownMenuItem(
-                        value: _Kind.keyAndPassword,
-                        child: LText('SSH 密钥 + 密码'),
-                      ),
-                    ],
-                    onChanged: (value) => _changeKind(value ?? _Kind.password),
-                  ),
-                ],
-                if (_kind == _Kind.keyAndPassword) ...[
-                  const SizedBox(height: 6),
-                  LText(
-                    '要先过公钥、再输密码的服务器用。这里的密码不是密钥口令。',
-                    style: hint,
-                  ),
-                ],
-                if (_usesKey) ...[
-                  const FormGap(),
-                  if (choices.isNotEmpty)
-                    // initialValue 只认第一次：刚导入的那把要显示成选中，得换 key。
-                    KeyedSubtree(
-                      key: ValueKey('identity-key-$_keyId-${_kind.name}'),
-                      child: DropdownButtonFormField<String>(
-                        key: const ValueKey('identity-key'),
-                        initialValue: choices.any((key) => key.id == _keyId)
-                            ? _keyId
-                            : null,
-                        isExpanded: true,
-                        decoration: LInputDecoration(
-                          labelText:
-                              _kind == _Kind.securityKey ? '安全密钥' : 'SSH 密钥',
-                          errorText: _tried ? _keyError : null,
-                        ),
-                        items: [
-                          for (final key in choices)
-                            DropdownMenuItem(
-                              value: key.id,
-                              child: Text(key.label,
-                                  overflow: TextOverflow.ellipsis),
-                            ),
-                        ],
-                        onChanged: (value) => setState(() => _keyId = value),
-                      ),
-                    )
-                  else if (_tried && _keyError != null)
-                    LText(
-                      _keyError!,
-                      style: hint?.copyWith(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ShunButton(
-                      key: const ValueKey('identity-add-key'),
-                      kind: ShunButtonKind.text,
-                      onPressed: _addKey,
-                      icon: Icons.add,
-                      label:
-                          _kind == _Kind.securityKey ? '添加安全密钥' : '导入 SSH 私钥',
-                    ),
-                  ),
-                  if (_kind != _Kind.securityKey)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ShunButton(
-                          key: const ValueKey('identity-paste-key'),
-                          kind: ShunButtonKind.text,
-                          onPressed: () => _addKey(paste: true),
-                          icon: Icons.content_paste,
-                          label: '粘贴私钥内容'),
-                    ),
-                ],
-                if (_usesPassword) ...[
-                  const FormGap(),
-                  // 切成明文时三个输入法开关也一直关着（ShunSecretField 保证，R44）。
-                  ShunSecretField(
-                    key: const ValueKey('identity-password'),
-                    controller: _password,
-                    label: askable ? '密码（可选）' : '密码',
-                    helperText: askable ? '不填就连接时问' : null,
-                    errorText: _tried ? _passwordError : null,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ],
-              ],
+    return ShunAlertDialog(
+      hasFields: true,
+      title: widget.existing == null ? '新建凭据' : '编辑凭据',
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ShunTextField(
+              key: const ValueKey('identity-label'),
+              controller: _label,
+              label: '名称（可选）',
             ),
-          )),
+            const FormGap(),
+            ShunTextField(
+              key: const ValueKey('identity-username'),
+              controller: _username,
+              autocorrect: false,
+              enableSuggestions: false,
+              onChanged: (_) => setState(() {}),
+              label: '用户名',
+              errorText: _tried ? _usernameError : null,
+            ),
+            if (!widget.passwordOnly) ...[
+              const FormGap(),
+              ShunOptionsRow<_Kind>(
+                  key: const ValueKey('identity-auth'),
+                  title: '登录方式',
+                  value: _kind,
+                  options: const [
+                    (_Kind.password, '密码'),
+                    (_Kind.key, 'SSH 密钥'),
+                    (_Kind.securityKey, '安全密钥'),
+                    (_Kind.keyAndPassword, 'SSH 密钥 + 密码')
+                  ],
+                  onChanged: _changeKind),
+            ],
+            if (_kind == _Kind.keyAndPassword) ...[
+              const SizedBox(height: 6),
+              LText(
+                '要先过公钥、再输密码的服务器用。这里的密码不是密钥口令。',
+                style: hint,
+              ),
+            ],
+            if (_usesKey) ...[
+              const FormGap(),
+              if (choices.isNotEmpty)
+                KeyedSubtree(
+                  key: ValueKey('identity-key-$_keyId-${_kind.name}'),
+                  child: ShunOptionsRow<String>(
+                      key: const ValueKey('identity-key'),
+                      title: _kind == _Kind.securityKey ? '安全密钥' : 'SSH 密钥',
+                      value: _keyId,
+                      dataLabels: true,
+                      errorText: _tried ? _keyError : null,
+                      options: [for (final k in choices) (k.id, k.label)],
+                      onChanged: (id) => setState(() => _keyId = id)),
+                )
+              else if (_tried && _keyError != null)
+                LText(
+                  _keyError!,
+                  style: hint?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ShunButton(
+                  key: const ValueKey('identity-add-key'),
+                  kind: ShunButtonKind.text,
+                  onPressed: _addKey,
+                  icon: Icons.add,
+                  label: _kind == _Kind.securityKey ? '添加安全密钥' : '导入 SSH 私钥',
+                ),
+              ),
+              if (_kind != _Kind.securityKey)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ShunButton(
+                      key: const ValueKey('identity-paste-key'),
+                      kind: ShunButtonKind.text,
+                      onPressed: () => _addKey(paste: true),
+                      icon: Icons.content_paste,
+                      label: '粘贴私钥内容'),
+                ),
+            ],
+            if (_usesPassword) ...[
+              const FormGap(),
+              // 切成明文时三个输入法开关也一直关着（ShunSecretField 保证，R44）。
+              ShunSecretField(
+                key: const ValueKey('identity-password'),
+                controller: _password,
+                label: askable ? '密码（可选）' : '密码',
+                helperText: askable ? '不填就连接时问' : null,
+                errorText: _tried ? _passwordError : null,
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
+          ],
+        ),
+      ),
       actions: [
         ShunButton(
           key: const ValueKey('identity-cancel'),

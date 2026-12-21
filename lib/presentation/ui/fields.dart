@@ -24,11 +24,15 @@ class _FieldFrame extends StatelessWidget {
               if (label != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 4, bottom: 6),
-                  child: LText(label!,
-                      style: prism.AppTextStyle.subheadline
-                          .of(context, emphasized: true)),
+                  child: ExcludeSemantics(
+                      child: LText(label!,
+                          style: prism.AppTextStyle.subheadline
+                              .of(context, emphasized: true))),
                 ),
-              child,
+              if (label == null)
+                child
+              else
+                Semantics(label: localizedOf(context, label!), child: child),
             ]),
       );
 }
@@ -67,6 +71,10 @@ class ShunTextField extends StatelessWidget {
       this.errorText,
       this.prefixIcon,
       this.suffixIcon,
+      this.autocorrect = false,
+      this.enableSuggestions = false,
+      this.smartDashesType,
+      this.smartQuotesType,
       this.keyboardType,
       this.textInputAction,
       this.onChanged,
@@ -83,13 +91,20 @@ class ShunTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged, onSubmitted;
-  final bool enabled, autofocus;
+  final bool enabled, autofocus, autocorrect, enableSuggestions;
+  final SmartDashesType? smartDashesType;
+  final SmartQuotesType? smartQuotesType;
   final int? minLines, maxLines;
   final TextStyle? style;
   @override
   Widget build(BuildContext context) => _FieldFrame(
         label: label,
         child: prism.TextField(
+          enableIMEPersonalizedLearning: false,
+          autocorrect: autocorrect,
+          enableSuggestions: enableSuggestions,
+          smartDashesType: smartDashesType,
+          smartQuotesType: smartQuotesType,
           controller: controller,
           focusNode: focusNode,
           onSubmitted: onSubmitted,
@@ -120,6 +135,9 @@ class ShunSecretField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.label,
+    this.hintText,
+    this.canReveal = true,
+    this.suffixIcon,
     this.helperText,
     this.errorText,
     this.enabled = true,
@@ -134,6 +152,9 @@ class ShunSecretField extends StatefulWidget {
 
   /// 中文原文，显示时再本地化。
   final String label;
+  final String? hintText;
+  final bool canReveal;
+  final Widget? suffixIcon;
 
   /// 不超过 16 个汉字（test/ui_rules_test.dart 会查到这里）。
   final String? helperText;
@@ -161,7 +182,7 @@ class _ShunSecretFieldState extends State<ShunSecretField> {
             focusNode: widget.focusNode,
             autofocus: widget.autofocus,
             enabled: widget.enabled,
-            obscureText: _obscured,
+            obscureText: !widget.canReveal || _obscured,
             enableIMEPersonalizedLearning: false,
             enableSuggestions: false,
             autocorrect: false,
@@ -170,17 +191,22 @@ class _ShunSecretFieldState extends State<ShunSecretField> {
             onSubmitted: widget.onSubmitted,
             onChanged: widget.onChanged,
             decoration: _inputDecoration(context,
+                hintText: widget.hintText,
                 helperText: widget.helperText,
                 errorText: widget.errorText,
-                suffixIcon: prism.IconButton(
-                  key: ValueKey(widget.enabled),
-                  tooltip: localizedOf(context, _obscured ? '显示密码' : '隐藏密码'),
-                  onPressed: widget.enabled
-                      ? () => setState(() => _obscured = !_obscured)
-                      : null,
-                  icon: glyphs.GlyphIcon(
-                      _obscured ? glyphs.Glyphs.eye : glyphs.Glyphs.eyeOff),
-                )),
+                suffixIcon: !widget.canReveal
+                    ? widget.suffixIcon
+                    : prism.IconButton(
+                        key: ValueKey(widget.enabled),
+                        tooltip:
+                            localizedOf(context, _obscured ? '显示密码' : '隐藏密码'),
+                        onPressed: widget.enabled
+                            ? () => setState(() => _obscured = !_obscured)
+                            : null,
+                        icon: glyphs.GlyphIcon(_obscured
+                            ? glyphs.Glyphs.eye
+                            : glyphs.Glyphs.eyeOff),
+                      )),
           ),
         ),
       );
@@ -191,6 +217,10 @@ class ShunTextFormField extends StatelessWidget {
       {super.key,
       this.controller,
       this.initialValue,
+      this.enabled = true,
+      this.autocorrect = false,
+      this.enableSuggestions = false,
+      this.suffixText,
       this.label,
       this.hintText,
       this.helperText,
@@ -204,7 +234,13 @@ class ShunTextFormField extends StatelessWidget {
       this.keyboardType,
       this.textInputAction});
   final TextEditingController? controller;
-  final String? initialValue, label, hintText, helperText, errorText;
+  final String? initialValue,
+      label,
+      hintText,
+      helperText,
+      errorText,
+      suffixText;
+  final bool enabled, autocorrect, enableSuggestions;
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
   final AutovalidateMode? autovalidateMode;
@@ -218,6 +254,10 @@ class ShunTextFormField extends StatelessWidget {
         child: prism.TextFormField(
           controller: controller,
           initialValue: initialValue,
+          enabled: enabled,
+          enableIMEPersonalizedLearning: false,
+          autocorrect: autocorrect,
+          enableSuggestions: enableSuggestions,
           onChanged: onChanged,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
@@ -227,7 +267,13 @@ class ShunTextFormField extends StatelessWidget {
           maxLines: maxLines,
           style: style,
           decoration: _inputDecoration(context,
-              hintText: hintText, helperText: helperText, errorText: errorText),
+                  hintText: hintText,
+                  helperText: helperText,
+                  errorText: errorText)
+              .copyWith(
+                  suffixText: suffixText == null
+                      ? null
+                      : localizedOf(context, suffixText!)),
         ),
       );
 }

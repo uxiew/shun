@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/icons/icons.dart' as glyphs;
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../application/vault_controller.dart';
@@ -16,38 +17,6 @@ import 'ssh_key_import.dart';
 
 /// 一个连接怎么登录（F31）：直接填用户名和密码，或者用「凭据」里的一个。
 enum LoginChoice { simple, credential, tailscale }
-
-/// 保留 Material 的浮动标签、聚焦和错误提示；输入框底色比所在的卡片或对话框高一层。
-class CredentialFields extends StatelessWidget {
-  const CredentialFields(
-      {super.key, required this.child, this.inDialog = false});
-
-  final Widget child;
-  final bool inDialog;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = prism.Theme.of(context).colorScheme;
-    final level = inDialog
-        ? prism.SurfaceLevel.floatingOf(colors)
-        : prism.SurfaceScope.of(context);
-    const border = ShapedInputBorder(shape: prism.AppShape.md);
-    final resting = border.copyWith(borderSide: BorderSide.none);
-    return prism.SurfaceScope(
-      level: level,
-      child: InputDecorationTheme(
-        data: InputDecorationTheme.of(context).copyWith(
-          filled: true,
-          fillColor: level.next.colorOf(colors),
-          border: border,
-          enabledBorder: resting,
-          disabledBorder: resting,
-        ),
-        child: child,
-      ),
-    );
-  }
-}
 
 /// 「认证方式」分段，首次登录、目录导入、Tailscale 设置、代理共用（R89 从下拉框换来）。
 ///
@@ -183,39 +152,43 @@ class CredentialField extends ConsumerWidget {
         ],
       );
     }
-    return CredentialFields(
-        child: InkWell(
-      customBorder: prism.AppShape.md,
-      onTap: () => _pick(context, ref),
-      child: InputDecorator(
-        isEmpty: selected == null,
-        decoration: LInputDecoration(
-          labelText: '凭据',
-          errorText: errorText,
-          suffixIcon: const Icon(Icons.arrow_drop_down),
-        ),
-        child: selected == null
-            ? null
-            : Column(
-                key: const ValueKey('credential-summary'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    selected.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    credentialDetail(selected, keys),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+    return prism.ItemPositionProvider(
+        position: prism.ItemPosition.startAndEnd,
+        child: ShunListRow(
+            title: '凭据',
+            trailing: ExcludeSemantics(
+              child: glyphs.GlyphIcon(
+                glyphs.Glyphs.picker,
+                color: prism.Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-      ),
-    ));
+            ),
+            onTap: () => _pick(context, ref),
+            details:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (errorText != null)
+                LText(errorText!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              if (selected != null)
+                Column(
+                  key: const ValueKey('credential-summary'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      selected.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      credentialDetail(selected, keys),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                )
+            ])));
   }
 
   bool _listed(IdentityProfile item) =>
@@ -229,10 +202,8 @@ class CredentialField extends ConsumerWidget {
   }
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showShunSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => _CredentialSheet(
         selected: value,
         passwordOnly: passwordOnly,
@@ -240,10 +211,8 @@ class CredentialField extends ConsumerWidget {
     );
     if (choice == null || !context.mounted) return;
     if (choice == _manageCredentials) {
-      await showModalBottomSheet<void>(
+      await showShunSheet<void>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
         builder: (_) => const KeychainSheet(),
       );
       return;
@@ -372,37 +341,41 @@ class SshKeyField extends ConsumerWidget {
     final keys = ref.watch(vaultControllerProvider).data?.keys ??
         const <SshKeyProfile>[];
     final selected = keys.where((key) => key.id == value).firstOrNull;
-    return CredentialFields(
-        child: InkWell(
-      customBorder: prism.AppShape.md,
-      onTap: () => _pick(context, ref, keys),
-      child: InputDecorator(
-        isEmpty: selected == null,
-        decoration: LInputDecoration(
-          labelText: '密钥',
-          errorText: errorText,
-          suffixIcon: const Icon(Icons.arrow_drop_down),
-        ),
-        child: selected == null
-            ? null
-            : Column(
-                key: const ValueKey('ssh-key-summary'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    selected.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    _detail(selected),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+    return prism.ItemPositionProvider(
+        position: prism.ItemPosition.startAndEnd,
+        child: ShunListRow(
+            title: '密钥',
+            trailing: ExcludeSemantics(
+              child: glyphs.GlyphIcon(
+                glyphs.Glyphs.picker,
+                color: prism.Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-      ),
-    ));
+            ),
+            onTap: () => _pick(context, ref, keys),
+            details:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (errorText != null)
+                LText(errorText!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              if (selected != null)
+                Column(
+                  key: const ValueKey('ssh-key-summary'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      selected.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      _detail(selected),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                )
+            ])));
   }
 
   Future<void> _pick(
@@ -411,11 +384,9 @@ class SshKeyField extends ConsumerWidget {
     List<SshKeyProfile> keys,
   ) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showShunSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
+
       // R88：分组卡片，当前那把打勾、读屏报「已选中」。
       builder: (context) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

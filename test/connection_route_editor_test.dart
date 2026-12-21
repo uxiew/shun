@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/prism_test_host.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/domain/connection_route.dart';
 import 'package:shun/domain/models/host.dart';
@@ -88,6 +89,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
         child: MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
             home: Builder(
                 builder: (context) => Scaffold(
                     body: TextButton(

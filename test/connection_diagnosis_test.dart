@@ -349,7 +349,10 @@ void main() {
                         activePendingId: failed.id),
                   )),
         ],
-        child: const MaterialApp(home: Scaffold(body: TerminalScreen())),
+        child: const MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
+            home: Scaffold(body: TerminalScreen())),
       ));
       await tester.pump();
     }

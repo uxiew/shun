@@ -200,22 +200,17 @@ class _AppLogScreenState extends ConsumerState<AppLogScreen> {
     final scheme = Theme.of(context).colorScheme;
     final time = formatConnectionEventTime(row.at);
     if (row.event case final event?) {
-      // 可展开的连接记录：外面套一块分组卡片，展开、收起照旧由 ExpansionTile 管。
-      return ShunSectionItem(
+      return KeyedSubtree(
         key: ValueKey('app-log-event-${event.at.millisecondsSinceEpoch}'),
-        padding: EdgeInsets.zero,
-        child: Material(
-          type: MaterialType.transparency,
-          child: ConnectionEventTile(
-            event: event,
-            hostLabel: widget.hostId == null
-                ? hosts[event.hostId] ?? localized('已删除的主机')
-                : null,
-            hopName: (hop) => connectionHopName(
-              hop,
-              event.hopCount,
-              hop < event.hopIds.length ? hosts[event.hopIds[hop]] : null,
-            ),
+        child: ConnectionEventTile(
+          event: event,
+          hostLabel: widget.hostId == null
+              ? hosts[event.hostId] ?? localized('已删除的主机')
+              : null,
+          hopName: (hop) => connectionHopName(
+            hop,
+            event.hopCount,
+            hop < event.hopIds.length ? hosts[event.hopIds[hop]] : null,
           ),
         ),
       );

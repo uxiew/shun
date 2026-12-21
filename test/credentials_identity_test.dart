@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/application/credential_availability.dart';
 import 'package:shun/application/vault_controller.dart';
@@ -358,14 +359,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('credential-summary')), findsOneWidget);
       expect(find.text('ops · 密码（连接时问）'), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, '用户名'), findsNothing,
+      expect(find.widgetWithText(ShunTextFormField, '用户名'), findsNothing,
           reason: '用户名在凭据里');
 
       await tester.tap(find.byKey(const ValueKey('login-kind-password')));
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextFormField>(find.widgetWithText(TextFormField, '用户名'))
+            .widget<ShunTextFormField>(
+                find.widgetWithText(ShunTextFormField, '用户名'))
             .controller!
             .text,
         'host-user',

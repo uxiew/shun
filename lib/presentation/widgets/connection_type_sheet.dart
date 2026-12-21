@@ -122,11 +122,8 @@ Future<ConnectionTypeChoice?> showConnectionTypeSheet(
   RemoteConnectionType? currentRemote,
   bool terminalsOnly = false,
 }) =>
-    showModalBottomSheet<ConnectionTypeChoice>(
+    showShunSheet<ConnectionTypeChoice>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => ConnectionTypeSheet(
         current: current,
         currentPluginId: currentPluginId,

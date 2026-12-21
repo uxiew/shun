@@ -213,9 +213,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder field(String label) => find.widgetWithText(TextFormField, label);
-    String text(WidgetTester tester, String label) =>
-        tester.widget<TextFormField>(field(label)).controller!.text;
+    Finder field(String label) => find.widgetWithText(
+        label == '密码（可选）' ? ShunSecretField : ShunTextFormField, label);
+    String text(WidgetTester tester, String label) => tester
+        .widget<EditableText>(find.descendant(
+            of: field(label), matching: find.byType(EditableText)))
+        .controller
+        .text;
 
     testWidgets('新建默认用户名 / 密码：只有这两个框，存在主机上', (tester) async {
       await openEditor(tester);
@@ -417,7 +421,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('host-group-new')));
       await tester.pumpAndSettle();
-      final create = tester.widget<FilledButton>(
+      final create = tester.widget<ShunButton>(
           find.byKey(const ValueKey('host-group-new-save')));
       expect(create.onPressed, isNull, reason: '没填名字不能建');
       await tester.enterText(
@@ -603,12 +607,10 @@ void main() {
 
       List<String?> listed() => [
             for (final item in tester
-                .widget<DropdownButton<String>>(find.descendant(
-                  of: find.byKey(const ValueKey('identity-key')),
-                  matching: find.byType(DropdownButton<String>),
-                ))
-                .items!)
-              item.value,
+                .widget<ShunOptionsRow<String>>(
+                    find.byKey(const ValueKey('identity-key')))
+                .options)
+              item.$1,
           ];
 
       await kind('SSH 密钥');

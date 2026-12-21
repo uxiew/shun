@@ -31,10 +31,8 @@ Future<int?> showCatalogImportSheet(
   required CatalogCache cache,
   required List<String> deviceIds,
 }) =>
-    Navigator.of(context).push<int>(MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => CatalogImportPage(cache: cache, deviceIds: deviceIds),
-    ));
+    pushShunPage<int>(
+        context, (_) => CatalogImportPage(cache: cache, deviceIds: deviceIds));
 
 class CatalogImportPage extends ConsumerStatefulWidget {
   const CatalogImportPage({
@@ -158,18 +156,16 @@ class _CatalogImportPageState extends ConsumerState<CatalogImportPage> {
             keys: vault.keys,
             identities: vaultIdentityMaps(vault))
         : null;
-    return Scaffold(
-      appBar: ShunAppBar(
-        title: const LText('导入为主机'),
-        actions: [
-          ShunBarButton(
-            key: const ValueKey('catalog-import-confirm'),
-            onPressed: _saving || count == 0 ? null : _save,
-            icon: Icons.check,
-            tooltip: localized('导入'),
-          ),
-        ],
-      ),
+    return ShunSubPage(
+      title: const LText('导入为主机'),
+      actions: [
+        ShunBarButton(
+          key: const ValueKey('catalog-import-confirm'),
+          onPressed: _saving || count == 0 ? null : _save,
+          icon: Icons.check,
+          tooltip: localized('导入'),
+        ),
+      ],
       body: CatalogFormList(
         padding: const EdgeInsets.all(16),
         children: [
@@ -188,29 +184,26 @@ class _CatalogImportPageState extends ConsumerState<CatalogImportPage> {
               onChanged: (id) => setState(() => _credentialId = id),
             )
           else ...[
-            TextField(
+            ShunTextField(
               key: const ValueKey('catalog-import-username'),
               controller: _username,
               autocorrect: false,
               enableSuggestions: false,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: localized('登录用户名'),
-                helperText: localized('必填，不会默认用 root'),
-                helperMaxLines: 2,
-              ),
+              label: localized('登录用户名'),
+              helperText: localized('必填，不会默认用 root'),
             ),
             const SizedBox(height: 4),
             LText('密码不在这里批量填：导入后到各主机的编辑器里填。', style: small),
           ],
           // 用户名的提示有两行，贴着下一个输入框会压住它的浮动标签。
           const FormGap(),
-          TextField(
+          ShunTextField(
             key: const ValueKey('catalog-import-port'),
             controller: _port,
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(labelText: localized('SSH 端口')),
+            label: localized('SSH 端口'),
           ),
           const SizedBox(height: 16),
           const LText('用设备的哪个地址'),
@@ -247,15 +240,15 @@ class _CatalogImportPageState extends ConsumerState<CatalogImportPage> {
             error: preview.error,
             targetLabel: localized('所选设备'),
             onSelectProxy: (inline) => selectRouteProxy(context, inline),
-            onManageProxies: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const ProxyProfilesPage())),
+            onManageProxies: () =>
+                pushShunPage<void>(context, (_) => const ProxyProfilesPage()),
             onChanged: () => setState(() {}),
           ),
           const FormGap(),
-          TextField(
+          ShunTextField(
             controller: _group,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(labelText: localized('分组（可选）')),
+            label: localized('分组（可选）'),
           ),
           const SizedBox(height: 16),
           _previewCard(preview.error, result, small),

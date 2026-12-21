@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -689,7 +690,7 @@ void main() {
           requests.where((r) => r.url.path.contains('/devices'));
       expect(reads(), hasLength(1));
       expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ShunAlertDialog), findsNothing);
       expect(
           inGroup('ts-home', find.textContaining('最近一次读取失败：')), findsOneWidget);
       expect(container.read(sessionControllerProvider).sessions, isEmpty);
@@ -700,7 +701,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(reads(), hasLength(1));
       expect(find.byType(SnackBar), findsNothing);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ShunAlertDialog), findsNothing);
     });
   });
 }

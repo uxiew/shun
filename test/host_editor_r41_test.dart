@@ -102,7 +102,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder field(String label) => find.widgetWithText(TextFormField, label);
+  Finder field(String label) => find.widgetWithText(
+      label == '密码（可选）' ? ShunSecretField : ShunTextFormField, label);
   Finder key(String value) => find.byKey(ValueKey(value));
   String status(WidgetTester tester) => tester
       .widget<Text>(find.descendant(
@@ -261,9 +262,9 @@ void main() {
     await reveal(tester, key('advanced-organize'));
     expect(find.text('25'), findsOneWidget);
     expect(find.text('uptime'), findsOneWidget);
-    final keepalive = tester.widget<TextField>(find.descendant(
-        of: field('Keepalive 间隔'), matching: find.byType(TextField)));
-    expect(keepalive.controller!.text, isEmpty, reason: '等于默认值就不预填');
+    final keepalive = tester.widget<EditableText>(find.descendant(
+        of: field('Keepalive 间隔'), matching: find.byType(EditableText)));
+    expect(keepalive.controller.text, isEmpty, reason: '等于默认值就不预填');
     expect(find.text('自动（10）'), findsOneWidget, reason: '空的字段没聚焦也写「自动」');
   });
 

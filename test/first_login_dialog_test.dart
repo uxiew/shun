@@ -221,7 +221,7 @@ void main() {
       final keys = [
         for (final element in find
             .descendant(
-                of: find.byType(AlertDialog),
+                of: find.byType(ShunAlertDialog),
                 matching:
                     find.byWidgetPredicate((w) => w.key is ValueKey<String>))
             .evaluate())

@@ -4,17 +4,21 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import '../localization/localized_widgets.dart';
 import 'components.dart' show ShunBarButton;
 
-/// 只推普通二级页。FadePageRoute 不会为路由下的活动终端创建快照。
+/// 仅用于普通二级页。下层终端仍走 PageRouteBuilder，不参与卡片路由之间的截图过渡。
 Future<T?> pushShunPage<T>(BuildContext context, WidgetBuilder builder) =>
-    Navigator.of(context).push<T>(prism.FadePageRoute<T>(builder: builder));
+    Navigator.of(context).push<T>(context.isMobileView
+        ? prism.CardPageRoute<T>(builder: builder)
+        : prism.FadePageRoute<T>(builder: builder));
 
 class ShunSubPage extends StatelessWidget {
   const ShunSubPage(
       {super.key,
+      this.scaffoldKey,
       required this.title,
       required this.body,
       this.actions = const [],
       this.leading});
+  final GlobalKey<ScaffoldState>? scaffoldKey;
   final Widget title, body;
   final List<Widget> actions;
   final Widget? leading;
@@ -25,6 +29,7 @@ class ShunSubPage extends StatelessWidget {
     final colors = prism.Theme.of(context);
     // 外层只提供 SnackBar 和旧控件所需的 Material；键盘高度由 Prism 扣一次。
     return Scaffold(
+        key: scaffoldKey,
         resizeToAvoidBottomInset: false,
         body: prism.PrismScaffold(
           bar: PreferredSize(
@@ -58,4 +63,21 @@ class ShunSubPage extends StatelessWidget {
           body: prism.AppBarClearance(child: SafeArea(top: false, child: body)),
         ));
   }
+}
+
+class ShunSheetBar extends StatelessWidget implements PreferredSizeWidget {
+  const ShunSheetBar(
+      {super.key, required this.title, this.leading, this.actions = const []});
+  final Widget title;
+  final Widget? leading;
+  final List<Widget> actions;
+  @override
+  Size get preferredSize => const Size.fromHeight(56);
+  @override
+  Widget build(BuildContext context) => prism.AppBar(
+        title: title,
+        toolbarHeight: preferredSize.height,
+        leading: leading == null ? null : Center(child: leading),
+        actions: [...actions, const SizedBox(width: 8)],
+      );
 }

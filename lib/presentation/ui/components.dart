@@ -4,6 +4,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../localization/localized_widgets.dart';
 import '../widgets/hint.dart';
+import 'overlays.dart';
 
 export 'fields.dart'
     show ShunTextField, ShunTextFormField, ShunFormRow, ShunSecretField;
@@ -73,8 +74,11 @@ class ShunButton extends StatelessWidget {
         style: danger && action != null
             ? TextStyle(color: prism.Theme.of(context).colorScheme.error)
             : null);
+    // 弹窗只对 TextButton 注入默认动作与危险动作样式。
+    final look =
+        ShunAlertDialog.inActions(context) ? ShunButtonKind.text : kind;
     final tonal =
-        kind == ShunButtonKind.neutral || kind == ShunButtonKind.tonal;
+        look == ShunButtonKind.neutral || look == ShunButtonKind.tonal;
     // TonalButton 只接受 Glyph；已有图标和忙碌态用相同的 TonalButtonTheme 画底。
     Widget button;
     if (tonal && leading == null) {
@@ -83,7 +87,7 @@ class ShunButton extends StatelessWidget {
           onPressed: action,
           size: prism.TonalButtonSize.bar);
     } else {
-      button = switch (kind) {
+      button = switch (look) {
         ShunButtonKind.text => leading == null
             ? prism.TextButton(onPressed: action, child: child)
             : prism.TextButton.icon(
@@ -160,11 +164,13 @@ class ShunListRow extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.enabled = true,
+    this.danger = false,
     this.chevron = false,
     this.details,
     this.describeLeading = false,
     this.expanded,
     this.selected,
+    this.allowGroupCard = true,
   });
 
   /// 中文原文，或不应翻译的外部名称。
@@ -187,6 +193,7 @@ class ShunListRow extends StatelessWidget {
 
   /// 点了进下一页：右边画 Prism 的「›」（[trailing] 为空时）。
   final bool chevron;
+  final bool danger;
 
   /// [leading] 带信息时为 true（主机的系统、Telnet/Mosh 角标）：读屏把它的说明念进这一行。
   /// 默认 false，左边图标当装饰不念。
@@ -200,10 +207,14 @@ class ShunListRow extends StatelessWidget {
   /// 读屏报「已选中」；false 报「未选中」。null 表示不是这种行。
   final bool? selected;
 
+  /// 外层已包在 [ShunSectionItem] 里画卡片底和分割线时设为 false，避免双重套卡片。
+  final bool allowGroupCard;
+
   @override
   Widget build(BuildContext context) {
     final colors = prism.Theme.of(context).colorScheme;
-    final grouped = prism.ItemPositionProvider.of(context) != null;
+    final grouped =
+        allowGroupCard && prism.ItemPositionProvider.of(context) != null;
     final tappable = onTap != null;
     final active = enabled && tappable;
     final longPress = enabled ? onLongPress : null;
@@ -212,7 +223,8 @@ class ShunListRow extends StatelessWidget {
         ? null
         : IconTheme.merge(
             data: IconThemeData(
-              color: colors.onSurfaceVariant.withValues(alpha: dim),
+              color: (danger ? colors.error : colors.onSurfaceVariant)
+                  .withValues(alpha: dim),
             ),
             child: this.leading!,
           );
@@ -223,7 +235,8 @@ class ShunListRow extends StatelessWidget {
     Widget buildTitle() => Text(
           displayTitle,
           style: prism.AppTextStyle.body.of(context).copyWith(
-                color: colors.onSurface.withValues(alpha: dim),
+                color: (danger ? colors.error : colors.onSurface)
+                    .withValues(alpha: dim),
               ),
         );
     // 文字直接交给 LText，不先存进局部变量：UI 规则按参数流向发现副标题的上限，
@@ -383,7 +396,7 @@ class ShunSwitchRow extends StatelessWidget {
     final dim = enabled ? 1.0 : 0.38;
     // 整行是 Prism 卡片那个按钮节点：标题并进去，再在里面挂上开关状态；
     // Prism 开关自己的语义排除掉，免得念两遍。ⓘ 是 Material 按钮，自成子节点。
-    return prism.DecorationListItem(
+    final item = prism.DecorationListItem(
       leading: leading == null
           ? null
           : ExcludeSemantics(
@@ -427,6 +440,12 @@ class ShunSwitchRow extends StatelessWidget {
       ),
       onPressed: enabled ? () => onChanged!(!value) : null,
     );
+    return prism.ItemPositionProvider.of(context) != null
+        ? item
+        : prism.ItemPositionProvider(
+            position: prism.ItemPosition.startAndEnd,
+            child: item,
+          );
   }
 }
 
@@ -443,31 +462,31 @@ class ShunOptionsRow<T> extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.leading,
+    this.dataLabels = false,
+    this.errorText,
   });
 
   /// 中文原文，显示时再本地化。
   final String title;
-  final T value;
+  final T? value;
+  final bool dataLabels;
+  final String? errorText;
   final List<(T, String)> options;
   final ValueChanged<T>? onChanged;
   final Widget? leading;
 
-  String _labelOf(BuildContext context, T value) => localizedOf(
-        context,
-        options
-            .firstWhere((option) => option.$1 == value,
-                orElse: () => options.first)
-            .$2,
-      );
+  String _labelOf(BuildContext context, String label) =>
+      dataLabels ? label : localizedOf(context, label);
 
   @override
   Widget build(BuildContext context) {
     final colors = prism.Theme.of(context).colorScheme;
-    final enabled = onChanged != null;
+    final enabled = onChanged != null && options.isNotEmpty;
+    final current = options.where((item) => item.$1 == value).firstOrNull;
     final dim = enabled ? 1.0 : 0.38;
     prism.PopupOpen? open;
     // 整行是 Prism 卡片那个按钮节点：标题和当前值的字都并进去，读出来是「标题 当前值」。
-    return prism.DecorationListItem(
+    final item = prism.DecorationListItem(
       leading: leading == null
           ? null
           : ExcludeSemantics(
@@ -478,12 +497,17 @@ class ShunOptionsRow<T> extends StatelessWidget {
                 child: leading!,
               ),
             ),
-      title: LText(
-        title,
-        style: prism.AppTextStyle.body.of(context).copyWith(
-              color: colors.onSurface.withValues(alpha: dim),
-            ),
-      ),
+      title: Semantics(
+          expanded: false,
+          child: LText(
+            title,
+            style: prism.AppTextStyle.body.of(context).copyWith(
+                  color: colors.onSurface.withValues(alpha: dim),
+                ),
+          )),
+      subtitle: errorText == null
+          ? null
+          : LText(errorText!, style: TextStyle(color: colors.error)),
       trailing: prism.PopupAnchor(
         targetBuilder: (popup) {
           open = popup;
@@ -491,12 +515,16 @@ class ShunOptionsRow<T> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 4,
             children: [
-              Text(
-                _labelOf(context, value),
-                style: prism.AppTextStyle.body.of(context).copyWith(
-                      color: colors.onSurfaceVariant.withValues(alpha: dim),
-                    ),
-              ),
+              if (current != null)
+                Flexible(
+                    child: Text(
+                  _labelOf(context, current.$2),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: prism.AppTextStyle.body.of(context).copyWith(
+                        color: colors.onSurfaceVariant.withValues(alpha: dim),
+                      ),
+                )),
               ExcludeSemantics(
                 child: glyphs.GlyphIcon(
                   glyphs.Glyphs.picker,
@@ -507,10 +535,11 @@ class ShunOptionsRow<T> extends StatelessWidget {
           );
         },
         popupBuilder: (_) => prism.PopupMenu(
+          maxVisibleItems: options.length > 7 ? 7 : null,
           items: [
             for (final (option, label) in options)
               prism.PopupMenuItem(
-                label: localizedOf(context, label),
+                label: _labelOf(context, label),
                 checked: option == value,
                 onPressed: () => onChanged?.call(option),
               ),
@@ -519,6 +548,12 @@ class ShunOptionsRow<T> extends StatelessWidget {
       ),
       onPressed: enabled ? () => open?.call() : null,
     );
+    return prism.ItemPositionProvider.of(context) != null
+        ? item
+        : prism.ItemPositionProvider(
+            position: prism.ItemPosition.startAndEnd,
+            child: item,
+          );
   }
 }
 
@@ -573,9 +608,9 @@ class ShunSectionItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final position = prism.ItemPositionProvider.of(context)?.position;
-    final last = position == null ||
-        position == prism.ItemPosition.end ||
+    final position = prism.ItemPositionProvider.of(context)?.position ??
+        prism.ItemPosition.startAndEnd;
+    final last = position == prism.ItemPosition.end ||
         position == prism.ItemPosition.startAndEnd;
     final colors = prism.Theme.of(context).colorScheme;
     final level = prism.SurfaceContext(context).raisedSurfaceLevel;

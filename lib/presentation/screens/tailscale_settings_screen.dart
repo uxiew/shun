@@ -361,10 +361,11 @@ class _TailscaleSettingsScreenState
     final id = _catalogId;
     if (id == null) return;
     // key 看不回来，OAuth client 的 secret 在 Tailscale 后台也只显示一次：误点就得重新建，所以要问。
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const LText('删除保存的 key？'),
+      builder: (context) => ShunAlertDialog(
+        destructive: true,
+        title: '删除保存的 key？',
         content: const LText('删了找不回来，要用得重新填。'),
         actions: [
           ShunButton(
@@ -402,10 +403,11 @@ class _TailscaleSettingsScreenState
           const <HostProfile>[])
         if (CatalogBinding.of(host)?.catalogId == id) host,
     ];
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: LText(_onlySource ? '移除 Tailscale？' : '移除这个来源？'),
+      builder: (context) => ShunAlertDialog(
+        destructive: true,
+        title: _onlySource ? '移除 Tailscale？' : '移除这个来源？',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,46 +445,44 @@ class _TailscaleSettingsScreenState
       });
 
   /// 存着的 key 看不了，只能换或删（所有者 11-02）。这里根本没解密：圆点是写死的，长度也不漏。
-  /// 留着 Material 的框（R89）：和下面的用户名框一个样子；也不能换成带 controller 的输入框，那就得有东西可填。
-  Widget _savedKey(ThemeData theme) => InputDecorator(
-        key: const ValueKey('ts-settings-saved-key'),
-        decoration: LInputDecoration(
-          labelText: 'API key',
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          helperText: '已加密保存，不能查看',
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                key: const ValueKey('ts-settings-change-key'),
-                tooltip: localized('修改'),
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                          _replacingKey = true;
-                          _notice = null;
-                        }),
-                icon: const Icon(Icons.edit_outlined),
-              ),
-              IconButton(
-                key: const ValueKey('ts-settings-forget-key'),
-                tooltip: localized('删除'),
-                onPressed: _busy ? null : _forgetKey,
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ],
+
+  Widget _savedKey(ThemeData theme) => ShunSectionItem(
+      key: const ValueKey('ts-settings-saved-key'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const LText('API key'),
+        Row(children: [
+          Expanded(
+              child: Text('••••••••••••',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge)),
+          ShunBarButton(
+            key: const ValueKey('ts-settings-change-key'),
+            tooltip: localized('修改'),
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                      _replacingKey = true;
+                      _notice = null;
+                    }),
+            icon: Icons.edit_outlined,
           ),
-        ),
-        child: Text('••••••••••••', style: theme.textTheme.bodyLarge),
-      );
+          ShunBarButton(
+            key: const ValueKey('ts-settings-forget-key'),
+            tooltip: localized('删除'),
+            onPressed: _busy ? null : _forgetKey,
+            icon: Icons.delete_outline,
+          ),
+        ]),
+        const LText('已加密保存，不能查看')
+      ]));
 
   /// 接第二个 tailnet、看目录的细节都在这页。面板里不再开一层。
   void _openSources() {
     final navigator = Navigator.of(context);
     widget.onDone(null);
-    unawaited(navigator.push(MaterialPageRoute<void>(
-      builder: (_) => const TailscaleCatalogScreen(),
-    )));
+    unawaited(pushShunPage<void>(
+        navigator.context, (_) => const TailscaleCatalogScreen()));
   }
 
   void _message(String value) => _plainMessage(localized(value));
@@ -567,27 +567,23 @@ class _TailscaleSettingsScreenState
                     if (_hasSaved && !_replacingKey)
                       _savedKey(theme)
                     else
-                      // 留着 Material 的框，不用 ShunSecretField（R89）：那个带「显示」眼睛，这里不许回显。
-                      TextField(
+                      ShunSecretField(
                         key: const ValueKey('ts-settings-key'),
                         controller: _key,
                         // 点「修改」才出现，光标直接进来。第一次填不抢焦点：一开面板就弹键盘会挡住别的项。
                         autofocus: _replacingKey,
                         // 一直遮着、不给「显示」：遮挡的框不能复制剪切，key 不会经剪贴板流出去（TSC09）。
-                        obscureText: true,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        enableIMEPersonalizedLearning: false,
+                        canReveal: false,
+
                         onChanged: (_) => setState(() {}),
-                        decoration: LInputDecoration(
-                          labelText: 'API key',
-                          hintText: 'tskey-…',
-                          helperText: _replacingKey ? '填了替换旧的，不填不变' : null,
-                          suffixIcon: const HintButton(
-                            title: 'API key',
-                            message:
-                                '推荐 OAuth client（tskey-client-…）：在 Tailscale 后台 Settings → OAuth clients 创建，只勾 devices:core:read。访问令牌（tskey-api-…）也能用，但它带着你账号的全部权限。\n\n读成功就加密存在这台手机上：只有 shun 能解开，不进备份和同步。',
-                          ),
+
+                        label: 'API key',
+                        hintText: 'tskey-…',
+                        helperText: _replacingKey ? '填了替换旧的，不填不变' : null,
+                        suffixIcon: const HintButton(
+                          title: 'API key',
+                          message:
+                              '推荐 OAuth client（tskey-client-…）：在 Tailscale 后台 Settings → OAuth clients 创建，只勾 devices:core:read。访问令牌（tskey-api-…）也能用，但它带着你账号的全部权限。\n\n读成功就加密存在这台手机上：只有 shun 能解开，不进备份和同步。',
                         ),
                       ),
                     if (_replacingKey)
@@ -608,13 +604,13 @@ class _TailscaleSettingsScreenState
                         onChanged: (id) => setState(() => _credentialId = id),
                       )
                     else ...[
-                      TextField(
+                      ShunTextField(
                         key: const ValueKey('ts-settings-username'),
                         controller: _username,
                         autocorrect: false,
                         enableSuggestions: false,
                         onChanged: (_) => setState(() {}),
-                        decoration: LInputDecoration(labelText: 'SSH 用户名（可选）'),
+                        label: 'SSH 用户名（可选）',
                       ),
                       // 有凭据之前选的默认私钥：照常生效，现在只能清掉，要用私钥就建成凭据。
                       if (keys.where((key) => key.id == _identity).firstOrNull
@@ -639,20 +635,15 @@ class _TailscaleSettingsScreenState
                       ),
                     ),
                     const FormGap(),
-                    DropdownButtonFormField<int>(
-                      key: const ValueKey('ts-settings-sync'),
-                      initialValue: _sync,
-                      decoration: LInputDecoration(labelText: '状态同步间隔'),
-                      items: [
-                        for (final seconds in tailscaleSyncChoices)
-                          DropdownMenuItem(
-                            value: seconds,
-                            child: LText(_syncLabel(seconds)),
-                          ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _sync = value ?? _sync),
-                    ),
+                    ShunOptionsRow<int>(
+                        key: const ValueKey('ts-settings-sync'),
+                        title: '状态同步间隔',
+                        value: _sync,
+                        options: [
+                          for (final seconds in tailscaleSyncChoices)
+                            (seconds, _syncLabel(seconds))
+                        ],
+                        onChanged: (value) => setState(() => _sync = value)),
                     const SizedBox(height: 12),
                     // 一行 Prism 分组卡片（R89，写法同主机表单的「高级」）：读屏是带「已展开 / 已收起」的按钮，
                     // ⓘ 自成节点。收着时下面的字段不建出来，默认就只有两个输入框。
@@ -689,12 +680,12 @@ class _TailscaleSettingsScreenState
                     ),
                     if (advancedOpen) ...[
                       const SizedBox(height: 12),
-                      TextField(
+                      ShunTextField(
                         key: const ValueKey('ts-settings-port'),
                         controller: _port,
                         keyboardType: TextInputType.number,
                         onChanged: (_) => setState(() {}),
-                        decoration: LInputDecoration(labelText: 'SSH 端口'),
+                        label: 'SSH 端口',
                       ),
                       const SizedBox(height: 16),
                       LText('用设备的哪个地址', style: blockTitle),
@@ -750,40 +741,36 @@ class _TailscaleSettingsScreenState
                           targetDetail: '',
                           // 只能选已保存的代理：自定义代理带口令，不写进目录设置。
                           onSelectProxy: (_) => selectRouteProxy(context, null),
-                          onManageProxies: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const ProxyProfilesPage())),
+                          onManageProxies: () => pushShunPage<void>(
+                              context, (_) => const ProxyProfilesPage()),
                           onChanged: () => setState(() {}),
                         ),
                       ),
                       const FormGap(),
-                      TextField(
+                      ShunTextField(
                         key: const ValueKey('ts-settings-group'),
                         controller: _group,
                         onChanged: (_) => setState(() {}),
-                        decoration: LInputDecoration(labelText: '分组（可选）'),
+                        label: '分组（可选）',
                       ),
                       const FormGap(),
                       if (existing)
                         catalogLine('tailnet：', _tailnet.text, style: small)
                       else ...[
-                        TextField(
+                        ShunTextField(
                           key: const ValueKey('ts-settings-tailnet'),
                           controller: _tailnet,
                           autocorrect: false,
                           enableSuggestions: false,
-                          decoration: LInputDecoration(
-                            labelText: 'tailnet',
-                            helperText: '- 表示凭据所属的 tailnet',
-                          ),
+                          label: 'tailnet',
+                          helperText: '- 表示凭据所属的 tailnet',
                         ),
                         if (!_onlySource) ...[
                           const FormGap(),
-                          TextField(
+                          ShunTextField(
                             key: const ValueKey('ts-settings-name'),
                             controller: _name,
-                            decoration: LInputDecoration(labelText: '名称（可选）'),
+                            label: '名称（可选）',
                           ),
                         ],
                       ],
@@ -827,14 +814,12 @@ class _TailscaleSettingsScreenState
                 spacing: 8,
                 children: [
                   if (existing)
-                    // 留着 Material 的红字按钮：ShunButton 没有危险样式（R96 统一看）。
-                    TextButton(
+                    ShunButton(
+                      kind: ShunButtonKind.text,
+                      danger: true,
                       key: const ValueKey('ts-settings-remove'),
                       onPressed: _busy ? null : _remove,
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error,
-                      ),
-                      child: LText(_onlySource ? '移除 Tailscale' : '移除来源'),
+                      label: _onlySource ? '移除 Tailscale' : '移除来源',
                     ),
                   ShunButton(
                     key: const ValueKey('ts-settings-cancel'),

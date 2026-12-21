@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:shun/presentation/ui/components.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shun/application/settings_controller.dart';
@@ -227,7 +229,7 @@ void main() {
     expect(text(), contains('地址跟随目录'));
 
     await tester.enterText(
-        find.widgetWithText(TextFormField, '主机名 / IP'), 'nas.lan');
+        find.widgetWithText(ShunTextFormField, '主机名 / IP'), 'nas.lan');
     await tester.pumpAndSettle();
     expect(text(), contains('地址不跟随目录'));
 
@@ -334,13 +336,14 @@ void main() {
     repo.caches['ts-home'] =
         const CatalogCache(catalogId: 'ts-home', tailnet: '-', label: 'home');
     final results = await openSettings(tester, 'ts-home');
-    final field =
-        tester.widget<TextField>(find.byKey(const ValueKey('ts-settings-key')));
+    final field = tester.widget<EditableText>(find.descendant(
+        of: find.byKey(const ValueKey('ts-settings-key')),
+        matching: find.byType(EditableText)));
     expect(field.obscureText, isTrue);
     expect(field.enableSuggestions, isFalse);
     expect(field.autocorrect, isFalse);
     expect(field.enableIMEPersonalizedLearning, isFalse);
-    expect(find.byIcon(Icons.visibility), findsNothing, reason: '没有「显示」按钮');
+    expect(find.byTooltip('显示密码'), findsNothing, reason: '没有「显示」按钮');
     expect(find.byIcon(Icons.visibility_off), findsNothing);
     await tester.enterText(
         find.byKey(const ValueKey('ts-settings-key')), 'tskey-api-CANARY');
@@ -410,9 +413,10 @@ void main() {
     expect(find.textContaining('已加密保存'), findsOneWidget);
     expect(
         tester
-            .widget<TextField>(
-                find.byKey(const ValueKey('ts-settings-username')))
-            .controller!
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('ts-settings-username')),
+                matching: find.byType(EditableText)))
+            .controller
             .text,
         'ubuntu');
     expect(find.byKey(const ValueKey('ts-settings-remove')), findsOneWidget);
@@ -423,9 +427,10 @@ void main() {
     await openSettings(tester, 'ts-home');
     await tester.tap(find.byKey(const ValueKey('ts-settings-change-key')));
     await tester.pumpAndSettle();
-    final field =
-        tester.widget<TextField>(find.byKey(const ValueKey('ts-settings-key')));
-    expect(field.controller!.text, isEmpty, reason: '不把旧的填回来');
+    final field = tester.widget<EditableText>(find.descendant(
+        of: find.byKey(const ValueKey('ts-settings-key')),
+        matching: find.byType(EditableText)));
+    expect(field.controller.text, isEmpty, reason: '不把旧的填回来');
     expect(field.obscureText, isTrue);
     expect(find.byKey(const ValueKey('ts-settings-saved-key')), findsNothing);
 
@@ -454,8 +459,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester
-            .widget<TextField>(find.byKey(const ValueKey('ts-settings-key')))
-            .controller!
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('ts-settings-key')),
+                matching: find.byType(EditableText)))
+            .controller
             .text,
         isEmpty,
         reason: '取消掉的不留');
@@ -482,8 +489,10 @@ void main() {
         {'tailscale.catalog.ts-home.accessToken': 'tskey-api-OLD'});
     expect(
         tester
-            .widget<TextField>(find.byKey(const ValueKey('ts-settings-key')))
-            .controller!
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('ts-settings-key')),
+                matching: find.byType(EditableText)))
+            .controller
             .text,
         'tskey-api-BAD');
   });
@@ -516,8 +525,10 @@ void main() {
     expect(secrets.values, isEmpty);
     expect(
         tester
-            .widget<TextField>(find.byKey(const ValueKey('ts-settings-key')))
-            .controller!
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('ts-settings-key')),
+                matching: find.byType(EditableText)))
+            .controller
             .text,
         'tskey-api-BAD');
   });
@@ -619,8 +630,11 @@ void main() {
       return (results, taps);
     }
 
-    String fieldText(WidgetTester tester, String key) =>
-        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    String fieldText(WidgetTester tester, String key) => tester
+        .widget<EditableText>(find.descendant(
+            of: find.byKey(ValueKey(key)), matching: find.byType(EditableText)))
+        .controller
+        .text;
 
     /// 在没存 key 的来源上填一半：key 和用户名都只在框里。
     Future<List<TailscaleSettingsResult?>> openWithDraft(
@@ -918,17 +932,20 @@ void main() {
     results = await openSettings(tester, 'ts-home');
     expect(
         tester
-            .widget<TextField>(
-                find.byKey(const ValueKey('ts-settings-username')))
-            .controller!
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('ts-settings-username')),
+                matching: find.byType(EditableText)))
+            .controller
             .text,
         'ubuntu');
     await tester.tap(find.byKey(const ValueKey('ts-settings-advanced')));
     await tester.pumpAndSettle();
     expect(
         tester
-            .widget<TextField>(find.byKey(const ValueKey('ts-settings-port')))
-            .controller!
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('ts-settings-port')),
+                matching: find.byType(EditableText)))
+            .controller
             .text,
         '2222');
   });
@@ -1192,9 +1209,10 @@ void main() {
     expect(find.byKey(const ValueKey('first-login-dialog')), findsOneWidget);
     expect(
         tester
-            .widget<TextField>(
-                find.byKey(const ValueKey('first-login-username')))
-            .controller!
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('first-login-username')),
+                matching: find.byType(EditableText)))
+            .controller
             .text,
         'ubuntu');
     await tester.tap(find.text('取消'));
@@ -1288,7 +1306,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('已导入为主机：nas'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byKey(const ValueKey('shun-page-back')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('catalog-missing-ts-gone')), findsNothing);
   });
@@ -1376,7 +1394,8 @@ void main() {
     await tester.tap(find.text('未命名来源'));
     await tester.pumpAndSettle();
     expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('未命名来源')),
+        find.descendant(
+            of: find.byType(prism.AppBar), matching: find.text('未命名来源')),
         findsOneWidget);
   });
 
@@ -1398,7 +1417,7 @@ void main() {
     expect(added.single.label, 'Tailscale 2');
     expect(
         find.descendant(
-            of: find.byType(AppBar), matching: find.text('Tailscale 2')),
+            of: find.byType(prism.AppBar), matching: find.text('Tailscale 2')),
         findsOneWidget);
   });
 
@@ -1408,7 +1427,7 @@ void main() {
     expect(find.textContaining('还没有目录来源'), findsOneWidget);
     expect(find.textContaining('Unsupported'), findsNothing);
     final add = find.descendant(
-        of: find.byType(AppBar), matching: find.byTooltip('添加来源'));
+        of: find.byType(prism.AppBar), matching: find.byTooltip('添加来源'));
     expect(add, findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
     await tester.tap(add);

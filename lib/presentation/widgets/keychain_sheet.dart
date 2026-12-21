@@ -1,3 +1,4 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart';
 import 'package:shun/presentation/localization/localized_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,33 +30,32 @@ class KeychainSheet extends ConsumerWidget {
     final hosts = vault?.hosts ?? const <HostProfile>[];
     return SafeArea(
       child: Scaffold(
-        appBar: ShunAppBar(
-          leading: IconButton(
+        appBar: ShunSheetBar(
+          leading: ShunBarButton(
+            tooltip: localized('关闭'),
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.close),
+            icon: Icons.close,
           ),
           title: const LText('凭据'),
           actions: [
-            PopupMenuButton<String>(
-              key: const ValueKey('keychain-add'),
-              tooltip: localized('添加'),
-              icon: const Icon(Icons.add),
-              onSelected: (value) => switch (value) {
-                'identity' => editAndSaveIdentity(context, ref),
-                'security-key' => addSecurityKey(context, ref),
-                'paste' => importSshKey(context, ref, paste: true),
-                _ => importSshKey(context, ref),
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'identity', child: LText('新建凭据')),
-                PopupMenuItem(value: 'key', child: LText('导入 SSH 私钥')),
-                PopupMenuItem(value: 'paste', child: LText('粘贴私钥内容')),
-                PopupMenuItem(
-                  value: 'security-key',
-                  child: LText('添加安全密钥'),
-                ),
-              ],
-            ),
+            ShunPopupMenuButton(
+                key: const ValueKey('keychain-add'),
+                targetBuilder: (open) => ShunBarButton(
+                    icon: Icons.add, tooltip: localized('添加'), onPressed: open),
+                items: [
+                  prism.PopupMenuItem(
+                      label: localized('新建凭据'),
+                      onPressed: () => editAndSaveIdentity(context, ref)),
+                  prism.PopupMenuItem(
+                      label: localized('导入 SSH 私钥'),
+                      onPressed: () => importSshKey(context, ref)),
+                  prism.PopupMenuItem(
+                      label: localized('粘贴私钥内容'),
+                      onPressed: () => importSshKey(context, ref, paste: true)),
+                  prism.PopupMenuItem(
+                      label: localized('添加安全密钥'),
+                      onPressed: () => addSecurityKey(context, ref))
+                ]),
           ],
         ),
         body: ListView(
@@ -82,11 +82,11 @@ class KeychainSheet extends ConsumerWidget {
                     },
                     onTap: () =>
                         editAndSaveIdentity(context, ref, existing: identity),
-                    trailing: IconButton(
+                    trailing: ShunBarButton(
                       key: ValueKey('keychain-delete-identity-${identity.id}'),
                       tooltip: localized('删除凭据'),
                       onPressed: () => _deleteIdentity(context, ref, identity),
-                      icon: const Icon(Icons.delete_outline),
+                      icon: Icons.delete_outline,
                     ),
                   ),
                 if (identities.isEmpty)
@@ -128,18 +128,18 @@ class KeychainSheet extends ConsumerWidget {
                         ),
                         if (SecurityKeyStub.publicKeyLineOf(key.privateKey)
                             case final line?)
-                          IconButton(
+                          ShunBarButton(
                             key: ValueKey('keychain-public-key-${key.id}'),
                             tooltip: localized('公钥'),
                             onPressed: () =>
                                 showSecurityKeyPublicKey(context, line),
-                            icon: const Icon(Icons.content_copy_outlined),
+                            icon: Icons.content_copy_outlined,
                           ),
-                        IconButton(
+                        ShunBarButton(
                           key: ValueKey('keychain-delete-${key.id}'),
                           tooltip: localized('删除私钥'),
                           onPressed: () => _delete(context, ref, key),
-                          icon: const Icon(Icons.delete_outline),
+                          icon: Icons.delete_outline,
                         ),
                       ],
                     ),
@@ -190,10 +190,11 @@ class KeychainSheet extends ConsumerWidget {
         localized('{n} 个代理').replaceAll('{n}', '${proxies.length}'),
     ].join('、');
     if (!context.mounted) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: LText('删除凭据“${identity.label}”？'),
+          builder: (context) => ShunAlertDialog(
+            destructive: true,
+            title: '删除凭据“${identity.label}”？',
             content: LText(users.isEmpty
                 ? '没有主机在用它。删了不能撤销。'
                 : '$impact在用它：${users.join('、')}。删了以后，主机用自己的用户名、密码连接时问，代理不再带账号密码；删了不能撤销。'),
@@ -204,13 +205,12 @@ class KeychainSheet extends ConsumerWidget {
                 onPressed: () => Navigator.pop(context, false),
                 label: '取消',
               ),
-              TextButton(
+              ShunButton(
+                kind: ShunButtonKind.text,
+                danger: true,
                 key: const ValueKey('keychain-confirm-delete-identity'),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const LText('删除'),
+                label: '删除',
               ),
             ],
           ),
@@ -239,10 +239,11 @@ class KeychainSheet extends ConsumerWidget {
           localized('凭据“{name}”').replaceAll('{name}', identity.label),
     ];
     if (!context.mounted) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showShunDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: LText('删除私钥“${key.label}”？'),
+          builder: (context) => ShunAlertDialog(
+            destructive: true,
+            title: '删除私钥“${key.label}”？',
             content: LText(users.isEmpty
                 ? '没有主机在用它。删了不能撤销。'
                 : '这些在用它：${users.join('、')}。删了以后，其中用私钥登录的会连不上，要重新选一把；删了不能撤销。'),

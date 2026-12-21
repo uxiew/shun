@@ -17,6 +17,12 @@ Future<T?> showShunDialog<T>({
           type: MaterialType.transparency, child: Builder(builder: builder)),
     );
 
+class _AlertActionScope extends InheritedWidget {
+  const _AlertActionScope({required super.child});
+  @override
+  bool updateShouldNotify(_AlertActionScope oldWidget) => false;
+}
+
 class ShunAlertDialog extends StatelessWidget {
   const ShunAlertDialog(
       {super.key,
@@ -29,12 +35,17 @@ class ShunAlertDialog extends StatelessWidget {
   final Widget? content;
   final List<Widget> actions;
   final bool hasFields, destructive;
+  static bool inActions(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_AlertActionScope>() != null;
+
   @override
   Widget build(BuildContext context) => prism.AlertDialog(
         title: localizedOf(context, title),
         hasFields: hasFields,
         destructive: destructive,
-        actions: actions,
+        actions: [
+          for (final action in actions) _AlertActionScope(child: action)
+        ],
         child: content == null ? null : NoIntrinsics(child: content!),
       );
 }
@@ -77,6 +88,9 @@ class _SheetSurface extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
           top: false,
+          bottom: bottom,
+          left: bottom,
+          right: bottom,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (bottom || title != null)
               prism.FloatingHeader(

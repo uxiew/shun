@@ -15,6 +15,7 @@ import '../../infrastructure/tailscale/catalog_cache.dart';
 import '../../infrastructure/tailscale/catalog_cache_repository.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
+import '../widgets/form_gap.dart';
 import '../widgets/catalog_text.dart';
 import '../widgets/connect_host.dart';
 import '../widgets/empty_state.dart';
@@ -39,9 +40,7 @@ Future<void> openTailscale(BuildContext context, WidgetRef ref) async {
   final sources = await ref.read(catalogCacheRepositoryProvider).loadAll();
   if (!context.mounted) return;
   if (sources.length > 1) {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const TailscaleCatalogScreen(),
-    ));
+    await pushShunPage<void>(context, (_) => const TailscaleCatalogScreen());
   } else {
     await openTailscaleSettings(
       context,
@@ -104,7 +103,7 @@ class _TailscaleCatalogScreenState
     required String confirm,
     String? explain,
   }) async {
-    final values = await showDialog<List<String>>(
+    final values = await showShunDialog<List<String>>(
       context: context,
       builder: (context) => _FieldsDialog(
         title: title,
@@ -178,9 +177,8 @@ class _TailscaleCatalogScreenState
   }
 
   Future<void> _open(String catalogId) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CatalogSourceScreen(catalogId: catalogId),
-    ));
+    await pushShunPage<void>(
+        context, (_) => CatalogSourceScreen(catalogId: catalogId));
     await _load();
   }
 
@@ -192,20 +190,18 @@ class _TailscaleCatalogScreenState
   @override
   Widget build(BuildContext context) {
     final sources = _sources;
-    return Scaffold(
-      key: _scaffold,
-      appBar: ShunAppBar(
-        title: const LText('Tailscale 设备目录'),
-        actions: [
-          const HintButton(title: 'Tailscale 设备目录', message: _catalogAbout),
-          ShunBarButton(
-            key: const ValueKey('catalog-add-source'),
-            icon: Icons.add,
-            tooltip: localized('添加来源'),
-            onPressed: _add,
-          ),
-        ],
-      ),
+    return ShunSubPage(
+      scaffoldKey: _scaffold,
+      title: const LText('Tailscale 设备目录'),
+      actions: [
+        const HintButton(title: 'Tailscale 设备目录', message: _catalogAbout),
+        ShunBarButton(
+          key: const ValueKey('catalog-add-source'),
+          icon: Icons.add,
+          tooltip: localized('添加来源'),
+          onPressed: _add,
+        ),
+      ],
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
@@ -404,27 +400,24 @@ class _CatalogSourceScreenState extends ConsumerState<CatalogSourceScreen> {
         .toLowerCase()
         .compareTo(catalogDeviceName(b).toLowerCase()));
     final now = DateTime.now();
-    return Scaffold(
-      key: _scaffold,
-      appBar: ShunAppBar(
-        // 还没读到缓存时先空着，别闪一下内部 ID。
-        title: Text(cache == null ? '' : catalogSourceName(cache)),
-        actions: [
-          if (_hasSaved)
-            IconButton(
-              key: const ValueKey('catalog-refresh-saved'),
-              tooltip: localized('刷新'),
-              onPressed: _busy ? null : _refresh,
-              icon: const Icon(Icons.refresh),
-            ),
-          IconButton(
-            key: const ValueKey('catalog-settings'),
-            tooltip: localized('Tailscale 设置'),
-            onPressed: _busy ? null : _settings,
-            icon: const Icon(Icons.tune),
+    return ShunSubPage(
+      scaffoldKey: _scaffold, // 还没读到缓存时先空着，别闪一下内部 ID。
+      title: Text(cache == null ? '' : catalogSourceName(cache)),
+      actions: [
+        if (_hasSaved)
+          ShunBarButton(
+            key: const ValueKey('catalog-refresh-saved'),
+            tooltip: localized('刷新'),
+            onPressed: _busy ? null : _refresh,
+            icon: Icons.refresh,
           ),
-        ],
-      ),
+        ShunBarButton(
+          key: const ValueKey('catalog-settings'),
+          tooltip: localized('Tailscale 设置'),
+          onPressed: _busy ? null : _settings,
+          icon: Icons.tune,
+        ),
+      ],
       body: _loadError != null
           ? Padding(
               padding: const EdgeInsets.all(16),
@@ -567,20 +560,33 @@ class _CatalogSourceScreenState extends ConsumerState<CatalogSourceScreen> {
             ),
         ],
       ),
-      // 菜单项要带 key（测试按它点），Prism 的菜单项挂不上 key，仍用 Material 的；归 R96。
       trailing: linked.isEmpty
-          ? PopupMenuButton<bool>(
+          ? ShunBarButton(
               key: ValueKey('catalog-device-menu-${record.id}'),
-              enabled: !_busy,
-              onSelected: (next) => _setHidden(record, next),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  key: ValueKey('catalog-device-hide-${record.id}'),
-                  value: !hidden,
-                  child: LText(hidden ? '取消隐藏' : '隐藏'),
-                ),
-              ],
-            )
+              tooltip: localized('更多操作'),
+              icon: Icons.more_vert,
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final chosen = await showShunSheet<bool>(
+                          context: context,
+                          builder: (sheet) => Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: ShunSection(children: [
+                                ShunListRow(
+                                    key: ValueKey(
+                                        'catalog-device-hide-${record.id}'),
+                                    danger: !hidden,
+                                    title: hidden ? '取消隐藏' : '隐藏',
+                                    leading: Icon(hidden
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined),
+                                    onTap: () => Navigator.pop(sheet, true))
+                              ])));
+                      if (chosen == true && mounted) {
+                        _setHidden(record, !hidden);
+                      }
+                    })
           : null,
     );
   }
@@ -638,39 +644,39 @@ class _FieldsDialogState extends State<_FieldsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: LText(widget.title),
+    return ShunAlertDialog(
+      hasFields: true,
+      title: widget.title,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 说明和输入框之间要留空：输入框的浮动标签在框的上沿，贴着会压住说明的最后一行。
           if (widget.explain != null) ...[
             LText(widget.explain!),
             const SizedBox(height: 12),
           ],
-          for (final (index, field) in widget.fields.indexed)
-            TextField(
+          for (final (index, field) in widget.fields.indexed) ...[
+            if (index > 0) const FormGap(),
+            ShunTextField(
               controller: _controllers[index],
               autocorrect: false,
-              decoration: InputDecoration(
-                labelText: field.label,
-                helperText: field.helper,
-                helperMaxLines: 2,
-              ),
+              label: field.label,
+              helperText: field.helper,
             ),
+          ],
         ],
       ),
       actions: [
-        TextButton(
+        ShunButton(
+          kind: ShunButtonKind.text,
           onPressed: () => Navigator.pop(context),
-          child: const LText('取消'),
+          label: '取消',
         ),
-        FilledButton(
+        ShunButton(
           onPressed: () => Navigator.pop(context, [
             for (final controller in _controllers) controller.text.trim(),
           ]),
-          child: LText(widget.confirm),
+          label: widget.confirm,
         ),
       ],
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/components.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/home_navigation.dart';
@@ -134,12 +135,12 @@ Future<void> editSavedHost(
   WidgetRef ref,
   HostProfile host,
 ) async {
-  final result = await showModalBottomSheet<HostProfile>(
+  final result = await showShunFormSheet<HostProfile>(
+    expanded: true,
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+
     // 下滑关闭会绕过编辑器「有没保存的改动」的确认（R41）。
-    enableDrag: false,
+
     builder: (_) => HostEditor(
       host: host,
       verifyHostKey: hostKeyVerifier(context),

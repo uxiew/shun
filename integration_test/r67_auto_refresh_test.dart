@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
@@ -117,7 +118,7 @@ void main() {
           .isNotEmpty;
 
       bool quiet() =>
-          find.byType(AlertDialog).evaluate().isEmpty &&
+          find.byType(ShunAlertDialog).evaluate().isEmpty &&
           find.byType(SnackBar).evaluate().isEmpty;
 
       /// 等自动读撞上这个失败，再等整整一个间隔：不弹框，也不再读。

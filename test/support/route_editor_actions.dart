@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shun/presentation/widgets/connection_route_editor.dart';
 
 Future<void> tapRoute(WidgetTester tester, Finder finder) async {
@@ -71,7 +72,7 @@ Future<void> addRouteJump(WidgetTester tester, String label) async {
       tester,
       find.descendant(
           of: find.byType(ConnectionRouteEditor),
-          matching: find.byType(DropdownButtonFormField<String>)));
+          matching: find.byType(ShunOptionsRow<String>)));
   await tapRoute(tester, find.text(label).last);
   expect(tester.takeException(), isNull);
 }

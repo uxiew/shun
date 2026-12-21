@@ -220,7 +220,7 @@ void main() {
       buildSignature: '',
     );
     // 设置页是懒加载 ListView：拉高窗口让「数据」和「安全」两节一次建出来。
-    tester.view.physicalSize = const Size(800, 20000);
+    tester.view.physicalSize = const Size(800, 6400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
@@ -296,7 +296,7 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       expectNoLearning(field(tester, '密码（可选）'));
-      await tester.tap(find.byIcon(Icons.visibility));
+      await tester.tap(find.byTooltip('显示密码'));
       await tester.pump();
       final shown = field(tester, '密码（可选）');
       expect(shown.obscureText, isFalse);
@@ -365,12 +365,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(window.calls, [true]);
       final content = find.byKey(const ValueKey('ssh-key-import-content'));
-      final field = tester.widget<TextField>(content);
+      final field = tester.widget<EditableText>(
+          find.descendant(of: content, matching: find.byType(EditableText)));
       expect(field.enableIMEPersonalizedLearning, isFalse);
       expect(field.autocorrect, isFalse);
       expect(field.enableSuggestions, isFalse);
       expect(field.maxLines, greaterThan(1));
-      expect(field.controller!.text, isEmpty);
+      expect(field.controller.text, isEmpty);
       await tester.enterText(
           find.byKey(const ValueKey('ssh-key-import-label')), 'test-key');
       await tester.enterText(content, 'not a key');
@@ -400,7 +401,10 @@ void main() {
       await tester.pumpAndSettle();
       final content = find.byKey(const ValueKey('ssh-key-import-content'));
       final paste = find.byKey(const ValueKey('key-import-clipboard'));
-      final controller = tester.widget<TextField>(content).controller!;
+      final controller = tester
+          .widget<EditableText>(
+              find.descendant(of: content, matching: find.byType(EditableText)))
+          .controller;
       expect(reads, 0);
       expect(window.calls, [true]);
       await tester.enterText(content, 'draft');

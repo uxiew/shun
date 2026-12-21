@@ -1,10 +1,11 @@
+import 'package:prism_ui/icons/icons.dart' as glyphs;
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/vault_controller.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
-import 'connection_endpoint_fields.dart';
 
 /// 选这台放哪个分组：列出已有的，没有合适的当场新建。
 ///
@@ -19,18 +20,21 @@ class HostGroupField extends ConsumerWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => InkWell(
-        onTap: () => _pick(context, ref),
-        child: InputDecorator(
-          decoration: LInputDecoration(
-            labelText: '分组',
-            suffixIcon: const Icon(Icons.arrow_drop_down),
-          ),
-          child: value.isEmpty
-              ? const LText('不分组')
-              : Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) =>
+      prism.ItemPositionProvider(
+          position: prism.ItemPosition.startAndEnd,
+          child: ShunListRow(
+              title: '分组',
+              trailing: ExcludeSemantics(
+                child: glyphs.GlyphIcon(
+                  glyphs.Glyphs.picker,
+                  color: prism.Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              onTap: () => _pick(context, ref),
+              details: value.isEmpty
+                  ? const LText('不分组')
+                  : Text(value, maxLines: 1, overflow: TextOverflow.ellipsis)));
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -41,11 +45,9 @@ class HostGroupField extends ConsumerWidget {
       if (name.isNotEmpty) counts[name] = (counts[name] ?? 0) + 1;
     }
     final names = counts.keys.toList()..sort();
-    final choice = await showModalBottomSheet<_GroupChoice>(
+    final choice = await showShunSheet<_GroupChoice>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
+
       // R88：分组卡片（和设置页同一套），当前那项打勾、读屏报「已选中」。
       builder: (context) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -80,7 +82,7 @@ class HostGroupField extends ConsumerWidget {
     );
     if (choice == null || !context.mounted) return;
     final name = choice.create
-        ? await showDialog<String>(
+        ? await showShunDialog<String>(
             context: context,
             builder: (_) => const _NewGroupDialog(),
           )
@@ -126,27 +128,27 @@ class _NewGroupDialogState extends State<_NewGroupDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const LText('新建分组'),
-        content: ConnectionFieldTheme(
-            dialog: true,
-            child: TextField(
-              key: const ValueKey('host-group-new-name'),
-              controller: _name,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _create(),
-              decoration: LInputDecoration(labelText: '组名'),
-            )),
+  Widget build(BuildContext context) => ShunAlertDialog(
+        hasFields: true,
+        title: '新建分组',
+        content: ShunTextField(
+          key: const ValueKey('host-group-new-name'),
+          controller: _name,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _create(),
+          label: '组名',
+        ),
         actions: [
-          TextButton(
+          ShunButton(
+            kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context),
-            child: const LText('取消'),
+            label: '取消',
           ),
-          FilledButton(
+          ShunButton(
             key: const ValueKey('host-group-new-save'),
             onPressed: _name.text.trim().isEmpty ? null : _create,
-            child: const LText('创建'),
+            label: '创建',
           ),
         ],
       );

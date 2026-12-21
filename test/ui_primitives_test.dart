@@ -40,13 +40,19 @@ void main() {
                 ShunButton(
                     key: const ValueKey('done'),
                     label: '确定',
-                    kind: ShunButtonKind.text,
                     onPressed: () => Navigator.pop(context, 'ok')),
               ],
             ));
     await tester.pumpAndSettle();
     expect(Navigator.of(tester.element(key('name'))), same(Navigator.of(root)));
     expect(find.byType(prism.AlertActions), findsOneWidget);
+    expect(
+        find.descendant(
+            of: key('done'), matching: find.byType(prism.TextButton)),
+        findsOneWidget);
+    expect(tester.getSize(key('done')).height, 48);
+    expect(tester.getSize(key('done')).width,
+        tester.getSize(find.byType(ShunButton).first).width);
     expect(find.text('必填'), findsOneWidget);
     await tester.enterText(key('name'), 'abc');
     await tester.pumpAndSettle();
@@ -114,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     final page = tester.element(find.text('内容'));
     expect(Navigator.of(page), same(navigator));
-    expect(ModalRoute.of(page), isA<prism.FadePageRoute<void>>());
+    expect(ModalRoute.of(page), isA<prism.CardPageRoute<void>>());
     expect(find.byType(prism.FloatingHeader), findsWidgets);
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();

@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:plugin_api/plugin_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/application/plugin_discovery.dart';
@@ -125,16 +126,16 @@ void main() {
     await open(tester, const VaultScreen());
     await select(tester, 'Telnet');
     await tester.enterText(
-        find.widgetWithText(TextFormField, '主机名 / IP'), 'host.example');
-    final telnetPort = find.widgetWithText(TextFormField, 'Telnet 端口');
-    expect(tester.widget<TextFormField>(telnetPort).controller!.text, '23');
+        find.widgetWithText(ShunTextFormField, '主机名 / IP'), 'host.example');
+    final telnetPort = find.widgetWithText(ShunTextFormField, 'Telnet 端口');
+    expect(tester.widget<ShunTextFormField>(telnetPort).controller!.text, '23');
     await pickType(tester, 'SSH');
     expect(find.text('host.example'), findsOneWidget);
-    final sshPort = find.widgetWithText(TextFormField, 'SSH 端口');
-    expect(tester.widget<TextFormField>(sshPort).controller!.text, '22');
+    final sshPort = find.widgetWithText(ShunTextFormField, 'SSH 端口');
+    expect(tester.widget<ShunTextFormField>(sshPort).controller!.text, '22');
     await tester.enterText(sshPort, '2200');
     await pickType(tester, 'Mosh');
-    expect(tester.widget<TextFormField>(sshPort).controller!.text, '2200');
+    expect(tester.widget<ShunTextFormField>(sshPort).controller!.text, '2200');
   });
 
   testWidgets('换到 Tailscale：没填东西直接去；填过的先问，选继续编辑留在表单', (tester) async {
@@ -142,7 +143,7 @@ void main() {
     await tester.tap(find.byTooltip('添加连接'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.widgetWithText(TextFormField, '主机名 / IP'), 'host.example');
+        find.widgetWithText(ShunTextFormField, '主机名 / IP'), 'host.example');
     await tester.pump();
     await pickType(tester, 'Tailscale');
     expect(find.text('放弃没保存的改动？'), findsOneWidget);
@@ -151,7 +152,8 @@ void main() {
     expect(find.text('host.example'), findsOneWidget);
     expect(find.byType(TailscaleSettingsScreen), findsNothing);
 
-    await tester.enterText(find.widgetWithText(TextFormField, '主机名 / IP'), '');
+    await tester.enterText(
+        find.widgetWithText(ShunTextFormField, '主机名 / IP'), '');
     await tester.pump();
     await pickType(tester, 'Tailscale');
     expect(find.byType(HostEditor), findsNothing);
@@ -181,10 +183,10 @@ void main() {
     await tester.tap(find.byTooltip('添加连接'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.widgetWithText(TextFormField, '主机名 / IP'), 'host.example');
+        find.widgetWithText(ShunTextFormField, '主机名 / IP'), 'host.example');
     await pickType(tester, 'RustDesk');
     expect(find.byType(HostEditor), findsOneWidget);
-    expect(find.widgetWithText(TextFormField, '主机名 / IP'), findsNothing);
+    expect(find.widgetWithText(ShunTextFormField, '主机名 / IP'), findsNothing);
     expect(find.byKey(const ValueKey('test-connection')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('host-editor-save')));
     await tester.pumpAndSettle();
@@ -218,7 +220,7 @@ void main() {
       await open(tester, const VaultScreen());
       await select(tester, type);
       expect(find.byType(HostEditor), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, '用户名'),
+      expect(find.widgetWithText(ShunTextFormField, '用户名'),
           type == 'Telnet' ? findsNothing : findsOneWidget);
       // Mosh 的用法在「连接类型」旁的 ⓘ 里，只有 Mosh 表单写它。
       final advice = find.byKey(const ValueKey('protocol-advice'));
@@ -233,12 +235,12 @@ void main() {
       expect(uu.launched, isEmpty);
       expect(bridge.opened, isEmpty);
       await tester.enterText(
-          find.widgetWithText(TextFormField, '名称'), '$type example');
+          find.widgetWithText(ShunTextFormField, '名称'), '$type example');
       await tester.enterText(
-          find.widgetWithText(TextFormField, '主机名 / IP'), 'host.example');
+          find.widgetWithText(ShunTextFormField, '主机名 / IP'), 'host.example');
       if (type != 'Telnet') {
         await tester.enterText(
-            find.widgetWithText(TextFormField, '用户名'), 'tester');
+            find.widgetWithText(ShunTextFormField, '用户名'), 'tester');
       }
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
@@ -270,8 +272,8 @@ void main() {
           find.byType(
               type == 'RustDesk' ? RustDeskHostScreen : UuRemoteHostScreen),
           findsOneWidget);
-      expect(find.widgetWithText(TextFormField, '主机名 / IP'), findsNothing);
-      expect(find.widgetWithText(TextFormField, '用户名'), findsNothing);
+      expect(find.widgetWithText(ShunTextFormField, '主机名 / IP'), findsNothing);
+      expect(find.widgetWithText(ShunTextFormField, '用户名'), findsNothing);
       expect((await vault.loadVault()).hosts, isEmpty);
       expect(rd.launched, isEmpty);
       expect(uu.launched, isEmpty);
@@ -388,10 +390,10 @@ void main() {
         permissions: {Permission.ownSessionInputOutput}));
     await open(tester, const VaultScreen());
     await select(tester, 'Terminal');
-    expect(find.widgetWithText(TextFormField, '主机名 / IP'), findsNothing);
-    expect(find.widgetWithText(TextFormField, '用户名'), findsNothing);
+    expect(find.widgetWithText(ShunTextFormField, '主机名 / IP'), findsNothing);
+    expect(find.widgetWithText(ShunTextFormField, '用户名'), findsNothing);
     await tester.enterText(
-        find.widgetWithText(TextFormField, '名称'), 'plugin entry');
+        find.widgetWithText(ShunTextFormField, '名称'), 'plugin entry');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     final host = (await vault.loadVault()).hosts.single;

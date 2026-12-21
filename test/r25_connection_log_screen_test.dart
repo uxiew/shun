@@ -11,6 +11,7 @@ import 'package:shun/infrastructure/ssh/ssh_service.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
 import 'package:shun/presentation/screens/app_log_screen.dart';
 
+import 'package:shun/presentation/widgets/connection_event_tile.dart';
 import 'support/prism_test_host.dart';
 
 // R25 / UX10、SEC12、UX02：连接记录页。名字按保险库查、导出先预览且不带名字、清除要确认。
@@ -132,7 +133,7 @@ void main() {
     expect(find.textContaining('LABEL-BETA'), findsNothing, reason: '别的主机的不列');
     final titles = tester
         .widgetList<Text>(find.descendant(
-            of: find.byType(ExpansionTile), matching: find.byType(Text)))
+            of: find.byType(ConnectionEventTile), matching: find.byType(Text)))
         .map((t) => t.data ?? '')
         .where((t) => t.contains(' · '))
         .toList();
@@ -211,7 +212,7 @@ void main() {
     expect(find.textContaining('会删掉 3 条'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.byType(ExpansionTile), findsNWidgets(3));
+    expect(find.byType(ConnectionEventTile), findsNWidgets(3));
 
     await tester.tap(find.byKey(const ValueKey('app-log-clear')));
     await tester.pumpAndSettle();

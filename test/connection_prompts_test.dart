@@ -119,10 +119,12 @@ void main() {
       await launch(tester, (context) async {
         answers = await keyboardInteractivePrompt(context)('', '', prompts);
       });
-      final first = tester.widget<TextField>(
-          find.byKey(const ValueKey('kbd-interactive-answer-0')));
-      final second = tester.widget<TextField>(
-          find.byKey(const ValueKey('kbd-interactive-answer-1')));
+      final first = tester.widget<EditableText>(find.descendant(
+          of: find.byKey(const ValueKey('kbd-interactive-answer-0')),
+          matching: find.byType(EditableText)));
+      final second = tester.widget<EditableText>(find.descendant(
+          of: find.byKey(const ValueKey('kbd-interactive-answer-1')),
+          matching: find.byType(EditableText)));
       expect(first.obscureText, isTrue);
       expect(second.obscureText, isFalse);
       for (final field in [first, second]) {

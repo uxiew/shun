@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
+import 'support/prism_test_host.dart';
 import 'package:shun/application/plugin_discovery.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/vault.dart';
@@ -66,6 +68,8 @@ void main() {
         androidPluginBridgeProvider.overrideWithValue(bridge),
       ],
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Builder(
           builder: (context) => Scaffold(
             body: Column(
@@ -126,14 +130,15 @@ void main() {
     await open(tester);
     await openEditor(tester);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextFormField, '主机名 / IP'), findsNothing);
-    expect(find.widgetWithText(TextFormField, '用户名'), findsNothing);
+    expect(find.widgetWithText(ShunTextFormField, '主机名 / IP'), findsNothing);
+    expect(find.widgetWithText(ShunTextFormField, '用户名'), findsNothing);
     expect(find.byKey(const ValueKey('route-mode')), findsNothing);
     expect(find.byKey(const ValueKey('test-connection')), findsNothing);
     expect(find.byKey(const ValueKey('plugin-network-note')), findsOneWidget);
 
     // 没选插件不让保存。
-    await tester.enterText(find.widgetWithText(TextFormField, '名称'), 'notes');
+    await tester.enterText(
+        find.widgetWithText(ShunTextFormField, '名称'), 'notes');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(result, isNull);

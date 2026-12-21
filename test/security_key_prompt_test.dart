@@ -185,8 +185,10 @@ void main() {
     expect(find.textContaining('还能试 3 次'), findsOneWidget);
     expect(
       tester
-          .widget<TextField>(find.byKey(const ValueKey('security-key-pin')))
-          .controller!
+          .widget<EditableText>(find.descendant(
+              of: find.byKey(const ValueKey('security-key-pin')),
+              matching: find.byType(EditableText)))
+          .controller
           .text,
       isEmpty,
       reason: '错的 PIN 不留在框里',
@@ -395,13 +397,14 @@ void main() {
       final channel = _FakeChannel();
       await open(tester, channel,
           run: (_) => Completer<Object>().future, pinFirst: true);
-      final field = tester
-          .widget<TextField>(find.byKey(const ValueKey('security-key-pin')));
+      final field = tester.widget<EditableText>(find.descendant(
+          of: find.byKey(const ValueKey('security-key-pin')),
+          matching: find.byType(EditableText)));
       expect(field.obscureText, isTrue);
       expect(field.enableSuggestions, isFalse);
       expect(field.autocorrect, isFalse);
       expect(field.enableIMEPersonalizedLearning, isFalse);
-      // 换成 ShunSecretField 会多一个眼睛：PIN 不给切明文。
+      // PIN 不能切成明文，即使用的是共享密码框。
       expect(find.byTooltip('显示密码'), findsNothing);
       expect(find.byType(IconButton), findsNothing);
       await expectButton(tester, 'security-key-pin-submit', '继续');

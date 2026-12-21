@@ -251,19 +251,25 @@ class _CatalogHostSectionsState extends State<CatalogHostSections> {
               key: ValueKey('vault-catalog-device-status-$key')),
         ],
       ),
-      // 只有一项的菜单仍用 Material 的：菜单项要带 key（测试和设备脚本按它点），
-      // Prism 的菜单项是数据类、挂不上 key。归 R96 收口。
-      trailing: PopupMenuButton<bool>(
-        key: ValueKey('vault-catalog-device-menu-$key'),
-        onSelected: (_) => widget.onDeviceHide(cache, record),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            key: ValueKey('vault-catalog-device-hide-$key'),
-            value: true,
-            child: const LText('隐藏'),
-          ),
-        ],
-      ),
+      trailing: ShunBarButton(
+          key: ValueKey('vault-catalog-device-menu-$key'),
+          tooltip: localized('更多操作'),
+          icon: Icons.more_vert,
+          onPressed: () async {
+            final chosen = await showShunSheet<bool>(
+                context: context,
+                builder: (sheet) => Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: ShunSection(children: [
+                      ShunListRow(
+                          key: ValueKey('vault-catalog-device-hide-$key'),
+                          danger: true,
+                          title: '隐藏',
+                          leading: Icon(Icons.visibility_off_outlined),
+                          onTap: () => Navigator.pop(sheet, true))
+                    ])));
+            if (chosen == true && mounted) widget.onDeviceHide(cache, record);
+          }),
     );
   }
 }

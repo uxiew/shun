@@ -256,22 +256,18 @@ class _ConnectionRouteEditorState extends State<ConnectionRouteEditor> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Semantics(
                         container: true,
-                        child: DropdownButtonFormField<String>(
-                          key: ValueKey(
-                              'add-jump-${draft.jumpHostIds.join(',')}'),
-                          isExpanded: true,
-                          decoration: LInputDecoration(labelText: '添加跳板机'),
-                          items: [
-                            for (final h in candidates)
-                              DropdownMenuItem(
-                                  value: h.id,
-                                  child: Text(h.label,
-                                      overflow: TextOverflow.ellipsis))
-                          ],
-                          onChanged: (id) {
-                            if (id != null) _change(() => draft.addJump(id));
-                          },
-                        ))),
+                        child: ShunOptionsRow<String>(
+                            key: ValueKey(
+                                'add-jump-${draft.jumpHostIds.join(',')}'),
+                            title: '添加跳板机',
+                            value: null,
+                            dataLabels: true,
+                            options: [
+                              for (final h in candidates) (h.id, h.label)
+                            ],
+                            onChanged: candidates.isEmpty
+                                ? null
+                                : (id) => _change(() => draft.addJump(id))))),
             ],
           ]),
           // 「代理只用于第一跳」挪进了「连接路径」的 ⓘ；口令明文这句留在页面上：
@@ -288,7 +284,7 @@ class _ConnectionRouteEditorState extends State<ConnectionRouteEditor> {
 
   Widget _jumpNode(RouteLeg leg, int nodeIndex, int index) =>
       _node(leg, nodeIndex, actions: [
-        IconButton(
+        ShunBarButton(
             key: ValueKey('jump-up-$index'),
             tooltip: localized('上移'),
             onPressed: index == 0
@@ -297,8 +293,8 @@ class _ConnectionRouteEditorState extends State<ConnectionRouteEditor> {
                       final id = draft.jumpHostIds.removeAt(index);
                       draft.jumpHostIds.insert(index - 1, id);
                     }),
-            icon: const Icon(Icons.arrow_upward)),
-        IconButton(
+            icon: Icons.arrow_upward),
+        ShunBarButton(
             key: ValueKey('jump-down-$index'),
             tooltip: localized('下移'),
             onPressed: index == draft.jumpHostIds.length - 1
@@ -307,11 +303,11 @@ class _ConnectionRouteEditorState extends State<ConnectionRouteEditor> {
                       final id = draft.jumpHostIds.removeAt(index);
                       draft.jumpHostIds.insert(index + 1, id);
                     }),
-            icon: const Icon(Icons.arrow_downward)),
-        IconButton(
+            icon: Icons.arrow_downward),
+        ShunBarButton(
             key: ValueKey('jump-remove-$index'),
             tooltip: localized('移除跳板机'),
             onPressed: () => _change(() => draft.jumpHostIds.removeAt(index)),
-            icon: const Icon(Icons.remove_circle_outline)),
+            icon: Icons.remove_circle_outline),
       ]);
 }

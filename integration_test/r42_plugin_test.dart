@@ -22,6 +22,7 @@ import 'dart:convert';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shun/application/connection_switch.dart';
@@ -147,7 +148,7 @@ void main() {
         }
         final accept = find.text('接受并记住');
         if (accept.evaluate().isNotEmpty) {
-          final dialog = texts(find.byType(AlertDialog));
+          final dialog = texts(find.byType(ShunAlertDialog));
           hostKeyPrompts++;
           report('hostKey.prompt.$hostKeyPrompts', dialog);
           expect(

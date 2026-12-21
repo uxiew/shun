@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shun/application/connection_events.dart';
 import 'package:shun/application/session_controller.dart';
@@ -130,9 +131,10 @@ void main() {
     await tester.tap(find.byTooltip('添加连接').first);
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.widgetWithText(TextFormField, '主机名 / IP'), 'server.example');
+        find.widgetWithText(ShunTextFormField, '主机名 / IP'), 'server.example');
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, '用户名'), 'deploy');
+    await tester.enterText(
+        find.widgetWithText(ShunTextFormField, '用户名'), 'deploy');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('host-editor-save-connect')));
     await tester.pumpAndSettle();

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shun/presentation/ui/components.dart';
+import 'support/prism_test_host.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/domain/models/vault.dart';
 import 'package:shun/infrastructure/storage/vault_repository.dart';
@@ -64,6 +66,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -91,7 +95,10 @@ void main() {
   }
 
   Future<void> fill(WidgetTester tester, String label, String value) async {
-    await tester.enterText(find.widgetWithText(TextFormField, label), value);
+    await tester.enterText(
+        find.widgetWithText(
+            label == '密码（可选）' ? ShunSecretField : ShunTextFormField, label),
+        value);
     await tester.pump();
   }
 
@@ -126,7 +133,7 @@ void main() {
     });
     await open(tester, host: opaque, verify: true);
     expect(find.text('不支持的连接类型'), findsOneWidget);
-    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byType(ShunTextFormField), findsNothing);
     expect(find.text('保存'), findsNothing);
     expect(find.text('测试连接'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -147,10 +154,14 @@ void main() {
     });
     await tester.pumpWidget(ProviderScope(
         child: MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
             home: Scaffold(
-      body:
-          Column(children: [HostAddressLine(host), HostSystemIcon(host: host)]),
-    ))));
+              body: Column(children: [
+                HostAddressLine(host),
+                HostSystemIcon(host: host)
+              ]),
+            ))));
     expect(find.text('不支持的连接类型'), findsOneWidget);
     expect(find.byIcon(Icons.help_outline), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -163,8 +174,8 @@ void main() {
     await tester.pumpAndSettle();
     await fill(tester, '名称', 'Telnet device');
     await fill(tester, '主机名 / IP', 'telnet.example');
-    expect(find.widgetWithText(TextFormField, '用户名'), findsNothing);
-    expect(find.widgetWithText(TextFormField, '密码（可选）'), findsNothing);
+    expect(find.widgetWithText(ShunTextFormField, '用户名'), findsNothing);
+    expect(find.widgetWithText(ShunSecretField, '密码（可选）'), findsNothing);
     await fill(tester, 'Telnet 端口', '0');
     await save(tester);
     expect(result, isNull);
@@ -190,9 +201,9 @@ void main() {
   testWidgets('经代理：SSH 端口和代理端口分开填、分开显示；保存各归各', (tester) async {
     await open(tester);
     await fillTarget(tester);
-    expect(find.widgetWithText(TextFormField, 'SSH 端口'), findsOneWidget);
+    expect(find.widgetWithText(ShunTextFormField, 'SSH 端口'), findsOneWidget);
     await createRouteProxy(tester);
-    expect(find.widgetWithText(TextFormField, '代理端口'),
+    expect(find.widgetWithText(ShunTextFormField, '代理端口'),
         findsNothing); // separate form
     expect(preview(tester), contains('2. SOCKS5 代理'));
     expect(preview(tester), contains('127.0.0.1:1080（代理之后怎么走由代理决定，App 看不到）'));
@@ -301,7 +312,7 @@ void main() {
     expect(find.byKey(const ValueKey('host-type-Mosh')), findsOneWidget);
     expect(find.byKey(const ValueKey('telnet-direct-only')), findsOneWidget,
         reason: '这台配了代理、保存时会被去掉：不能收在高级里');
-    expect(find.widgetWithText(TextFormField, 'Telnet 端口'), findsOneWidget);
+    expect(find.widgetWithText(ShunTextFormField, 'Telnet 端口'), findsOneWidget);
     await save(tester);
     expect(result!.data.containsKey('proxyConfig'), isFalse);
   });
@@ -375,7 +386,8 @@ void main() {
       await openAdvanced(tester);
       expect(
           tester
-              .widget<TextFormField>(find.byKey(const ValueKey('mosh-ports')))
+              .widget<ShunTextFormField>(
+                  find.byKey(const ValueKey('mosh-ports')))
               .controller!
               .text,
           '60001');

@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/prism_test_host.dart';
 import 'package:shun/domain/connection_route.dart';
 import 'package:shun/domain/models/host.dart';
 import 'package:shun/infrastructure/ssh/ssh_service.dart';
@@ -571,7 +572,7 @@ void main() {
     });
 
     Future<void> pumpEditor(WidgetTester tester, HostProfile host) async {
-      tester.view.physicalSize = const Size(800, 20000);
+      tester.view.physicalSize = const Size(800, 6400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -579,7 +580,10 @@ void main() {
       final repository = await VaultRepository.open();
       await tester.pumpWidget(ProviderScope(
         overrides: [vaultRepositoryProvider.overrideWithValue(repository)],
-        child: MaterialApp(home: HostEditor(host: host)),
+        child: MaterialApp(
+            localizationsDelegates: prismTestDelegates,
+            builder: prismTestBuilder,
+            home: HostEditor(host: host)),
       ));
       await tester.pump();
     }

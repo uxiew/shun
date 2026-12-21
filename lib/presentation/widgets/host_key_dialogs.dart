@@ -12,12 +12,11 @@ Future<bool> confirmNewHostKey(
   required String algorithm,
   required String fingerprint,
 }) async =>
-    await showDialog<bool>(
+    await showShunDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.verified_user_outlined),
-        title: const LText('确认服务器指纹'),
+      builder: (context) => ShunAlertDialog(
+        title: '确认服务器指纹',
         content: _FingerprintContent(
           details: '$hostname:$port\n$algorithm\n$fingerprint',
           notice: '首次连接前请与管理员核对。',
@@ -51,15 +50,11 @@ Future<bool> showChangedHostKey(
   required String fingerprint,
   required String oldFingerprint,
 }) async =>
-    await showDialog<bool>(
+    await showShunDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        icon: Icon(
-          Icons.gpp_bad_outlined,
-          color: Theme.of(context).colorScheme.error,
-        ),
-        title: const LText('服务器指纹已变化，已阻止连接'),
+      builder: (context) => ShunAlertDialog(
+        title: '服务器指纹已变化，已阻止连接',
         content: _FingerprintContent(
           details: '$hostname:$port\n$algorithm\n'
               '现在：$fingerprint\n以前：$oldFingerprint',
@@ -69,6 +64,7 @@ Future<bool> showChangedHostKey(
         actions: [
           ShunButton(
             key: const ValueKey('delete-old-host-key'),
+            danger: true,
             kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, true),
             label: '删除旧指纹',
