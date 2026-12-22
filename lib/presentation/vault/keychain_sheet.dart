@@ -7,7 +7,7 @@ import '../../application/vault/vault_controller.dart';
 import '../../domain/connection/connection_route.dart' show proxyIdentityKey;
 import '../../domain/vault/credential_identity.dart';
 import '../../domain/models/host.dart';
-import '../../domain/vault/security_key.dart';
+import '../../infrastructure/ssh/ssh_identity.dart';
 import '../ui/components.dart';
 import 'credential_field.dart';
 import 'identity_editor.dart';
@@ -46,6 +46,9 @@ class KeychainSheet extends ConsumerWidget {
                   prism.PopupMenuItem(
                       label: localized('新建凭据'),
                       onPressed: () => editAndSaveIdentity(context, ref)),
+                  prism.PopupMenuItem(
+                      label: localized('生成 Ed25519 密钥'),
+                      onPressed: () => generateSshKey(context, ref)),
                   prism.PopupMenuItem(
                       label: localized('导入 SSH 私钥'),
                       onPressed: () => importSshKey(context, ref)),
@@ -126,8 +129,7 @@ class KeychainSheet extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        if (SecurityKeyStub.publicKeyLineOf(key.privateKey)
-                            case final line?)
+                        if (publicKeyLineOfSshKey(key) case final line?)
                           ShunBarButton(
                             key: ValueKey('keychain-public-key-${key.id}'),
                             tooltip: localized('公钥'),
@@ -143,6 +145,13 @@ class KeychainSheet extends ConsumerWidget {
                         ),
                       ],
                     ),
+                  ),
+                if (keys.isEmpty)
+                  ShunListRow(
+                    key: const ValueKey('keychain-generate'),
+                    onTap: () => generateSshKey(context, ref),
+                    leading: const Icon(Icons.auto_awesome_outlined),
+                    title: '生成 Ed25519 密钥',
                   ),
                 if (keys.isEmpty)
                   ShunListRow(

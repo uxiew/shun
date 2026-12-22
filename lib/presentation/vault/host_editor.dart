@@ -49,6 +49,7 @@ class HostEditor extends ConsumerStatefulWidget {
   const HostEditor({
     super.key,
     this.host,
+    this.template,
     this.initialProtocol = HostProtocol.ssh,
     this.initialPluginId,
     this.onOtherType,
@@ -59,6 +60,9 @@ class HostEditor extends ConsumerStatefulWidget {
   });
 
   final HostProfile? host;
+
+  /// 复制已有连接配置新建主机时的预填模板（不算编辑已有主机，保存时生成新 ID）。
+  final HostProfile? template;
   final HostProtocol initialProtocol;
   final String? initialPluginId;
 
@@ -147,8 +151,8 @@ class _HostEditorState extends ConsumerState<HostEditor> {
   @override
   void initState() {
     super.initState();
-    final host = widget.host;
-    _unsupported = host?.protocol == HostProtocol.unknown;
+    final host = widget.host ?? widget.template;
+    _unsupported = widget.host?.protocol == HostProtocol.unknown;
     if (_unsupported) return;
     route = ConnectionRouteDraft.forHost(host);
     label = TextEditingController(text: host?.label);
@@ -1401,12 +1405,18 @@ class _HostEditorState extends ConsumerState<HostEditor> {
   /// 按表单当前内容拼出一份主机配置（还没保存）。保存、路线预览、测试连接都用它，三处看到的是同一份。
   HostProfile _draft() {
     final base = widget.host ??
-        HostProfile.create(
-          id: _newId,
-          label: _labelOrAddress,
-          hostname: hostname.text.trim(),
-          username: username.text.trim(),
-        );
+        (widget.template != null
+            ? HostProfile({
+                ...widget.template!.data,
+                'id': _newId,
+                'createdAt': DateTime.now().toIso8601String(),
+              })
+            : HostProfile.create(
+                id: _newId,
+                label: _labelOrAddress,
+                hostname: hostname.text.trim(),
+                username: username.text.trim(),
+              ));
     final data = Map<String, dynamic>.from(base.data)
       ..['label'] = _labelOrAddress
       ..['hostname'] = hostname.text.trim()

@@ -106,7 +106,11 @@ ThemeData _build(prism.ThemeData prismTheme, {required bool reduceMotion}) {
     ),
     chipTheme: const ChipThemeData(shape: prism.AppShape.sm),
     snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: prism.AppShape.lg,
+      elevation: 3,
       backgroundColor: colors.inverseSurface,
+      actionTextColor: colors.inversePrimary,
       contentTextStyle: text.bodyMedium!.copyWith(
         color: colors.onInverseSurface,
       ),

@@ -95,6 +95,7 @@ class _VaultHostTreeState extends State<VaultHostTree> {
                     VaultHostTile(
                       host: host,
                       count: widget.counts[host.id],
+                      showGroup: false,
                       onConnect: () => widget.onConnect(host),
                       onMenu: () => widget.onMenu(host),
                       catalogOs: widget.catalogOsOf?.call(host),
@@ -218,23 +219,44 @@ class VaultHostTile extends StatelessWidget {
     required this.onMenu,
     this.catalogOs,
     this.count,
+    this.showGroup = true,
   });
   final HostProfile host;
   final VoidCallback onConnect;
   final VoidCallback onMenu;
   final String? catalogOs;
   final int? count;
+  final bool showGroup;
+
   @override
-  Widget build(BuildContext context) => ShunListRow(
-        title: host.label,
-        leading: HostLeadingIcon(host: host, size: 40, catalogOs: catalogOs),
-        describeLeading: true,
-        details: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+  Widget build(BuildContext context) {
+    final colors = prism.Theme.of(context).colorScheme;
+    final hasGroup = showGroup && host.group?.isNotEmpty == true;
+    return ShunListRow(
+      title: host.label,
+      leading: HostLeadingIcon(host: host, size: 40, catalogOs: catalogOs),
+      describeLeading: true,
+      details: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (host.pinned)
+            ExcludeSemantics(
+              child: glyphs.GlyphIcon(
+                glyphs.Glyphs.pin,
+                size: 13,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
           if (count != null) HostSessionMark(count!),
           HostAddressLine(host),
-        ]),
-        trailing: vaultHostMenuButton(host, onMenu, Icons.more_vert),
-        onTap: onConnect,
-        onLongPress: onMenu,
-      );
+          if (hasGroup) ShunPill(host.group!),
+        ],
+      ),
+      trailing: vaultHostMenuButton(host, onMenu, Icons.more_vert),
+      onTap: onConnect,
+      onLongPress: onMenu,
+    );
+  }
 }

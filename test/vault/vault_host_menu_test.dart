@@ -397,4 +397,47 @@ void main() {
     expect(find.byKey(const ValueKey('vault-host-menu-web')), findsOneWidget);
     expect(container.read(sessionControllerProvider).sessions, isEmpty);
   });
+
+  testWidgets('列表视图显示分组胶囊，主机菜单顶栏支持一键置顶与复制连接配置', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await open(tester, [
+      host('web', 'ssh', {'group': '核心生产', 'port': 2222}),
+      host('db', 'ssh'),
+    ]);
+    expect(find.text('核心生产'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('vault-host-menu-db')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('host-quick-pin')));
+    await tester.pumpAndSettle();
+    expect(
+      container
+          .read(vaultControllerProvider)
+          .data!
+          .hosts
+          .firstWhere((h) => h.id == 'db')
+          .pinned,
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('vault-host-menu-web')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('host-quick-duplicate')));
+    await tester.pumpAndSettle();
+    expect(find.text('新建连接'), findsOneWidget);
+    expect(find.text('web 副本'), findsOneWidget);
+    expect(find.text('2222'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('host-editor-save')));
+    await tester.pumpAndSettle();
+
+    final hosts = container.read(vaultControllerProvider).data!.hosts;
+    expect(hosts, hasLength(3));
+    final copy = hosts.singleWhere((h) => h.label == 'web 副本');
+    expect(copy.id, isNot('web'));
+    expect(copy.port, 2222);
+    expect(copy.group, '核心生产');
+    expect(copy.pinned, isFalse);
+  });
 }

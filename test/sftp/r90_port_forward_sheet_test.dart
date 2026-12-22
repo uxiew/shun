@@ -404,4 +404,32 @@ void main() {
     expect(key('port-forward-stopped-lost'), findsNothing);
     expect(find.bySemanticsLabel('已停止'), findsNothing);
   });
+
+  testWidgets('运行中转发可一键复制本地地址，已停止转发在已连接目标上可显式重开', (tester) async {
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    final rig = await _open(tester);
+    rig.forwards.seedRows();
+    await tester.pumpAndSettle();
+
+    await tester.tap(key('port-forward-copy-live'));
+    await tester.pumpAndSettle();
+    expect(copied, '127.0.0.1:1080');
+
+    expect(key('port-forward-restart-lost'), findsOneWidget);
+    await tester.tap(key('port-forward-restart-lost'));
+    await tester.pumpAndSettle();
+    expect(rig.forwards.starts, [(rig.tab, 9000, 'db', 5432)]);
+    expect(key('port-forward-stopped-lost'), findsNothing);
+  });
 }

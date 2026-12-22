@@ -145,13 +145,11 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
     });
     try {
       final type = sshKeyTypeOf(privateKey);
-      final publicKey = SecurityKeyStub.publicKeyLineOf(privateKey);
-      final key = SshKeyProfile({
+      final draft = SshKeyProfile({
         'id': const Uuid().v4(),
         'label': label.text.trim(),
         if (type != null) 'type': type,
         'privateKey': privateKey,
-        if (publicKey != null) 'publicKey': publicKey,
         'passphrase': passphrase.text,
         'savePassphrase': true,
         'source': 'imported',
@@ -160,7 +158,7 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
       });
       // 原来的文件入口也用于硬件安全密钥的存根；它不含可供自签的私钥。
       final issue =
-          widget.file == null ? await compute(_validatePastedKey, key) : null;
+          widget.file == null ? await compute(_validatePastedKey, draft) : null;
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (issue != null) {
         setState(() {
@@ -169,6 +167,11 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
         });
         return;
       }
+      final publicKey = SecurityKeyStub.publicKeyLineOf(privateKey) ??
+          publicKeyLineOfSshKey(draft);
+      final key = publicKey == null
+          ? draft
+          : SshKeyProfile({...draft.data, 'publicKey': publicKey});
       Navigator.pop(context, key);
     } on Object {
       if (mounted) {
@@ -247,4 +250,204 @@ class _KeyImportDialogState extends State<_KeyImportDialog> {
               label: '导入'),
         ],
       ));
+}
+
+/// 在手机上直接生成 Ed25519 SSH 密钥对，存进安全存储后立即弹出公钥供一键复制。
+Future<SshKeyProfile?> generateSshKey(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final key = await showShunDialog<SshKeyProfile>(
+    context: context,
+    builder: (_) => const _KeyGenerateDialog(),
+  );
+  if (key == null || !context.mounted) return null;
+  try {
+    await ref.read(vaultControllerProvider.notifier).addSshKey(key);
+  } on Object {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: LText('私钥保存失败，请重试')));
+    }
+    return null;
+  }
+  final line = publicKeyLineOfSshKey(key);
+  if (line != null && context.mounted) {
+    await _showGeneratedPublicKey(context, line);
+  }
+  return key;
+}
+
+Future<void> _showGeneratedPublicKey(BuildContext context, String line) =>
+    showShunDialog<void>(
+      context: context,
+      builder: (context) => ShunAlertDialog(
+        title: '公钥',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const LText('把这一行加到服务器的 ~/.ssh/authorized_keys'),
+            const SizedBox(height: 8),
+            ShunSectionItem(
+              child: SelectableText(
+                line,
+                key: const ValueKey('security-key-public-key'),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(fontFamily: 'monospace'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          ShunButton(
+            key: const ValueKey('security-key-close-public-key'),
+            kind: ShunButtonKind.text,
+            onPressed: () => Navigator.pop(context),
+            label: '关闭',
+          ),
+          ShunButton(
+            key: const ValueKey('security-key-copy-public-key'),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: line));
+              if (context.mounted) Navigator.pop(context);
+            },
+            label: '复制',
+          ),
+        ],
+      ),
+    );
+
+class _KeyGenerateDialog extends StatefulWidget {
+  const _KeyGenerateDialog();
+
+  @override
+  State<_KeyGenerateDialog> createState() => _KeyGenerateDialogState();
+}
+
+class _KeyGenerateDialogState extends State<_KeyGenerateDialog> {
+  final label = TextEditingController();
+  final passphrase = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    label.dispose();
+    passphrase.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    if (busy) return;
+    final cleanLabel = label.text.trim();
+    if (cleanLabel.isEmpty) {
+      setState(() => error = '请填写名称');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final secret = passphrase.text;
+      final material = await createEd25519KeyMaterial(comment: cleanLabel);
+      final args = (
+        publicKey: material.publicKey,
+        privateKey: material.privateKey,
+        comment: material.cleanComment,
+        passphrase: secret.isEmpty ? null : secret,
+        rounds: 24,
+      );
+      final privateKey = secret.isEmpty
+          ? encodeEd25519OpenSshPem(args)
+          : await compute(encodeEd25519OpenSshPem, args);
+      final key = SshKeyProfile({
+        'id': const Uuid().v4(),
+        'label': cleanLabel,
+        'type': 'ED25519',
+        'privateKey': privateKey,
+        'publicKey': material.publicKeyLine,
+        'passphrase': secret,
+        'savePassphrase': true,
+        'source': 'generated',
+        'category': 'key',
+        'created': DateTime.now().millisecondsSinceEpoch,
+      });
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.pop(context, key);
+    } on SshIdentityException catch (failure) {
+      if (mounted) {
+        setState(() {
+          error = failure.message;
+          busy = false;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          error = '密钥自检未通过，请重试';
+          busy = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SecretContent(
+        child: ShunAlertDialog(
+          hasFields: true,
+          title: '生成 Ed25519 密钥',
+          content: NoIntrinsics(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ShunTextField(
+                  key: const ValueKey('ssh-key-generate-label'),
+                  enabled: !busy,
+                  controller: label,
+                  label: '名称',
+                  hintText: '例如手机密钥',
+                ),
+                const FormGap(),
+                ShunSecretField(
+                  key: const ValueKey('ssh-key-generate-passphrase'),
+                  enabled: !busy,
+                  controller: passphrase,
+                  label: '口令（可选）',
+                ),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: LText(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            ShunButton(
+              key: const ValueKey('ssh-key-generate-cancel'),
+              kind: ShunButtonKind.text,
+              onPressed: busy ? null : () => Navigator.pop(context),
+              label: '取消',
+            ),
+            ShunButton(
+              key: const ValueKey('ssh-key-generate-confirm'),
+              busy: busy,
+              onPressed: _confirm,
+              label: '生成',
+            ),
+          ],
+        ),
+      );
 }

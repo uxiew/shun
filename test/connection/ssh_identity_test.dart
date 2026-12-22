@@ -188,4 +188,66 @@ void main() {
       expect(answer(const [], used: true), isEmpty);
     });
   });
+
+  group('本机生成 Ed25519 密钥与公钥导出', () {
+    test('无口令和带口令都能本机生成，通过自签自验并能导出 OpenSSH 公钥行', () async {
+      final plain = await generateEd25519SshKey(comment: 'phone-plain');
+      expect(plain.publicKeyLine, startsWith('ssh-ed25519 '));
+      expect(plain.publicKeyLine, endsWith(' phone-plain'));
+      final plainProfile = SshKeyProfile({
+        'id': 'g1',
+        'label': 'phone-plain',
+        'privateKey': plain.privateKeyPem,
+      });
+      final plainPairs = parseSshKeyPairs(plainProfile);
+      expect(plainPairs.single, isA<OpenSSHEd25519KeyPair>());
+      expect(keyPairSelfCheck(plainPairs.single), isTrue);
+      expect(publicKeyLineOfSshKey(plainProfile), plain.publicKeyLine);
+
+      final encrypted = await generateEd25519SshKey(
+        comment: 'phone-enc',
+        passphrase: 'secret-passphrase',
+        rounds: 4,
+      );
+      expect(SSHKeyPair.isEncryptedPem(encrypted.privateKeyPem), isTrue);
+      // 即使没填口令也能直接从 openssh-key-v1 外层读出公钥行，方便复制 authorized_keys。
+      final lockedProfile = SshKeyProfile({
+        'id': 'g2',
+        'label': 'phone-enc',
+        'privateKey': encrypted.privateKeyPem,
+      });
+      expect(publicKeyLineOfSshKey(lockedProfile), encrypted.publicKeyLine);
+      expect(
+        () => parseSshKeyPairs(lockedProfile),
+        throwsA(isA<SshIdentityException>()),
+      );
+      final unlockedPairs = parseSshKeyPairs(SshKeyProfile({
+        ...lockedProfile.data,
+        'passphrase': 'secret-passphrase',
+      }));
+      expect(keyPairSelfCheck(unlockedPairs.single), isTrue);
+    });
+
+    test('外部 ssh-keygen 生成的普通与加密私钥都能导出与 .pub 一致的公钥', () {
+      for (final name in ['ed25519', 'ed25519_enc', 'ecdsa']) {
+        final expected =
+            File('${dir.path}/$name.pub').readAsStringSync().trim();
+        final line = publicKeyLineOfSshKey(SshKeyProfile({
+          'id': name,
+          'label': '',
+          'privateKey': keys[name]!,
+        }));
+        expect(line, expected, reason: name);
+      }
+      final rsaPub =
+          File('${dir.path}/rsa_pem_enc.pub').readAsStringSync().trim();
+      final rsaLine = publicKeyLineOfSshKey(SshKeyProfile({
+        'id': 'rsa',
+        'label': '',
+        'privateKey': keys['rsa_pem_enc']!,
+        'passphrase': 'right-pass',
+      }));
+      expect(rsaLine, rsaPub);
+    }, skip: hasKeygen ? false : '没有 ssh-keygen');
+  });
 }

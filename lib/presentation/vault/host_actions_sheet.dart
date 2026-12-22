@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../application/connection/connection_switch.dart';
 import '../../application/vault/host_actions.dart';
+import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
 import 'host_address_line.dart';
 import 'host_type_icon.dart';
@@ -9,15 +10,25 @@ import 'host_type_icon.dart';
 /// 主机列表里点 ⋮ 弹出来的菜单（R43）。列哪些项由 [HostMenu] 定，这里只管长什么样；
 /// 点了哪一项就把它返回给调用方，由调用方去做。
 class HostActionsSheet extends StatelessWidget {
-  const HostActionsSheet({super.key, required this.menu, this.catalogOs});
+  const HostActionsSheet({
+    super.key,
+    required this.menu,
+    this.catalogOs,
+    this.onTogglePin,
+    this.onDuplicate,
+  });
 
   final HostMenu menu;
 
   /// 见 [HostSystemIcon.catalogOs]。
   final String? catalogOs;
 
+  /// 顶栏快捷动作：一键置顶/取消置顶、复制当前主机配置新建连接。
+  final VoidCallback? onTogglePin;
+  final VoidCallback? onDuplicate;
+
   /// R87：菜单项换成 Prism 分组卡片（和设置页一样），每项一个按钮节点；
-  /// 顶上是这台主机（不能点），系统和协议角标照样念出来。
+  /// 顶上是这台主机（不能点），系统和协议角标照样念出来，行尾可跟置顶与复制配置快捷按钮。
   @override
   Widget build(BuildContext context) {
     final host = menu.host;
@@ -30,18 +41,46 @@ class HostActionsSheet extends StatelessWidget {
           children: [
             ShunSection(children: [
               ShunSectionItem(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    10,
+                    onTogglePin != null || onDuplicate != null ? 4 : 16,
+                    10,
+                  ),
                   child: Row(children: [
-                HostLeadingIcon(host: host, size: 40, catalogOs: catalogOs),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(host.label),
-                      HostAddressLine(host,
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ])),
-              ]))
+                    HostLeadingIcon(host: host, size: 40, catalogOs: catalogOs),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(host.label),
+                          HostAddressLine(host,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ])),
+                    if (onTogglePin != null)
+                      ShunBarButton(
+                        key: const ValueKey('host-quick-pin'),
+                        tooltip: localized(host.pinned ? '取消置顶' : '置顶显示'),
+                        icon: host.pinned
+                            ? Icons.push_pin
+                            : Icons.push_pin_outlined,
+                        onPressed: () {
+                          onTogglePin!();
+                          Navigator.pop(context);
+                        },
+                      ),
+                    if (onDuplicate != null)
+                      ShunBarButton(
+                        key: const ValueKey('host-quick-duplicate'),
+                        tooltip: localized('复制连接配置'),
+                        icon: Icons.copy_all_outlined,
+                        onPressed: () {
+                          onDuplicate!();
+                          Navigator.pop(context);
+                        },
+                      ),
+                  ]))
             ]),
             ShunSection(
               children: [

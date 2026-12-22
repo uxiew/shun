@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart' show Ed25519;
 import 'package:dartssh2/dartssh2.dart';
 // 自签自验要用各类型公钥的 verify，dartssh2 没有公开导出这几个类。
 // 这些是 dartssh2 的内部路径，升级时按 plan/v3/docs/12 重跑 test/ssh_identity_test.dart。
@@ -10,6 +11,8 @@ import 'package:dartssh2/src/hostkey/hostkey_ecdsa.dart';
 import 'package:dartssh2/src/hostkey/hostkey_ed25519.dart';
 // ignore: implementation_imports
 import 'package:dartssh2/src/hostkey/hostkey_rsa.dart';
+// ignore: implementation_imports
+import 'package:dartssh2/src/ssh_message.dart';
 // 解带口令的安全密钥文件要用：dartssh2 的解密和解析绑在一起，解完遇到 sk 类型就抛错。
 // ignore: implementation_imports
 import 'package:dartssh2/src/utils/bcrypt.dart';
@@ -189,6 +192,118 @@ bool keyPairSelfCheck(SSHKeyPair pair) {
   } on Object {
     return false;
   }
+}
+
+/// 供 `compute` 调用的同步编码入口：把 32 字节公钥和 64 字节私钥编码为 OpenSSH 私钥 PEM。
+String encodeEd25519OpenSshPem(
+  ({
+    Uint8List publicKey,
+    Uint8List privateKey,
+    String comment,
+    String? passphrase,
+    int rounds,
+  }) args,
+) {
+  final pair =
+      OpenSSHEd25519KeyPair(args.publicKey, args.privateKey, args.comment);
+  if (!keyPairSelfCheck(pair)) {
+    throw const SshIdentityException('密钥自检未通过，请重试');
+  }
+  return pair.toPem(passphrase: args.passphrase, rounds: args.rounds);
+}
+
+/// 在手机本地生成一把标准 OpenSSH 格式的 Ed25519 密钥材料与可直接贴进服务器 `~/.ssh/authorized_keys` 的公钥行。
+Future<
+    ({
+      Uint8List publicKey,
+      Uint8List privateKey,
+      String cleanComment,
+      String publicKeyLine,
+    })> createEd25519KeyMaterial({required String comment}) async {
+  final keyPair = await Ed25519().newKeyPair();
+  final extracted = await keyPair.extract();
+  final seed = Uint8List.fromList(extracted.bytes);
+  final pub = Uint8List.fromList(extracted.publicKey.bytes);
+  final expanded = Uint8List(64)
+    ..setRange(0, 32, seed)
+    ..setRange(32, 64, pub);
+  final cleanComment = comment.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+  final pair = OpenSSHEd25519KeyPair(pub, expanded, cleanComment);
+  if (!keyPairSelfCheck(pair)) {
+    throw const SshIdentityException('密钥自检未通过，请重试');
+  }
+  return (
+    publicKey: pub,
+    privateKey: expanded,
+    cleanComment: cleanComment,
+    publicKeyLine:
+        _formatOpenSshPublicKeyLine(pair.toPublicKey().encode(), cleanComment),
+  );
+}
+
+/// 一步生成 Ed25519 OpenSSH 私钥 PEM 与公钥行。
+Future<({String privateKeyPem, String publicKeyLine})> generateEd25519SshKey({
+  required String comment,
+  String? passphrase,
+  int rounds = OpenSSHKeyPairs.defaultBcryptRounds,
+}) async {
+  final material = await createEd25519KeyMaterial(comment: comment);
+  final pem = encodeEd25519OpenSshPem((
+    publicKey: material.publicKey,
+    privateKey: material.privateKey,
+    comment: material.cleanComment,
+    passphrase: passphrase,
+    rounds: rounds,
+  ));
+  return (privateKeyPem: pem, publicKeyLine: material.publicKeyLine);
+}
+
+/// 提取任意已保存 SSH 密钥（安全密钥、本机生成或外部导入的 OpenSSH / PEM 私钥）的 `authorized_keys` 公钥行。
+///
+/// OpenSSH `openssh-key-v1` 容器把公钥明文存在外层，即使私钥带口令且尚未解密，也能安全导出公钥行；
+/// 内容为空或不是有效密钥时返回 null。
+String? publicKeyLineOfSshKey(SshKeyProfile key) {
+  if (SecurityKeyStub.publicKeyLineOf(key.privateKey) case final skLine?) {
+    return skLine;
+  }
+  final stored = key.data['publicKey']?.toString().trim();
+  if (stored != null && stored.isNotEmpty) return stored;
+  if (key.privateKey.trim().isEmpty) return null;
+  try {
+    final pem = SSHPem.decode(key.privateKey);
+    if (pem.type == 'OPENSSH PRIVATE KEY') {
+      final container = OpenSSHKeyPairs.decode(pem.content);
+      if (container.publicKeys.isEmpty) return null;
+      String? comment;
+      if (!container.isEncrypted) {
+        try {
+          comment = container.getPrivateKeys().firstOrNull?.comment;
+        } on Object {
+          comment = null;
+        }
+      }
+      final label = (comment != null && comment.trim().isNotEmpty)
+          ? comment
+          : key.label.trim();
+      return _formatOpenSshPublicKeyLine(container.publicKeys.first, label);
+    }
+    final first = parseSshKeyPairs(key).firstOrNull;
+    if (first == null) return null;
+    return _formatOpenSshPublicKeyLine(
+      first.toPublicKey().encode(),
+      key.label.trim(),
+    );
+  } on Object {
+    return null;
+  }
+}
+
+String _formatOpenSshPublicKeyLine(Uint8List blob, [String? comment]) {
+  final type = SSHMessageReader(blob).readUtf8();
+  if (type.isEmpty) throw const FormatException('empty ssh key type');
+  final encoded = base64.encode(blob);
+  final tail = comment?.replaceAll(RegExp(r'[\r\n]+'), ' ').trim() ?? '';
+  return tail.isEmpty ? '$type $encoded' : '$type $encoded $tail';
 }
 
 final _passwordPrompt = RegExp(r'password|密码', caseSensitive: false);

@@ -18,17 +18,39 @@ import '../ui/components.dart';
 import '../ui/empty_state.dart';
 import '../ui/form_gap.dart';
 
-class SnippetsScreen extends ConsumerWidget {
+class SnippetsScreen extends ConsumerStatefulWidget {
   const SnippetsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SnippetsScreen> createState() => _SnippetsScreenState();
+}
+
+class _SnippetsScreenState extends ConsumerState<SnippetsScreen> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final vault = ref.watch(vaultControllerProvider).data;
     final state = ref.watch(sessionControllerProvider);
     final live = state.sessions.where((s) => s.connected).toList();
     final target =
         state.active?.connected == true ? state.active : live.firstOrNull;
     final snippets = vault?.snippets ?? const <CommandSnippet>[];
+    final query = _search.text.trim().toLowerCase();
+    final visible = query.isEmpty
+        ? snippets
+        : snippets
+            .where((snippet) =>
+                snippet.label.toLowerCase().contains(query) ||
+                snippet.command.toLowerCase().contains(query))
+            .toList();
+    final showSearch = snippets.length >= 4 || _search.text.isNotEmpty;
     return SafeArea(
       child: Scaffold(
         appBar: PreferredSize(
@@ -53,22 +75,41 @@ class SnippetsScreen extends ConsumerWidget {
                       .colorOf(prism.Theme.of(context).colorScheme),
                   child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: ShunSection(children: [
-                        if (target == null)
-                          const ShunSectionItem(
-                              child: LText('当前无活动终端，点片段只复制命令'))
-                        else if (live.length == 1)
-                          ShunSectionItem(
-                              child: LText('发送到：${target.host.label}'))
-                        else
-                          ShunListRow(
-                              key: const ValueKey('snippet-target'),
-                              title: '发送到：${_name(target, state)}',
-                              leading: const Icon(Icons.terminal),
-                              chevron: true,
-                              onTap: () => _chooseTarget(
-                                  context, ref, state, live, target)),
-                      ])))),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ShunSection(children: [
+                            if (target == null)
+                              const ShunSectionItem(
+                                  child: LText('当前无活动终端，点片段只复制命令'))
+                            else if (live.length == 1)
+                              ShunSectionItem(
+                                  child: LText('发送到：${target.host.label}'))
+                            else
+                              ShunListRow(
+                                  key: const ValueKey('snippet-target'),
+                                  title: '发送到：${_name(target, state)}',
+                                  leading: const Icon(Icons.terminal),
+                                  chevron: true,
+                                  onTap: () => _chooseTarget(
+                                      context, ref, state, live, target)),
+                          ]),
+                          if (showSearch)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: prism.SearchField(
+                                key: const ValueKey('snippet-search'),
+                                controller: _search,
+                                onChanged: (_) => setState(() {}),
+                                hintText: localizedOf(context, '搜索命令片段'),
+                                fill: prism.SurfaceContext(context)
+                                    .raisedSurfaceLevel
+                                    .colorOf(
+                                        prism.Theme.of(context).colorScheme),
+                              ),
+                            ),
+                        ],
+                      )))),
           if (snippets.isEmpty)
             SliverFillRemaining(
                 hasScrollBody: false,
@@ -82,6 +123,14 @@ class SnippetsScreen extends ConsumerWidget {
                     onPressed: () => _edit(context, ref),
                   ),
                 ))
+          else if (visible.isEmpty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.search_off,
+                title: '没有匹配的命令片段',
+              ),
+            )
           else
             SliverPadding(
               // 列表从浮动底栏底下滚过去，末尾留出它的高度。
@@ -90,38 +139,60 @@ class SnippetsScreen extends ConsumerWidget {
               sliver: SliverToBoxAdapter(
                 child: ShunSection(
                   children: [
-                    for (final snippet in snippets)
+                    for (final snippet in visible)
                       ShunListRow(
                         key: ValueKey('snippet-${snippet.id}'),
                         leading: const Icon(Icons.code),
                         title: snippet.label,
-                        // 命令原样显示，不翻译；最多两行。
-                        details: Text(
-                          snippet.command,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: 'monospace'),
+                        // 命令原样显示，不翻译；最多两行。不自动回车时标出胶囊。
+                        details: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              snippet.command,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontFamily: 'monospace'),
+                            ),
+                            if (!snippet.autoRun) ...[
+                              const SizedBox(height: 4),
+                              ShunPill(localizedOf(context, '填入不回车')),
+                            ],
+                          ],
                         ),
                         onTap: () =>
                             _send(context, ref, snippet, target, state),
-                        trailing: ShunPopupMenuButton(
-                          key: ValueKey('snippet-actions-${snippet.id}'),
-                          // 冻结版 Prism 的菜单项是数据而不是 Widget；保留每条片段自己的菜单定位点。
-                          menuKey: ValueKey('delete-snippet-${snippet.id}'),
-                          targetBuilder: (open) => ShunBarButton(
-                            icon: Icons.more_horiz,
-                            tooltip: localizedOf(context, '片段操作'),
-                            onPressed: open,
-                          ),
-                          items: [
-                            prism.PopupMenuItem(
-                                label: localizedOf(context, '编辑'),
-                                onPressed: () => _edit(context, ref, snippet)),
-                            prism.PopupMenuItem(
-                                label: localizedOf(context, '删除'),
-                                danger: true,
-                                onPressed: () =>
-                                    _delete(context, ref, snippet)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (target != null)
+                              ShunBarButton(
+                                key: ValueKey('snippet-copy-${snippet.id}'),
+                                icon: Icons.copy_outlined,
+                                tooltip: localizedOf(context, '复制命令'),
+                                onPressed: () => _copyCommand(context, snippet),
+                              ),
+                            ShunPopupMenuButton(
+                              key: ValueKey('snippet-actions-${snippet.id}'),
+                              // 冻结版 Prism 的菜单项是数据而不是 Widget；保留每条片段自己的菜单定位点。
+                              menuKey: ValueKey('delete-snippet-${snippet.id}'),
+                              targetBuilder: (open) => ShunBarButton(
+                                icon: Icons.more_horiz,
+                                tooltip: localizedOf(context, '片段操作'),
+                                onPressed: open,
+                              ),
+                              items: [
+                                prism.PopupMenuItem(
+                                    label: localizedOf(context, '编辑'),
+                                    onPressed: () =>
+                                        _edit(context, ref, snippet)),
+                                prism.PopupMenuItem(
+                                    label: localizedOf(context, '删除'),
+                                    danger: true,
+                                    onPressed: () =>
+                                        _delete(context, ref, snippet)),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -132,6 +203,15 @@ class SnippetsScreen extends ConsumerWidget {
         ]),
       ),
     );
+  }
+
+  Future<void> _copyCommand(
+      BuildContext context, CommandSnippet snippet) async {
+    await Clipboard.setData(ClipboardData(text: snippet.command));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: LText('已复制，没有发送')));
+    }
   }
 
   // 同一台主机的两个 shell 也要能分清。

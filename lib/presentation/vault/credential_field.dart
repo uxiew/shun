@@ -314,11 +314,12 @@ class OwnKeyRow extends StatelessWidget {
       );
 }
 
+const _generateKey = '__generate__';
 const _importKey = '__import__';
 const _pasteKey = '__paste__';
 const _addSecurityKey = '__security__';
 
-/// 选这台用哪把密钥：列出已有的，没有合适的当场导入，不用退出表单。
+/// 选这台用哪把密钥：列出已有的，没有合适的当场导入或生成，不用退出表单。
 class SshKeyField extends ConsumerWidget {
   const SshKeyField({
     super.key,
@@ -411,6 +412,12 @@ class SshKeyField extends ConsumerWidget {
             ),
           ShunSection(children: [
             ShunListRow(
+              key: const ValueKey('ssh-key-generate'),
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: '生成 Ed25519 密钥',
+              onTap: () => Navigator.pop(context, _generateKey),
+            ),
+            ShunListRow(
               key: const ValueKey('ssh-key-import'),
               leading: const Icon(Icons.file_open_outlined),
               title: '导入 SSH 私钥',
@@ -433,7 +440,10 @@ class SshKeyField extends ConsumerWidget {
       ),
     );
     if (choice == null || !context.mounted) return;
-    if (choice == _importKey || choice == _pasteKey) {
+    if (choice == _generateKey) {
+      final added = await generateSshKey(context, ref);
+      if (added != null && context.mounted) onChanged(added.id);
+    } else if (choice == _importKey || choice == _pasteKey) {
       final added =
           await importSshKey(context, ref, paste: choice == _pasteKey);
       if (added != null && context.mounted) onChanged(added.id);

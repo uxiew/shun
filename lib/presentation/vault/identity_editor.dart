@@ -148,6 +148,11 @@ class _IdentityDialogState extends ConsumerState<_IdentityDialog> {
     if (added != null && mounted) setState(() => _keyId = added.id);
   }
 
+  Future<void> _generateKey() async {
+    final added = await generateSshKey(context, ref);
+    if (added != null && mounted) setState(() => _keyId = added.id);
+  }
+
   /// 和主机编辑器、导入一个规矩：空的或带空格、控制字符的用户名不收。
   String? get _usernameError {
     final name = _username.text.trim();
@@ -267,6 +272,17 @@ class _IdentityDialogState extends ConsumerState<_IdentityDialog> {
                   _keyError!,
                   style: hint?.copyWith(
                     color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              if (_kind != _Kind.securityKey)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ShunButton(
+                    key: const ValueKey('identity-generate-key'),
+                    kind: ShunButtonKind.text,
+                    onPressed: _generateKey,
+                    icon: Icons.auto_awesome_outlined,
+                    label: '生成 Ed25519 密钥',
                   ),
                 ),
               Align(

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/icons/icons.dart' as glyphs;
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shun/presentation/localization/localized_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../application/connection/port_forward_controller.dart';
 import '../../application/connection/session_controller.dart';
@@ -176,9 +178,15 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
               ),
             ),
             if (running.isNotEmpty)
-              ShunSection(title: '运行中', children: running.map(_row).toList()),
+              ShunSection(
+                title: '运行中',
+                children: [for (final item in running) _row(item, live: live)],
+              ),
             if (stopped.isNotEmpty)
-              ShunSection(title: '已停止', children: stopped.map(_row).toList()),
+              ShunSection(
+                title: '已停止',
+                children: [for (final item in stopped) _row(item, live: live)],
+              ),
           ],
         ),
       ),
@@ -229,14 +237,14 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
     });
   }
 
-  Widget _row(ActivePortForward item) {
+  Widget _row(ActivePortForward item, {required bool live}) {
     final colors = prism.Theme.of(context).colorScheme;
     final running = item.running;
     final subtitle = [
       if (item.hostLabel != null) item.hostLabel!,
       if (item.endedReason != null) localized(item.endedReason!),
     ].join(' · ');
-    // 只有行尾能停止或去除；无动作的卡片不能是一个「不可用的按钮」。
+    // 只有行尾能操作；无动作的卡片不能是一个「不可用的按钮」。
     return ShunSectionItem(
       key: ValueKey(
           'port-forward-${running ? 'running' : 'stopped'}-${item.id}'),
@@ -262,6 +270,27 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
             ],
           ),
         ),
+        if (running) ...[
+          ShunBarButton(
+            key: ValueKey('port-forward-copy-${item.id}'),
+            tooltip: localized('复制地址'),
+            icon: Icons.copy_outlined,
+            onPressed: () => _copyEndpoint(item),
+          ),
+          if (item.kind == ForwardKind.local)
+            ShunBarButton(
+              key: ValueKey('port-forward-open-${item.id}'),
+              tooltip: localized('用浏览器打开'),
+              icon: Icons.open_in_browser_outlined,
+              onPressed: () => _openInBrowser(item),
+            ),
+        ] else if (live)
+          ShunBarButton(
+            key: ValueKey('port-forward-restart-${item.id}'),
+            tooltip: localized('重新启动'),
+            icon: Icons.refresh,
+            onPressed: busy ? null : () => _restart(item),
+          ),
         ShunBarButton(
           key: ValueKey(
               'port-forward-${running ? 'stop' : 'remove'}-${item.id}'),
@@ -272,6 +301,69 @@ class _PortForwardSheetState extends ConsumerState<PortForwardSheet> {
         ),
       ]),
     );
+  }
+
+  Future<void> _copyEndpoint(ActivePortForward item) async {
+    await Clipboard.setData(ClipboardData(text: '127.0.0.1:${item.localPort}'));
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: LText('已复制')));
+    }
+  }
+
+  Future<void> _openInBrowser(ActivePortForward item) async {
+    var launched = false;
+    try {
+      launched = await launchUrl(
+        Uri.http('127.0.0.1:${item.localPort}', '/'),
+        mode: LaunchMode.externalApplication,
+      );
+    } on Object {
+      launched = false;
+    }
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: LText('无法打开链接')));
+    }
+  }
+
+  Future<void> _restart(ActivePortForward item) async {
+    if (busy) return;
+    final target = _target;
+    if (!ref.read(sessionControllerProvider).sessions.contains(target) ||
+        !PortForwardSheet.canStartOn(target)) {
+      setState(() {});
+      return;
+    }
+    setState(() {
+      busy = true;
+      startError = null;
+    });
+    String? failure;
+    try {
+      final controller = ref.read(portForwardControllerProvider.notifier);
+      if (item.kind == ForwardKind.local) {
+        await controller.startLocal(
+          session: target,
+          localPort: item.localPort,
+          remoteHost: item.remoteHost ?? '127.0.0.1',
+          remotePort: item.remotePort ?? 80,
+        );
+      } else {
+        await controller.startDynamic(
+          session: target,
+          localPort: item.localPort,
+        );
+      }
+      await controller.stop(item.id);
+    } catch (error) {
+      failure = '$error';
+    }
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      startError = failure;
+    });
   }
 
   Future<void> _start() async {

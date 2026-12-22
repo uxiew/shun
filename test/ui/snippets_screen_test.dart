@@ -229,4 +229,82 @@ void main() {
     expect(find.text('还没有命令片段'), findsOneWidget);
     expect((await repository.loadVault()).snippets, isEmpty);
   });
+
+  testWidgets('多条片段支持即时搜索过滤，连接终端时也能一键仅复制命令', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'shun_vault_v1': jsonEncode({
+        'hosts': const [],
+        'keys': const [],
+        'customGroups': const [],
+        'snippets': [
+          {'id': 's1', 'label': 'Docker ps', 'command': 'docker ps'},
+          {
+            'id': 's2',
+            'label': 'Draft grep',
+            'command': 'grep -R ',
+            'noAutoRun': true,
+          },
+          {'id': 's3', 'label': 'Disk', 'command': 'df -h'},
+          {'id': 's4', 'label': 'Journal', 'command': 'journalctl -xe'},
+        ],
+      }),
+    });
+    final repository = await VaultRepository.open();
+    final sent = <String>[];
+    final terminal = newTestTerminal()
+      ..bind((bytes) => sent.add(utf8.decode(bytes)));
+    addTearDown(terminal.dispose);
+    final liveTab = ActiveTerminalSession(
+      id: '1',
+      host: HostProfile({'id': '1', 'label': 'prod'}),
+      terminal: terminal,
+      verifyHostKey: (_, __, ___) async => false,
+      keyboardInteractive: null,
+    );
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    final container = ProviderContainer(overrides: [
+      vaultRepositoryProvider.overrideWithValue(repository),
+      sessionControllerProvider.overrideWith(
+        (ref) =>
+            _Tabs(ref.read(vaultControllerProvider.notifier), ref, [liveTab]),
+      ),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(
+        localizationsDelegates: prismTestDelegates,
+        builder: prismTestBuilder,
+        home: SnippetsScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('填入不回车'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('snippet-copy-s1')));
+    await tester.pumpAndSettle();
+    expect(copied, 'docker ps');
+    expect(sent, isEmpty, reason: '点复制按钮只复制，不向活动终端发送命令');
+
+    final search = find.byKey(const ValueKey('snippet-search'));
+    await tester.enterText(search, 'journal');
+    await tester.pumpAndSettle();
+    expect(find.text('Journal'), findsOneWidget);
+    expect(find.text('Docker ps'), findsNothing);
+
+    await tester.enterText(search, 'no-such-command');
+    await tester.pumpAndSettle();
+    expect(find.text('没有匹配的命令片段'), findsOneWidget);
+  });
 }

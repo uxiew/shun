@@ -450,6 +450,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                         itemBuilder: (host) => VaultHostTile(
                           host: host,
                           count: counts[host.id],
+                          showGroup: selectedGroup == null,
                           onConnect: () => _openHost(host),
                           onMenu: () => _showHostMenu(host),
                           catalogOs: _catalogOs(host),
@@ -723,12 +724,30 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           .read(connectionEventLogProvider)
           .any((event) => event.hostId == host.id),
     );
+    var quickPin = false;
+    var quickDuplicate = false;
     final action = await showShunSheet<HostMenuAction>(
       context: context,
       expanded: true,
-      builder: (_) => HostActionsSheet(menu: menu, catalogOs: _catalogOs(host)),
+      builder: (_) => HostActionsSheet(
+        menu: menu,
+        catalogOs: _catalogOs(host),
+        onTogglePin: () => quickPin = true,
+        onDuplicate: host.protocol == HostProtocol.unknown
+            ? null
+            : () => quickDuplicate = true,
+      ),
     );
-    if (action == null || !mounted) return;
+    if (!mounted) return;
+    if (quickPin) {
+      await _togglePinned(host);
+      return;
+    }
+    if (quickDuplicate) {
+      await _duplicateHost(host);
+      return;
+    }
+    if (action == null) return;
     var session = menu.sshSession;
     if (const {
       HostMenuAction.portForward,
@@ -953,7 +972,32 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     }
   }
 
-  Future<void> _editHost([HostProfile? host]) async {
+  /// 只改「置顶」这一个字段。
+  Future<void> _togglePinned(HostProfile host) async {
+    final next = !host.pinned;
+    await ref.read(vaultControllerProvider.notifier).updateHost(
+          host.id,
+          (current) => HostProfile({...current.data, 'pinned': next}),
+        );
+    _message(next ? '已置顶' : '已取消置顶');
+  }
+
+  /// 以现有主机配置为模板打开新建连接表单，去掉身份 ID、目录绑定和历史时间戳。
+  Future<void> _duplicateHost(HostProfile source) async {
+    final copy = Map<String, dynamic>.from(source.data)
+      ..remove('id')
+      ..remove('createdAt')
+      ..remove('updatedAt')
+      ..remove('lastConnectedAt')
+      ..remove('systemInfo')
+      ..remove(hiddenHostKey)
+      ..remove(CatalogBinding.key)
+      ..['pinned'] = false
+      ..['label'] = '${source.label} ${localized('副本')}';
+    await _editHost(null, HostProfile(copy));
+  }
+
+  Future<void> _editHost([HostProfile? host, HostProfile? template]) async {
     final vault = await ref.read(vaultControllerProvider.notifier).ready();
     var resolvedHost = host;
     if (host != null) {
@@ -971,6 +1015,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       // Prism 拖动关闭走 maybePop，复用编辑器的未保存确认。
       builder: (_) => HostEditor(
         host: resolvedHost,
+        template: resolvedHost == null ? template : null,
         onConnectRequested: () => connect = true,
         onOtherType: resolvedHost == null ? (choice) => other = choice : null,
         onDelete: resolvedHost == null

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shun/application/vault/host_trust.dart';
@@ -189,6 +190,39 @@ void main() {
       expect(left.map(knownHostLabel), ['other.example.com:22']);
       expect(repository.stored.extras['otherField'], 'keep');
       expect(web, findsNothing);
+    });
+
+    testWidgets('支持一键复制指纹，记录满 4 条时支持按主机或指纹搜索过滤', (tester) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await pumpScreen(tester, [
+        record('192.0.2.1', fingerprint: 'SHA256:1111'),
+        record('192.0.2.2', fingerprint: 'SHA256:2222'),
+        record('192.0.2.3', fingerprint: 'SHA256:3333'),
+        record('192.0.2.4', fingerprint: 'SHA256:4444'),
+      ]);
+
+      await tester
+          .tap(find.byKey(const ValueKey('known-host-copy-192.0.2.1:22')));
+      await tester.pumpAndSettle();
+      expect(copied, 'SHA256:1111');
+
+      final search = find.byKey(const ValueKey('known-hosts-search'));
+      expect(search, findsOneWidget);
+      await tester.enterText(search, 'SHA256:3333');
+      await tester.pumpAndSettle();
+      expect(find.text('192.0.2.3:22'), findsOneWidget);
+      expect(find.text('192.0.2.1:22'), findsNothing);
     });
   });
 }

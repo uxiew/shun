@@ -155,5 +155,89 @@ void main() {
       await tester.pumpAndSettle();
       expect(keyIds(container), ['k1']);
     });
+
+    testWidgets('空密钥列表可直接在本机生成 Ed25519 密钥并一键复制公钥', (tester) async {
+      final secrets = <String, String>{};
+      const storage =
+          MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(storage, (call) async {
+        final args = (call.arguments as Map?) ?? const {};
+        final k = args['key'] as String?;
+        switch (call.method) {
+          case 'write':
+            secrets[k!] = args['value'] as String;
+          case 'read':
+            return secrets[k];
+          case 'delete':
+            secrets.remove(k);
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(storage, null));
+
+      String? copied;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      SharedPreferences.setMockInitialValues({
+        'shun_vault_v1': jsonEncode({
+          'hosts': const [],
+          'keys': const [],
+          'snippets': const [],
+          'customGroups': const [],
+        }),
+      });
+      final repository = await VaultRepository.open();
+      final container = ProviderContainer(overrides: [
+        vaultRepositoryProvider.overrideWithValue(repository),
+      ]);
+      addTearDown(container.dispose);
+      await container.read(vaultControllerProvider.notifier).ready();
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: prismTestDelegates,
+          builder: prismTestBuilder,
+          home: const KeychainSheet(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('keychain-generate')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ssh-key-generate-label')),
+        'Pixel-Key',
+      );
+      await tester.tap(find.byKey(const ValueKey('ssh-key-generate-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('security-key-public-key')),
+        findsOneWidget,
+      );
+      await tester
+          .tap(find.byKey(const ValueKey('security-key-copy-public-key')));
+      await tester.pumpAndSettle();
+      expect(copied, startsWith('ssh-ed25519 '));
+      expect(copied, endsWith(' Pixel-Key'));
+
+      final saved = container.read(vaultControllerProvider).data!.keys.single;
+      expect(saved.label, 'Pixel-Key');
+      expect(saved.data['type'], 'ED25519');
+      expect(
+        find.byKey(ValueKey('keychain-public-key-${saved.id}')),
+        findsOneWidget,
+      );
+    });
   });
 }
