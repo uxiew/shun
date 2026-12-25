@@ -2960,7 +2960,7 @@
       "id": "R53",
       "phase": "P6",
       "title": "主机与容器只读概览",
-      "status": "DEFERRED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "R31",
         "R24"
@@ -2983,7 +2983,9 @@
       "test_ids": [],
       "stop_condition": "无真实运行时只记 NOT_RUN；不因要展示面板而自动安装 daemon、修改用户组或扩大远端权限。",
       "owner_role": "实施代理",
-      "evidence": [],
+      "evidence": [
+        "evidence/R53.md"
+      ],
       "commit": null
     },
     {
@@ -3596,7 +3598,7 @@
       "evidence": [
         "evidence/R71.md"
       ],
-      "commit": ""
+      "commit": "d1f5b94a"
     },
     {
       "id": "R72",
@@ -3868,7 +3870,7 @@
       "evidence": [
         "evidence/R80.md"
       ],
-      "commit": ""
+      "commit": "d1f5b94a"
     },
     {
       "id": "R81",

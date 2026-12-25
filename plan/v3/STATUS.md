@@ -8,7 +8,7 @@
 
 **v3 主线封版基线（2026-12-25）**：本提交将已装机运行的 `1.4.7+33` 正式包（归档于仓库外 `../.toolchain/releases/v1.4.7+33/shun-v1.4.7+33-arm64-v8a-release.apk`，SHA-256 `3da4ba0b3ddfa8f0bb1ae74c255baacaf048f0aca93ca04a499c3fbf9b6a10c8`，16 KiB `zipalign` 通过）固化为本地标签 `v1.4.7+33`（配对 `xshun` 标签 `v0.1.0-rdesk1`），供 `R26` 手机日常实战走查绑定同一封版制品；后续提交在封版标签之上开启 `P6` 增量能力演进。
 
-**封版后首批 P6 演进（2026-12-25，R71 + R80）**：在 `v1.4.7+33` 标签之上落地 [R71 连接时自动进 tmux](evidence/R71.md)（按主机开关默认关、精确同名匹配/受控新建、SSH 与 Mosh 单次引导共用、缺 tmux 平滑退回普通终端并提示）与 [R80 tmux 日常操作](evidence/R80.md)（终端 `TmuxQuickBar` 快捷操作栏、一键会话级鼠标开/关、Mosh-tmux 借用同主机 SSH 控制通道、按主机会话星标置顶），全仓静态检查 0 issue，新增与受影响 9 组回归共 119 条单测/组件测试全过，记 `IN_PROGRESS`（待实测真 tmux/装机与提交）。
+**封版后首批 P6 演进（2026-12-25，R71 + R80 + R53）**：在 `v1.4.7+33` 标签之上依次落地 [R71 连接时自动进 tmux](evidence/R71.md)（按主机开关默认关、精确同名匹配/受控新建、SSH 与 Mosh 单次引导共用、缺 tmux 平滑退回普通终端并提示，`d1f5b94a`）、[R80 tmux 日常操作](evidence/R80.md)（终端 `TmuxQuickBar` 快捷操作栏、一键会话级鼠标开/关、Mosh-tmux 借用同主机 SSH 控制通道、按主机会话星标置顶，`d1f5b94a`）及 [R53 主机与容器只读概览](evidence/R53.md)（主机概览近 3 分钟 CPU/内存趋势曲线图 `ServerResourceChart`、触控时间轴冻结、Docker/Podman 无 sudo 有界只读容器探测及 `nerdctl`/`Incus`/`LXC` 存在声明），全仓静态检查 0 issue，新增与受影响回归测试全过，均记 `IN_PROGRESS`。
 
 ## 2026-12-21：FlClash 风格公共控件与页面
 

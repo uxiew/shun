@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/container_overview.dart';
 import '../../domain/models/server_stats.dart';
 import 'ssh_lease.dart';
 import 'ssh_service.dart';
@@ -18,6 +19,7 @@ class SessionMonitor extends ChangeNotifier {
   final ActiveTerminalSession session;
   final ServerMonitorService service;
   ServerStats? stats;
+  HostContainerOverview? containerOverview;
   Object? error;
   bool polling = false;
   bool _stopped = false;

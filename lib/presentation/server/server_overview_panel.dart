@@ -1,19 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shun/presentation/localization/localized_widgets.dart';
 
+import '../../domain/models/container_overview.dart';
 import '../../domain/models/server_stats.dart';
+import '../../domain/models/system_management.dart' show DockerContainerState;
+import '../../infrastructure/ssh/container_overview_service.dart';
 import '../../infrastructure/ssh/server_monitor_service.dart';
+import '../../infrastructure/ssh/ssh_lease.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
-import 'server_network_chart.dart';
 import '../ui/components.dart';
 import 'management_card.dart';
 import 'management_style.dart';
+import 'server_network_chart.dart';
+import 'server_resource_chart.dart';
 
-/// 性能监控面板的「概览」页（R68）：CPU、内存、磁盘、网络、负载。机器名和刷新键在面板顶上。
+/// 性能监控面板的「概览」页（R68 + R53）：CPU/内存/磁盘/运行时间、资源趋势、网络吞吐、负载与只读容器概览。
 class ServerOverviewPanel extends StatefulWidget {
-  const ServerOverviewPanel({super.key, required this.session});
+  const ServerOverviewPanel({
+    super.key,
+    required this.session,
+    this.containerService,
+  });
 
   final ActiveTerminalSession session;
+  final ContainerOverviewService? containerService;
 
   @override
   State<ServerOverviewPanel> createState() => _ServerOverviewPanelState();
@@ -21,7 +33,13 @@ class ServerOverviewPanel extends StatefulWidget {
 
 class _ServerOverviewPanelState extends State<ServerOverviewPanel> {
   late SessionMonitor monitor;
+  late final ContainerOverviewService _containers =
+      widget.containerService ?? ContainerOverviewService();
   final expanded = <String>{};
+  bool _probingContainers = false;
+  Object? _containerError;
+  int _probeToken = 0;
+
   ServerStats? get stats => monitor.stats;
   Object? get error => monitor.error;
 
@@ -31,19 +49,59 @@ class _ServerOverviewPanelState extends State<ServerOverviewPanel> {
     monitor = widget.session.monitor ??= SessionMonitor(widget.session);
     monitor.addListener(_updated);
     monitor.start();
+    if (_canProbeContainers && monitor.containerOverview == null) {
+      unawaited(_refreshContainers());
+    }
   }
 
   @override
   void dispose() {
+    _probeToken++;
     monitor.removeListener(_updated);
     super.dispose();
   }
+
+  bool get _canProbeContainers =>
+      widget.session.connected &&
+      !monitor.stopped &&
+      (widget.session.isSsh || widget.containerService != null);
 
   void _updated() {
     if (mounted) setState(() {});
   }
 
-  Future<void> _poll() => monitor.refresh();
+  Future<void> _poll() {
+    if (_canProbeContainers) {
+      unawaited(_refreshContainers());
+    }
+    return monitor.refresh();
+  }
+
+  Future<void> _refreshContainers() async {
+    if (_probingContainers || !_canProbeContainers) return;
+    final token = ++_probeToken;
+    setState(() {
+      _probingContainers = true;
+      _containerError = null;
+    });
+    try {
+      final overview = await _containers.probe(widget.session);
+      if (!mounted || token != _probeToken || !widget.session.connected) return;
+      setState(() {
+        monitor.containerOverview = overview;
+        _containerError = null;
+      });
+    } on ConnectionGone {
+      // 会话在探测途中已断开，不伪报正常、不再重试。
+    } catch (err) {
+      if (!mounted || token != _probeToken) return;
+      setState(() => _containerError = err);
+    } finally {
+      if (mounted && token == _probeToken) {
+        setState(() => _probingContainers = false);
+      }
+    }
+  }
 
   /// 连接断了时顶上那一句。有旧数据就写明是几点读的，免得被当成现在的。
   String _offlineText(ServerStats? value) {
@@ -187,6 +245,26 @@ class _ServerOverviewPanelState extends State<ServerOverviewPanel> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const LText(
+                          'CPU 与内存趋势',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 8),
+                        ServerResourceChart(
+                          samples: List.of(monitor.history),
+                          stale: !live,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ManagementCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const LText(
                           '网络吞吐',
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
@@ -245,12 +323,175 @@ class _ServerOverviewPanelState extends State<ServerOverviewPanel> {
                           ),
                   ),
                 ),
+                const SizedBox(height: 10),
+                _buildContainerOverviewCard(context, live: live),
               ],
             ),
           ),
       ],
     );
   }
+
+  Widget _buildContainerOverviewCard(
+    BuildContext context, {
+    required bool live,
+  }) {
+    final overview = monitor.containerOverview;
+    final colors = Theme.of(context).colorScheme;
+    final present = overview?.presentRuntimes ?? const [];
+    final containers = overview?.accessibleContainers ?? const [];
+
+    return ManagementCard(
+      key: const ValueKey('container-overview-card'),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: LText(
+                    '容器只读概览',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (!live && overview != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: LText(
+                      '断开前的数据',
+                      key: const ValueKey('container-overview-stale'),
+                      style: TextStyle(fontSize: 11, color: colors.error),
+                    ),
+                  ),
+                ShunBarButton(
+                  key: const ValueKey('container-overview-refresh'),
+                  tooltip: localized('刷新容器概览'),
+                  onPressed:
+                      _canProbeContainers && !_probingContainers
+                          ? _refreshContainers
+                          : null,
+                  icon: Icons.refresh,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_probingContainers && overview == null)
+              const LText('正在只读探测容器运行时…')
+            else if (_containerError != null && overview == null)
+              LText(
+                '容器探测失败：$_containerError',
+                style: TextStyle(color: colors.error),
+              )
+            else if (overview == null)
+              LText(
+                live ? '点右上角刷新只读探测容器运行时' : '连接断开前未探测容器运行时',
+                style: Theme.of(context).textTheme.bodySmall,
+              )
+            else if (present.isEmpty)
+              LText(
+                '未检测到容器运行时',
+                style: Theme.of(context).textTheme.bodySmall,
+              )
+            else ...[
+              for (final report in present)
+                ManagementDetailRow(
+                  key: ValueKey('container-runtime-${report.kind.name}'),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  leading: const Icon(Icons.view_in_ar_outlined, size: 18),
+                  title: Text(
+                    report.version.isEmpty
+                        ? report.kind.displayName
+                        : '${report.kind.displayName} · ${report.version}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: LText(_runtimeSubtitle(report)),
+                  trailing: _runtimeBadgeIcon(colors, report),
+                ),
+              if (containers.isNotEmpty) ...[
+                const Divider(height: 16),
+                for (final item in containers.take(20))
+                  ManagementDetailRow(
+                    key: ValueKey(
+                      'readonly-container-${item.runtime.name}-${item.id}',
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                    leading: Icon(
+                      Icons.circle,
+                      size: 10,
+                      color: switch (item.state) {
+                        DockerContainerState.running => colors.primary,
+                        DockerContainerState.paused => colors.tertiary,
+                        DockerContainerState.stopped => colors.outline,
+                        DockerContainerState.unknown => colors.onSurfaceVariant,
+                      },
+                    ),
+                    title: Text(
+                      '${item.name} (${item.runtime.displayName})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      item.ports.isEmpty
+                          ? '${item.image} · ${item.status}'
+                          : '${item.image} · ${item.status} · ${item.ports}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _runtimeSubtitle(ContainerRuntimeReport report) =>
+      switch (report.availability) {
+        ContainerRuntimeAvailability.accessible => report.containers.isEmpty
+            ? '无容器'
+            : '运行 ${report.runningCount} · 暂停 ${report.pausedCount} · 停止 ${report.stoppedCount}',
+        ContainerRuntimeAvailability.permissionDenied => '无权限（不用 sudo）',
+        ContainerRuntimeAvailability.daemonStopped => '守护进程未运行',
+        ContainerRuntimeAvailability.detectedOnly => '仅声明已安装',
+        ContainerRuntimeAvailability.failed => '探测失败',
+        ContainerRuntimeAvailability.missing => '未安装',
+      };
+
+  Widget _runtimeBadgeIcon(ColorScheme colors, ContainerRuntimeReport report) =>
+      switch (report.availability) {
+        ContainerRuntimeAvailability.accessible => Icon(
+            Icons.check_circle_outline,
+            size: 16,
+            color: colors.primary,
+          ),
+        ContainerRuntimeAvailability.detectedOnly => Icon(
+            Icons.info_outline,
+            size: 16,
+            color: colors.onSurfaceVariant,
+          ),
+        ContainerRuntimeAvailability.permissionDenied ||
+        ContainerRuntimeAvailability.daemonStopped =>
+          Tooltip(
+            message: report.problem ?? '',
+            child: Icon(
+              Icons.lock_outline,
+              size: 16,
+              color: colors.tertiary,
+            ),
+          ),
+        _ => Tooltip(
+            message: report.problem ?? '',
+            child: Icon(
+              Icons.warning_amber_rounded,
+              size: 16,
+              color: colors.error,
+            ),
+          ),
+      };
 
   Widget _animatedDetail(String id, Widget child) =>
       TweenAnimationBuilder<double>(

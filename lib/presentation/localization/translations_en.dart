@@ -2950,6 +2950,33 @@ const englishTranslations = <String, String>{
   '分离本标签客户端': 'Detach this tab client',
   '取消星标': 'Unstar',
   '设为星标': 'Star',
+  // R53：主机 CPU/内存趋势曲线与多运行时容器只读概览
+  '容器概览仅支持 SSH 连接': 'Container overview requires an SSH connection',
+  '只读探测容器运行时超时': 'Timed out probing container runtimes',
+  '输出超出上限被截断': 'Output truncated at size limit',
+  '探测输出不完整': 'Incomplete probe output',
+  '容器列表格式无法解析': 'Could not parse container list format',
+  '当前登录用户无访问权限（只读概览不请求 sudo）':
+      'Permission denied for current user (read-only overview does not use sudo)',
+  '守护进程或套接字未运行': 'Daemon or socket is not running',
+  '命令返回非零退出码': 'Command exited with a non-zero status',
+  'CPU 与内存趋势': 'CPU & memory trend',
+  '容器只读概览': 'Containers (read-only)',
+  '刷新容器概览': 'Refresh container overview',
+  '正在只读探测容器运行时…': 'Probing container runtimes (read-only)…',
+  '点右上角刷新只读探测容器运行时':
+      'Tap refresh in the corner to probe container runtimes (read-only)',
+  '连接断开前未探测容器运行时':
+      'Container runtimes were not probed before disconnect',
+  '未检测到容器运行时': 'No container runtime detected',
+  r'容器探测失败：$_containerError': r'Container probe failed: $_containerError',
+  '无权限（不用 sudo）': 'Permission denied (no sudo)',
+  '守护进程未运行': 'Daemon not running',
+  '仅声明已安装': 'Detected (declared only)',
+  '探测失败': 'Probe failed',
+  '无容器': 'No containers',
+  r'运行 ${report.runningCount} · 暂停 ${report.pausedCount} · 停止 ${report.stoppedCount}':
+      r'Running ${report.runningCount} · Paused ${report.pausedCount} · Stopped ${report.stoppedCount}',
 };
 
 /// Ordered fragments cover dynamic values and infrastructure errors that are
