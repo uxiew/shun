@@ -31,6 +31,7 @@ class TerminalSpecialKeys extends ConsumerStatefulWidget {
     required this.inputController,
     required this.onAi,
     required this.onPortForward,
+    this.onServiceBookmarks,
     this.onAiCli,
     this.onCopyScreen,
     this.onPerformanceMonitor,
@@ -81,6 +82,7 @@ class TerminalSpecialKeys extends ConsumerStatefulWidget {
   /// 为 null 时隐藏 AI 按钮（本 fork 默认关闭 AI，见 ForkFeatures）。
   final VoidCallback? onAi;
   final VoidCallback? onPortForward;
+  final VoidCallback? onServiceBookmarks;
   final VoidCallback? onAiCli;
 
   /// 快照不跟随后续输出刷新，避免全屏程序重画打断选择。
@@ -376,6 +378,13 @@ class _TerminalSpecialKeysState extends ConsumerState<TerminalSpecialKeys> {
           widget.onPerformanceMonitor
         ),
       ('port-forward', '端口转发', Icons.swap_horiz, widget.onPortForward),
+      if (widget.onServiceBookmarks != null)
+        (
+          'service-bookmarks',
+          '内网服务书签',
+          Icons.bookmarks_outlined,
+          widget.onServiceBookmarks
+        ),
       if (widget.onAiCli != null)
         ('ai-cli', 'AI 命令行工具', Icons.terminal, widget.onAiCli),
       if (widget.onAi != null)

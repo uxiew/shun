@@ -2813,7 +2813,7 @@
       "evidence": [
         "evidence/R47.md"
       ],
-      "commit": null
+      "commit": "fb1cd54d"
     },
     {
       "id": "R48",
@@ -2934,7 +2934,7 @@
       "id": "R52",
       "phase": "P6",
       "title": "主机服务书签与受控内网网页",
-      "status": "DEFERRED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "R31",
         "R24"
@@ -2957,7 +2957,9 @@
       "test_ids": [],
       "stop_condition": "所选 Web 运行时不能覆盖全部请求路线就不提供内嵌访问；不自动打开端口、绑定所有网卡或绕过系统 VPN。",
       "owner_role": "实施代理",
-      "evidence": [],
+      "evidence": [
+        "evidence/R52.md"
+      ],
       "commit": null
     },
     {

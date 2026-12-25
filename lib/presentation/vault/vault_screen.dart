@@ -49,6 +49,7 @@ import 'host_system_icon.dart';
 import '../sftp/port_forward_sheet.dart';
 import 'route_legs_view.dart';
 import '../server/server_panel_sheet.dart';
+import '../web/host_services_sheet.dart';
 import 'vault_host_items.dart';
 import '../plugins/rustdesk_screen.dart';
 import '../settings/app_log_screen.dart';
@@ -708,7 +709,15 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
               label: '远程桌面',
             ),
           // 和 ⋮ 菜单同一个条件：路线算不出来时工具列表只会报同一句错。
-          if (host.protocol == HostProtocol.ssh && route?.error == null)
+          if (host.protocol == HostProtocol.ssh && route?.error == null) ...[
+            ShunButton(
+              kind: ShunButtonKind.text,
+              key: const ValueKey('host-service-bookmarks'),
+              onPressed: () =>
+                  Navigator.pop(context, _HostAction.serviceBookmarks),
+              icon: Icons.bookmarks_outlined,
+              label: '内网服务',
+            ),
             ShunButton(
               kind: ShunButtonKind.text,
               key: const ValueKey('host-ai-cli'),
@@ -716,6 +725,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
               icon: Icons.terminal,
               label: 'AI 工具',
             ),
+          ],
           ShunButton(
             kind: ShunButtonKind.text,
             onPressed: () => Navigator.pop(context, _HostAction.edit),
@@ -738,6 +748,12 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       await _connect(host);
     } else if (action == _HostAction.aiCli) {
       await _showAiCli(host);
+    } else if (action == _HostAction.serviceBookmarks) {
+      await showHostServicesSheet(
+        context,
+        host: host,
+        onConnectSession: (target) => connectHostFromList(context, target),
+      );
     } else if (action == _HostAction.remoteDesktop) {
       await showHostEndpointsSheet(context, hostId: host.id);
     }
@@ -1164,7 +1180,7 @@ class _VaultGroupChip extends StatelessWidget {
   }
 }
 
-enum _HostAction { connect, edit, aiCli, remoteDesktop }
+enum _HostAction { connect, edit, aiCli, serviceBookmarks, remoteDesktop }
 
 /// 没经代理、没有跳板：路线就是「手机 → 目标」，和上面的连接地址重复，只写「直连」。
 bool _isDirect(RoutePlan plan) =>

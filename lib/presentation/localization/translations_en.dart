@@ -2991,11 +2991,158 @@ const englishTranslations = <String, String>{
   r'纠正拼写为 ${item.value}': r'Fix typo to ${item.value}',
   r'填入历史命令 ${item.value}': r'Insert history command ${item.value}',
   r'补全命令 ${item.value}': r'Complete command ${item.value}',
+  // R52：主机服务书签与受控内网网页
+  '内网服务': 'Intranet services',
+  '内网服务书签': 'Intranet service bookmarks',
+  '受控内网检视': 'Controlled intranet inspector',
+  '添加服务书签': 'Add service bookmark',
+  '编辑服务书签': 'Edit service bookmark',
+  '删除服务书签？': 'Delete service bookmark?',
+  '还没有服务书签': 'No service bookmarks yet',
+  '已保存的服务': 'Saved services',
+  '书签名称': 'Bookmark name',
+  '例如 Grafana': 'For example: Grafana',
+  '服务地址': 'Service address',
+  '仅支持 http 或 https': 'http or https only',
+  '本地转发端口': 'Local forward port',
+  '0 为自动分配端口': '0 for automatic port',
+  '请填写书签名称': 'Enter a bookmark name',
+  '书签名称最多 80 个字符': 'Bookmark name must be at most 80 characters',
+  '书签名称不能含控制字符': 'Bookmark name cannot contain control characters',
+  '本地转发端口须为 0（自动）或 1–65535':
+      'Local forward port must be 0 (auto) or 1–65535',
+  '请填写服务地址': 'Enter a service address',
+  '服务地址过长': 'Service address is too long',
+  '服务地址不能含空白或控制字符':
+      'Service address cannot contain spaces or control characters',
+  '服务地址须包含 http 或 https 协议头':
+      'Service address must start with http or https',
+  '仅支持 http、https、ws 或 wss 地址':
+      'Only http, https, ws, or wss addresses are supported',
+  '服务书签仅支持 http 或 https 地址':
+      'Service bookmarks support only http or https addresses',
+  '服务地址格式无效': 'Invalid service address',
+  '服务地址缺少主机名或 IP': 'Service address is missing a hostname or IP',
+  '服务地址不能内嵌用户名或密码':
+      'Service address cannot embed a username or password',
+  '不支持带网卡后缀的 IPv6 地址':
+      'IPv6 addresses with interface zone suffixes are not supported',
+  '主机名请使用 ASCII 或 Punycode': 'Use ASCII or Punycode for the hostname',
+  '服务端口须在 1–65535 之间': 'Service port must be between 1 and 65535',
+  '目标地址为空': 'Target address is empty',
+  '目标地址含控制字符': 'Target address contains control characters',
+  '目标地址格式无效': 'Invalid target address',
+  '已拦截': 'Blocked',
+  '已拦截不支持的链接': 'Blocked unsupported link',
+  '本机服务书签数据超出上限': 'Local service bookmark data exceeds size limit',
+  '内网 WebSocket 通道已关闭': 'Intranet WebSocket channel is closed',
+  '当前主机': 'Current host',
+  'WebSocket 地址请使用 WebSocket 连通性核验':
+      'Use the WebSocket connectivity check for WebSocket addresses',
+  '重定向次数超过上限（最多 5 次）': 'Too many redirects (at most 5)',
+  '已拦截危险重定向协议': 'Blocked unsafe redirect scheme',
+  '重定向目标地址无效': 'Invalid redirect destination',
+  '已拦截外部或脚本协议': 'Blocked external or script scheme',
+  '子资源地址无效': 'Invalid subresource address',
+  'WebSocket 连接仅支持 ws 或 wss 地址':
+      'WebSocket check supports only ws or wss addresses',
+  'WebSocket 握手响应头校验未通过':
+      'WebSocket handshake response failed verification',
+  '响应 Content-Length 格式无效': 'Invalid response Content-Length',
+  '请求头包含非法控制字符': 'Request header contains invalid control characters',
+  'gzip 响应体解压失败': 'Failed to decompress gzip response body',
+  'HTTP 响应头超出 32 KiB 上限': 'HTTP response headers exceed 32 KiB limit',
+  '远端在完成 HTTP 响应头前关闭了连接':
+      'Remote closed connection before finishing HTTP headers',
+  '远端返回的不是有效 HTTP/1.x 响应': 'Remote did not return a valid HTTP/1.x response',
+  'HTTP 状态行格式无效': 'Invalid HTTP status line',
+  'chunked 分块长度无效': 'Invalid chunked transfer size',
+  'chunked 分块缺少 CRLF 结尾': 'Chunked transfer block missing trailing CRLF',
+  'HTTP 分块行超出长度上限': 'HTTP chunk line exceeds length limit',
+  '读取 HTTP 分块流时连接提前断开':
+      'Connection closed early while reading chunked HTTP body',
+  '读取 HTTP 响应体时连接提前断开':
+      'Connection closed early while reading HTTP response body',
+  '书签地址与站点自签证书指纹仅加密保存在这部手机，不进入保险库导出、云同步或诊断日志。打开面板不会自动开启本地端口。':
+      'Bookmark URLs and pinned certificate fingerprints are encrypted on this phone only, and never enter vault exports, cloud sync, or diagnostic logs. Opening this panel never opens local ports automatically.',
+  '外部浏览器': 'External browser',
+  '外部浏览器与本地转发': 'External browser & local forward',
+  '这台主机经 App 内的代理或跳板机连接。外部浏览器使用手机系统网络，无法继承本 App 的 SSH、代理或跳板路线，不能直接打开该内网地址。':
+      'This host connects through an in-app proxy or jump host. External browsers use the phone system network and cannot inherit this app’s SSH, proxy, or jump route.',
+  '外部浏览器使用手机系统网络，无法继承本 App 的 SSH 转发通道；若该服务仅在远端内网可达，直接交给外部浏览器会连接失败或走错网络。':
+      'External browsers use the phone system network and cannot inherit this app’s SSH tunnel. If the service is only reachable on the remote intranet, opening it directly will fail or take the wrong network.',
+  '仅在你点击确认后，才会在本机开启 127.0.0.1 本地回环端口转发（不绑定外部网卡）。转发开启期间，这部手机上正在运行的其他应用也能访问该本地端口；关闭所属 SSH 标签或点「停止」后立即失效。':
+      'A local 127.0.0.1 loopback forward starts only after you confirm (never bound to external interfaces). While active, other apps running on this phone can also access that local port; it closes immediately when the SSH tab closes or you tap Stop.',
+  '注意：通过本机 127.0.0.1 转发端口在外部浏览器访问 HTTPS 服务时，浏览器可能提示证书域名与 127.0.0.1 不匹配；如需按原始主机名核验自签证书指纹，请优先使用 App 内的「受控内网检视」。':
+      'Note: visiting an HTTPS service via 127.0.0.1 in an external browser may show a hostname mismatch against 127.0.0.1; use Controlled intranet inspector in the app to verify self-signed fingerprints against the original hostname.',
+  '开启本地转发': 'Enable local forward',
+  '停止转发': 'Stop forward',
+  '复制本地地址': 'Copy local URL',
+  '已复制本地转发地址': 'Copied local forward URL',
+  r'本地转发启动失败：$err': r'Could not start local forward: $err',
+  '核对自签证书指纹': 'Verify self-signed certificate',
+  '该内网 HTTPS 站点的证书未通过系统根证书校验。不做全局忽略；核对无误后仅对当前站点与端口生效。':
+      'This intranet HTTPS certificate is not trusted by system root CAs. Certificates are never ignored globally; approving trusts this fingerprint only for this exact host and port.',
+  '信任此站点指纹': 'Trust site fingerprint',
+  '移除旧的站点证书指纹？': 'Remove old certificate fingerprint?',
+  '服务端证书已变化，可能重签了自签证书，也可能遭遇中间人替换。确认正常更换后再移除旧指纹并重新核对。':
+      'The server certificate changed, which could be a legitimate renewal or an interception. Verify the change before removing the old fingerprint.',
+  '移除旧指纹': 'Remove old fingerprint',
+  'WebSocket 隧道握手成功': 'WebSocket tunnel handshake succeeded',
+  r'WebSocket 握手失败：$err': r'WebSocket handshake failed: $err',
+  'TLS 已通过系统校验': 'TLS verified by system CA',
+  '已固定站点自签指纹': 'Pinned site self-signed cert',
+  '明文 HTTP（经 SSH）': 'Plain HTTP (over SSH)',
+  '上一页': 'Previous page',
+  '所属 SSH 会话已断开，通道已关闭':
+      'Owning SSH session disconnected; channels closed',
+  '连接与证书': 'Connection & certificate',
+  '地址、DNS、重定向、子资源与 WebSocket 全部经当前 SSH 会话转发；不执行脚本，不提供终端或保险库特权桥；代理或会话断开绝不直连。':
+      'URLs, DNS, redirects, subresources, and WebSockets all travel over the current SSH session. No scripts execute, no terminal or vault bridge exists, and proxy/session failures never fall back to direct.',
+  '超出 512KB 已截断': 'Truncated at 512 KB',
+  '跨站已剥离认证头': 'Cross-origin (auth stripped)',
+  '跨站重定向': 'Cross-origin redirect',
+  '同站重定向': 'Same-origin redirect',
+  '请求未完成': 'Request did not complete',
+  'JSON 响应': 'JSON response',
+  '只读内容': 'Read-only content',
+  '仅提取纯文本、标题与结构化 JSON，不自动加载外部图片、样式或脚本。':
+      'Extracts plain text, headings, and structured JSON only; external images, stylesheets, and scripts are never auto-loaded.',
+  '页面标题': 'Page title',
+  '响应体为空': 'Empty response body',
+  '链接与子资源': 'Links & subresources',
+  '点按链接或子资源仍走当前 SSH 隧道；file、intent、javascript 等外部或脚本动作已直接拦截。':
+      'Tapped links and subresources continue through the current SSH tunnel; external or script actions such as file, intent, and javascript are blocked.',
+  '已拦截外部协议': 'Blocked unsafe scheme',
+  '核验 WebSocket': 'Verify WebSocket',
+  '经隧道查看资源': 'Inspect via tunnel',
+  '经隧道打开链接': 'Open via tunnel',
 };
 
 /// Ordered fragments cover dynamic values and infrastructure errors that are
 /// ultimately rendered by a localized text widget.
 const englishReplacements = <(String, String)>[
+  // R52：带动态地址/指纹的内网服务提示片段。
+  ('目标地址是远端主机的回环地址（', 'The target is a loopback address on the remote host ('),
+  (
+    '）。外部浏览器直接打开会连向手机自身，且外部浏览器无法继承本 App 内的 SSH 隧道。',
+    '). Opening it directly in an external browser connects to this phone itself, and external browsers cannot inherit this app’s SSH tunnel.'
+  ),
+  ('已拦截外部或脚本协议：', 'Blocked external or script scheme: '),
+  ('已拦截不安全协议：', 'Blocked unsafe scheme: '),
+  (
+    ' 的 TLS 证书未通过系统信任校验，需单独核对指纹（',
+    ' failed system TLS verification; verify its fingerprint individually ('
+  ),
+  (
+    ' 的 TLS 证书指纹已变化，已阻断连接（原指纹 ',
+    ' changed its TLS certificate fingerprint; connection blocked (previous '
+  ),
+  ('，现指纹 ', ', current '),
+  ('WebSocket 握手被拒绝（HTTP ', 'WebSocket handshake rejected (HTTP '),
+  ('WebSocket 握手失败：', 'WebSocket handshake failed: '),
+  ('本地转发启动失败：', 'Could not start local forward: '),
+  ('站点 ', 'Site '),
   // RDESK-4：带插值的远控凭据与端点提示片段（放最前，避免被短词拆碎）。
   (
     '的密码无法解密，请重新填写后再连接。',

@@ -61,6 +61,7 @@ import 'tmux_quick_bar.dart';
 import 'two_finger_swipe.dart';
 import '../server/server_panel_sheet.dart';
 import '../tailscale/tailscale_check_card.dart';
+import '../web/host_services_sheet.dart';
 import 'terminal_view.dart';
 import '../settings/app_log_screen.dart';
 
@@ -875,6 +876,14 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                                 PortForwardSheet(session: inputSession),
                           )
                       : null,
+                  onServiceBookmarks:
+                      inputSession.isSsh && inputSession.connected
+                          ? () => showHostServicesSheet(
+                                context,
+                                host: inputSession.host,
+                                session: inputSession,
+                              )
+                          : null,
                   onAiCli: inputSession.connected && inputSession.isSsh
                       ? () => showShunSheet<void>(
                             context: context,
