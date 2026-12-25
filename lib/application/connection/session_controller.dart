@@ -165,10 +165,12 @@ class SessionState {
       );
 }
 
-final sshServiceProvider = Provider((ref) => SshService());
-
-/// 切换连接方式时核对 tmux 客户端用的（R42）。测试换成不连服务器的替身。
+/// 切换连接方式与自动进 tmux 时使用的服务（R42 / R71 / R80）。测试可换成不连服务器的替身。
 final tmuxServiceProvider = Provider<TmuxService>((ref) => const TmuxService());
+
+final sshServiceProvider = Provider(
+  (ref) => SshService(tmuxService: ref.watch(tmuxServiceProvider)),
+);
 
 final sessionControllerProvider =
     StateNotifierProvider<SessionController, SessionState>(

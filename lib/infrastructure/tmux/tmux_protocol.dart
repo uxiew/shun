@@ -235,6 +235,35 @@ const tmuxMouseOnScript =
 const tmuxMouseUnsetScript =
     '$_socketSnippet $_guardSnippet exec tmux -S "\$s" set-option -u -t "\$5" mouse';
 
+/// 只读查询这一个已验证 session 当前实际生效的 mouse 状态（R80）。
+const tmuxSessionMouseQueryScript =
+    '$_socketSnippet $_guardSnippet tmux -S "\$s" display-message -p -t "\$5" "#{mouse}"';
+
+/// 终端 tmux 快捷操作栏支持的显式受控动作（R80）。
+/// 均先经 [_guardSnippet] 校验 uid 与完整目标身份，不依赖前缀键字节注入，也不暗建/暗杀 session。
+enum TmuxQuickAction {
+  newWindow,
+  splitHorizontal,
+  splitVertical,
+  previousWindow,
+  nextWindow,
+  nextPane,
+  toggleZoom,
+}
+
+String _tmuxQuickActionScript(TmuxQuickAction action) {
+  final subcommand = switch (action) {
+    TmuxQuickAction.newWindow => 'new-window -t "\$5"',
+    TmuxQuickAction.splitHorizontal => 'split-window -h -t "\$5"',
+    TmuxQuickAction.splitVertical => 'split-window -v -t "\$5"',
+    TmuxQuickAction.previousWindow => 'select-window -p -t "\$5"',
+    TmuxQuickAction.nextWindow => 'select-window -n -t "\$5"',
+    TmuxQuickAction.nextPane => 'select-pane -t "\$5:.+"',
+    TmuxQuickAction.toggleZoom => 'resize-pane -Z -t "\$5"',
+  };
+  return '$_socketSnippet $_guardSnippet exec tmux -S "\$s" $subcommand';
+}
+
 /// 分离一个确定的客户端。参数在 [tmuxKillScript] 之后再加客户端终端和 pid：
 /// 列出这个 session 的客户端，终端和 pid 都对上才分离，对不上就退出 98，不去猜别的客户端。
 const tmuxDetachScript = '$_socketSnippet $_guardSnippet '
@@ -395,6 +424,35 @@ String tmuxMouseCommand(TmuxTarget target, {required bool enable}) => _command(
       enable ? tmuxMouseOnScript : tmuxMouseUnsetScript,
       _targetArguments(target),
     );
+
+String tmuxSessionMouseQueryCommand(TmuxTarget target) =>
+    _command(tmuxSessionMouseQueryScript, _targetArguments(target));
+
+bool parseTmuxSessionMouse(String raw) {
+  final line = raw.trim().split(RegExp(r'[\r\n]+')).firstOrNull?.trim() ?? '';
+  return line == '1' || line == 'on';
+}
+
+String tmuxQuickActionCommand(TmuxTarget target, TmuxQuickAction action) =>
+    _command(_tmuxQuickActionScript(action), _targetArguments(target));
+
+/// 将星标会话排到前面，组内保持远端原始顺序（R80）。
+List<TmuxSessionRow> sortTmuxSessionsByStar(
+  List<TmuxSessionRow> sessions,
+  Set<String> starredNames,
+) {
+  if (starredNames.isEmpty || sessions.length <= 1) return sessions;
+  final starred = <TmuxSessionRow>[];
+  final unstarred = <TmuxSessionRow>[];
+  for (final row in sessions) {
+    if (starredNames.contains(row.name)) {
+      starred.add(row);
+    } else {
+      unstarred.add(row);
+    }
+  }
+  return [...starred, ...unstarred];
+}
 
 String tmuxAttachCommand(TmuxTarget target) =>
     _command(tmuxAttachScript, _targetArguments(target));

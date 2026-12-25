@@ -4,9 +4,28 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
+import '../../domain/models/host.dart' show defaultAutoTmuxSessionName;
 import '../../domain/tmux/tmux_target.dart';
 import '../ssh/ssh_service.dart';
 import 'tmux_protocol.dart';
+
+/// R71 连接时自动进 tmux 的解析结果：要么拿到已核实的 [TmuxTarget]，要么平滑退回普通终端并说明原因。
+sealed class AutoTmuxOutcome {
+  const AutoTmuxOutcome();
+}
+
+final class AutoTmuxAttached extends AutoTmuxOutcome {
+  const AutoTmuxAttached(this.target, {required this.created});
+
+  final TmuxTarget target;
+  final bool created;
+}
+
+final class AutoTmuxFallback extends AutoTmuxOutcome {
+  const AutoTmuxFallback(this.notice);
+
+  final String notice;
+}
 
 /// 在一条已经核对过指纹、登录好的 SSH 连接上执行 tmux 查询和显式操作（R21）。
 ///
@@ -95,6 +114,134 @@ class TmuxService {
     required bool enable,
   }) =>
       _action(client, tmuxMouseCommand(target, enable: enable));
+
+  /// 只读查询目标会话当前实际生效的 mouse 状态（R80）。
+  Future<bool> queryMouse(SSHClient client, TmuxTarget target) async {
+    final result = await _run(
+      client,
+      tmuxSessionMouseQueryCommand(target),
+      timeout: probeTimeout,
+      maxBytes: 4 * 1024,
+    );
+    final error = tmuxExitError(result.exitCode, result.output);
+    if (error != null) throw error;
+    return parseTmuxSessionMouse(result.output);
+  }
+
+  /// 执行终端 tmux 快捷栏的受控窗口/窗格动作（R80，先核对目标身份）。
+  Future<void> quickAction(
+    SSHClient client,
+    TmuxTarget target,
+    TmuxQuickAction action,
+  ) =>
+      _action(client, tmuxQuickActionCommand(target, action));
+
+  /// 按主机开关连接时自动解析或创建同名 tmux 目标（R71）。
+  ///
+  /// - 只做精确同名匹配（绝不用 tmux 前缀匹配）；同名不存在时显式新建并拿到完整身份。
+  /// - 远端未安装 tmux、版本不在受支持范围或读取异常时，不中断连接、不自动安装，退回普通终端并给出提示。
+  Future<AutoTmuxOutcome> resolveAutoTarget(
+    SSHClient client, {
+    required String hostKey,
+    required String sessionName,
+    TmuxSocketSpec socket = const TmuxSocketSpec.standard(),
+    String startupCommand = '',
+  }) async {
+    String cleanName;
+    try {
+      cleanName = validateNewSessionName(sessionName);
+    } on FormatException {
+      cleanName = defaultAutoTmuxSessionName;
+    }
+    final TmuxProbe probed;
+    try {
+      probed = await probe(client, socket);
+    } on ConnectionCancelledException {
+      rethrow;
+    } on Object catch (error) {
+      return AutoTmuxFallback('探测远端 tmux 失败（$error），已进入普通终端。');
+    }
+    switch (probed.availability) {
+      case TmuxAvailability.missing:
+        return const AutoTmuxFallback(
+          '远端没有安装 tmux，已进入普通终端（没有自动安装）。',
+        );
+      case TmuxAvailability.unsupported:
+        return AutoTmuxFallback(
+          '远端 ${probed.problem ?? probed.versionLine} 不在实测范围，已进入普通终端。',
+        );
+      case TmuxAvailability.failed:
+        return AutoTmuxFallback(
+          '远端 tmux 状态无法核实（${probed.problem ?? '输出异常'}），已进入普通终端。',
+        );
+      case TmuxAvailability.ready:
+        if (probed.uid == null) {
+          return const AutoTmuxFallback('没读到远端用户信息，已进入普通终端。');
+        }
+        final exact = probed.sessions
+            .where((row) => row.name == cleanName)
+            .firstOrNull;
+        if (exact != null) {
+          return AutoTmuxAttached(
+            targetOf(
+              exact,
+              hostKey: hostKey,
+              unixUser: probed.unixUser,
+              uid: probed.uid!,
+              socket: socket,
+            ),
+            created: false,
+          );
+        }
+      case TmuxAvailability.noServer:
+        if (probed.uid == null) {
+          return const AutoTmuxFallback('没读到远端用户信息，已进入普通终端。');
+        }
+    }
+    try {
+      final target = await create(
+        client,
+        hostKey: hostKey,
+        unixUser: probed.unixUser,
+        uid: probed.uid!,
+        socket: socket,
+        name: cleanName,
+        startupCommand: startupCommand,
+      );
+      return AutoTmuxAttached(target, created: true);
+    } on ConnectionCancelledException {
+      rethrow;
+    } on Object catch (error) {
+      // 并发打开两个标签时，另一个标签可能刚好建出了同名会话：再只读核对一次精确同名。
+      try {
+        final retry = await probe(client, socket);
+        if (retry.availability == TmuxAvailability.ready && retry.uid != null) {
+          final exact = retry.sessions
+              .where((row) => row.name == cleanName)
+              .firstOrNull;
+          if (exact != null) {
+            return AutoTmuxAttached(
+              targetOf(
+                exact,
+                hostKey: hostKey,
+                unixUser: retry.unixUser,
+                uid: retry.uid!,
+                socket: socket,
+              ),
+              created: false,
+            );
+          }
+        }
+      } on ConnectionCancelledException {
+        rethrow;
+      } on Object {
+        // 保留第一次创建失败原因
+      }
+      return AutoTmuxFallback(
+        '自动创建 tmux 会话“$cleanName”失败（$error），已进入普通终端。',
+      );
+    }
+  }
 
   /// 一个 session 的窗口和客户端，只读。目标不在了抛 [TmuxTargetGoneException]。
   Future<({List<TmuxWindowRow> windows, List<TmuxClientRow> clients})> details(

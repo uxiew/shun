@@ -57,6 +57,7 @@ import 'terminal_key_button.dart';
 import 'terminal_paste_sheet.dart';
 import 'session_tab_actions.dart';
 import 'terminal_special_keys.dart';
+import 'tmux_quick_bar.dart';
 import 'two_finger_swipe.dart';
 import '../server/server_panel_sheet.dart';
 import '../tailscale/tailscale_check_card.dart';
@@ -813,6 +814,16 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                             ),
                 ),
               ),
+              if (visibleSession != null &&
+                  inputSession != null &&
+                  inputSession.tmux != null &&
+                  !pictureInPicture &&
+                  !layout.tight &&
+                  !layout.hideQuickBar)
+                TmuxQuickBar(
+                  session: inputSession,
+                  transparentBackground: customBackground,
+                ),
               if (visibleSession != null &&
                   inputSession != null &&
                   !pictureInPicture &&

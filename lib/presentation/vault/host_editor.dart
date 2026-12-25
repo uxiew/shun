@@ -20,6 +20,8 @@ import '../../domain/plugins/mosh_route.dart';
 import '../../domain/plugins/plugin_host.dart';
 import '../../domain/connection/tailscale_ssh.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
+import '../../infrastructure/tmux/tmux_protocol.dart'
+    show validateNewSessionName;
 import '../desktop/host_endpoints_sheet.dart';
 import '../tailscale/catalog_source_section.dart';
 import '../ui/choice_segments.dart';
@@ -102,7 +104,9 @@ class _HostEditorState extends ConsumerState<HostEditor> {
   late final TextEditingController moshPorts;
   late final TextEditingController moshServerPath;
   late final TextEditingController moshLocale;
+  late final TextEditingController autoTmuxSession;
   late final ConnectionRouteDraft route;
+  bool autoEnterTmux = false;
   late HostProtocol protocol;
   late HostAuthMethod authMethod;
   late SshLoginMode loginMode;
@@ -195,6 +199,10 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     moshLocale = TextEditingController(
       text: host?.data[moshLocaleKey]?.toString() ?? '',
     );
+    autoEnterTmux = host?.autoEnterTmux ?? false;
+    autoTmuxSession = TextEditingController(
+      text: host?.rawAutoTmuxSessionName ?? '',
+    );
     protocol = host?.protocol ?? widget.initialProtocol;
     authMethod = host?.authMethod ?? HostAuthMethod.auto;
     loginMode = host == null ? SshLoginMode.standard : sshLoginModeOf(host);
@@ -232,6 +240,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
         moshPorts,
         moshServerPath,
         moshLocale,
+        autoTmuxSession,
       ];
 
   String get _labelOrAddress {
@@ -765,6 +774,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
       if (_endpoints.isNotEmpty) localized('远程桌面'),
       if (protocol == HostProtocol.mosh && _moshFilled) localized('Mosh 启动参数'),
       if (protocol == HostProtocol.ssh && _startupFilled) localized('启动命令'),
+      if (_sshLike && autoEnterTmux) localized('自动进 tmux'),
       if (_sshLike && _timeoutsFilled) localized('超时与保活'),
       if (_organizeFilled) localized('标签和置顶'),
     ];
@@ -910,6 +920,37 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                 maxLines: 4,
                 label: '连接后执行命令（可选）',
               ),
+            ],
+          ),
+        if (_sshLike)
+          _AdvancedBlock(
+            id: 'tmux',
+            title: 'tmux 会话',
+            hint: _hint([
+              localized('开启后，连接这台主机时自动精确附着同名 tmux 会话；没有时新建。'),
+              localized('远端未装 tmux 或版本不受支持时，自动退回普通终端，不中断连接、不自动安装。'),
+              _fieldHint('默认会话名', '留空用 shun。只能用字母、数字、_、- 和中间空格，不做前缀模糊匹配。'),
+            ]),
+            children: [
+              prism.ItemPositionProvider(
+                position: prism.ItemPosition.startAndEnd,
+                child: ShunSwitchRow(
+                  key: const ValueKey('host-auto-tmux'),
+                  title: '连接时自动进 tmux',
+                  value: autoEnterTmux,
+                  onChanged: (value) => setState(() => autoEnterTmux = value),
+                ),
+              ),
+              if (autoEnterTmux) ...[
+                const FormGap(),
+                ShunTextFormField(
+                  key: const ValueKey('host-auto-tmux-name'),
+                  controller: autoTmuxSession,
+                  label: '默认会话名',
+                  hintText: '自动（shun）',
+                  validator: _validAutoTmuxSession,
+                ),
+              ],
             ],
           ),
         if (_sshLike)
@@ -1482,6 +1523,18 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     }
   }
 
+  String? _validAutoTmuxSession(String? value) {
+    if (!autoEnterTmux) return null;
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    try {
+      validateNewSessionName(trimmed);
+      return null;
+    } on FormatException catch (error) {
+      return error.message;
+    }
+  }
+
   Future<void> _delete() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final navigator = Navigator.of(context);
@@ -1571,7 +1624,12 @@ class _HostEditorState extends ConsumerState<HostEditor> {
       data.remove(sshLoginModeKey);
     }
     route.writeTo(data, enabled: protocol != HostProtocol.telnet);
-    return HostProfile(data).withEndpoints(_endpoints);
+    return HostProfile(data)
+        .withAutoTmux(
+          enabled: keepsMosh && autoEnterTmux,
+          sessionName: keepsMosh ? autoTmuxSession.text : null,
+        )
+        .withEndpoints(_endpoints);
   }
 
   late final String _newId = const Uuid().v4();
@@ -1678,8 +1736,12 @@ class _HostEditorState extends ConsumerState<HostEditor> {
 
     if (!(_form.currentState?.validate() ?? false)) {
       failed();
-      // 写错的值可能在收着的高级里：打开，红字才看得见。只有这两组有校验，地址没填而已不必打开。
-      if (_moshFilled || _timeoutsFilled) setState(() => _advancedOpen = true);
+      // 写错的值可能在收着的高级里：打开，红字才看得见。只有这几组有校验，地址没填而已不必打开。
+      if (_moshFilled ||
+          _timeoutsFilled ||
+          (autoEnterTmux && autoTmuxSession.text.trim().isNotEmpty)) {
+        setState(() => _advancedOpen = true);
+      }
       return null;
     }
     if (_sshLike &&

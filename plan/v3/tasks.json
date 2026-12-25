@@ -3574,7 +3574,7 @@
       "id": "R71",
       "phase": "P6",
       "title": "连接时自动进 tmux（按主机开关）",
-      "status": "DEFERRED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "R23"
       ],
@@ -3593,7 +3593,9 @@
       "test_ids": [],
       "stop_condition": "所有者没开口不做。",
       "owner_role": "实施代理",
-      "evidence": [],
+      "evidence": [
+        "evidence/R71.md"
+      ],
       "commit": ""
     },
     {
@@ -3845,7 +3847,7 @@
       "id": "R80",
       "phase": "P6",
       "title": "tmux 日常操作：快捷行、会话加星、鼠标模式一键开",
-      "status": "DEFERRED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "R23"
       ],
@@ -3863,7 +3865,9 @@
       "test_ids": [],
       "stop_condition": "所有者没开口不做。不暗建、暗杀 tmux。",
       "owner_role": "实施代理",
-      "evidence": [],
+      "evidence": [
+        "evidence/R80.md"
+      ],
       "commit": ""
     },
     {

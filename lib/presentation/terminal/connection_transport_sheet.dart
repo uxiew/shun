@@ -451,6 +451,14 @@ class _TmuxPickerSheetState extends ConsumerState<TmuxPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final hostId = sourceHostIdOf(widget.session.host);
+    final vaultHost = ref
+        .watch(vaultControllerProvider)
+        .data
+        ?.hosts
+        .where((value) => value.id == hostId)
+        .firstOrNull;
+    final starred = vaultHost?.starredTmuxSessions.toSet() ?? const <String>{};
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -497,14 +505,20 @@ class _TmuxPickerSheetState extends ConsumerState<TmuxPickerSheet> {
                   if (probe.sessions.isEmpty) {
                     return const LText('没有 tmux 会话。');
                   }
+                  final ordered =
+                      sortTmuxSessionsByStar(probe.sessions, starred);
                   return ListView(
                     shrinkWrap: true,
                     children: [
                       ShunSection(children: [
-                        for (final row in probe.sessions)
+                        for (final row in ordered)
                           ShunListRow(
                             key: ValueKey('tmux-pick-${row.sessionId}'),
-                            leading: const Icon(Icons.view_quilt_outlined),
+                            leading: Icon(
+                              starred.contains(row.name)
+                                  ? Icons.star_rounded
+                                  : Icons.view_quilt_outlined,
+                            ),
                             title: row.name,
                             localizeTitle: false,
                             details: LText(
@@ -512,6 +526,31 @@ class _TmuxPickerSheetState extends ConsumerState<TmuxPickerSheet> {
                                   ? '${row.sessionId} · ${row.windows} 个窗口 · 已有 ${row.attached} 个客户端附着'
                                   : '${row.sessionId} · ${row.windows} 个窗口',
                             ),
+                            trailing: vaultHost == null
+                                ? null
+                                : IconButton(
+                                    key: ValueKey('tmux-star-${row.sessionId}'),
+                                    tooltip: localized(
+                                      starred.contains(row.name)
+                                          ? '取消星标'
+                                          : '设为星标',
+                                    ),
+                                    icon: Icon(
+                                      starred.contains(row.name)
+                                          ? Icons.star_rounded
+                                          : Icons.star_border_rounded,
+                                    ),
+                                    onPressed: () => unawaited(
+                                      ref
+                                          .read(
+                                            vaultControllerProvider.notifier,
+                                          )
+                                          .toggleStarredTmuxSession(
+                                            vaultHost.id,
+                                            row.name,
+                                          ),
+                                    ),
+                                  ),
                             onTap: () => _attach(targetOf(
                               row,
                               hostKey: tmuxHostKeyOf(widget.session),

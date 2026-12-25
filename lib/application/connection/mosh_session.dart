@@ -235,15 +235,52 @@ class MoshBootstrapCoordinator {
       attempt.handOver();
       return session;
     }
-    final outcome = await _ssh.bootstrapMosh(
-      plan: plan,
-      verifyHostKey: verifyHostKey,
-      keyboardInteractive: keyboardInteractive,
-      attempt: attempt,
-      portRange: options.portRange,
-      serverPath: options.serverPath,
-      locale: options.locale,
-    );
+    String? fallbackNotice;
+    final MoshBootstrapOutcome outcome;
+    if (host.data['_ephemeralTerminal'] != true &&
+        plan.target.host.autoEnterTmux) {
+      final auto = await _ssh.bootstrapMoshAutoTmux<ActiveTerminalSession>(
+        plan: plan,
+        verifyHostKey: verifyHostKey,
+        keyboardInteractive: keyboardInteractive,
+        attempt: attempt,
+        portRange: options.portRange,
+        serverPath: options.serverPath,
+        locale: options.locale,
+        autoSessionName: plan.target.host.autoTmuxSessionName,
+        startupCommand: plan.target.host.startupCommand ?? '',
+        tmuxOverride: _tmux,
+        thenAttached: (client, attachedOutcome, target) => _openTmux(
+          client,
+          attachedOutcome,
+          entry: entry,
+          tmux: target,
+          sessionId: sessionId,
+          host: host,
+          plan: plan,
+          verifyHostKey: verifyHostKey,
+          keyboardInteractive: keyboardInteractive,
+          terminal: terminal,
+          attempt: attempt,
+        ),
+      );
+      if (auto.attachedSession case final attached?) {
+        attempt.handOver();
+        return attached;
+      }
+      outcome = auto.fallbackOutcome!;
+      fallbackNotice = auto.fallbackNotice;
+    } else {
+      outcome = await _ssh.bootstrapMosh(
+        plan: plan,
+        verifyHostKey: verifyHostKey,
+        keyboardInteractive: keyboardInteractive,
+        attempt: attempt,
+        portRange: options.portRange,
+        serverPath: options.serverPath,
+        locale: options.locale,
+      );
+    }
     final authority = outcome.authority;
     if (attempt.isCancelled) {
       outcome.material.wipe();
@@ -264,7 +301,7 @@ class MoshBootstrapCoordinator {
       onCancelled: (session) => unawaited(session.close()),
     );
     attempt.handOver();
-    return MoshTerminalProvider.attach(
+    final attached = MoshTerminalProvider.attach(
       sessionId: sessionId,
       host: host,
       plan: plan,
@@ -274,6 +311,10 @@ class MoshBootstrapCoordinator {
       verifyHostKey: verifyHostKey,
       keyboardInteractive: keyboardInteractive,
     );
+    if (fallbackNotice != null) {
+      terminal.showNotice('\r\n\x1b[33m[tmux] $fallbackNotice\x1b[0m\r\n');
+    }
+    return attached;
   }
 
   Future<ActiveTerminalSession> _openTmux(

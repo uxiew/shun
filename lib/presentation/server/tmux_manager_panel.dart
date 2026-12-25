@@ -28,6 +28,8 @@ class TmuxManagerPanel extends StatefulWidget {
     required this.session,
     required this.snippets,
     required this.onAttach,
+    this.starredNames = const {},
+    this.onToggleStar,
     this.service = const TmuxService(),
     this.refreshInterval = const Duration(seconds: 5),
   });
@@ -35,6 +37,8 @@ class TmuxManagerPanel extends StatefulWidget {
   final ActiveTerminalSession session;
   final List<CommandSnippet> snippets;
   final Future<void> Function(TmuxTarget target) onAttach;
+  final Set<String> starredNames;
+  final ValueChanged<String>? onToggleStar;
   final TmuxService service;
   final Duration refreshInterval;
 
@@ -114,9 +118,10 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
   List<TmuxSessionRow> get _visibleSessions {
     // 只有列表可信（ready）时才列出会话：读失败、版本不在范围时即便有行也不给操作入口。
     final probe = _probe;
-    final sessions = probe?.availability == TmuxAvailability.ready
+    final rawSessions = probe?.availability == TmuxAvailability.ready
         ? probe!.sessions
         : const <TmuxSessionRow>[];
+    final sessions = sortTmuxSessionsByStar(rawSessions, widget.starredNames);
     final query = _search.text.trim().toLowerCase();
     if (query.isEmpty) return sessions;
     return sessions
@@ -370,10 +375,15 @@ class _TmuxManagerPanelState extends State<TmuxManagerPanel> {
                       itemCount: values.length,
                       itemBuilder: (context, index) {
                         final row = values[index];
+                        final isStarred = widget.starredNames.contains(row.name);
                         return _SessionCard(
                           key: ValueKey('${row.server.pid}${row.sessionId}'),
                           row: row,
                           operable: operable,
+                          starred: isStarred,
+                          onToggleStar: widget.onToggleStar == null
+                              ? null
+                              : () => widget.onToggleStar!(row.name),
                           boundHere: bound != null &&
                               bound.target.server == row.server &&
                               bound.target.sessionId == row.sessionId,
@@ -428,6 +438,8 @@ class _SessionCard extends StatefulWidget {
     super.key,
     required this.row,
     required this.operable,
+    this.starred = false,
+    this.onToggleStar,
     required this.boundHere,
     required this.boundClientTty,
     required this.loadDetails,
@@ -438,6 +450,8 @@ class _SessionCard extends StatefulWidget {
 
   final TmuxSessionRow row;
   final bool operable;
+  final bool starred;
+  final VoidCallback? onToggleStar;
   final bool boundHere;
   final String? boundClientTty;
   final Future<({List<TmuxWindowRow> windows, List<TmuxClientRow> clients})>
@@ -497,6 +511,17 @@ class _SessionCardState extends State<_SessionCard> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.onToggleStar != null)
+              IconButton(
+                key: ValueKey('tmux-panel-star-${row.sessionId}'),
+                tooltip: localized(widget.starred ? '取消星标' : '设为星标'),
+                onPressed: widget.onToggleStar,
+                icon: Icon(
+                  widget.starred
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                ),
+              ),
             IconButton(
               tooltip: localized('在新标签里附着'),
               onPressed: widget.operable ? widget.onAttach : null,

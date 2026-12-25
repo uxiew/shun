@@ -2890,6 +2890,66 @@ const englishTranslations = <String, String>{
   '桌面连接失败': 'Desktop connection failed',
   '远控': 'Remote desktop',
   '主机不存在': 'Host not found',
+  // R71 & R80：连接时自动进 tmux、快捷操作栏、会话星标与一键鼠标开关
+  '自动进 tmux': 'Auto-enter tmux',
+  'tmux 会话': 'tmux session',
+  '开启后，连接这台主机时自动精确附着同名 tmux 会话；没有时新建。':
+      'When enabled, connecting attaches to the exact-named tmux session or creates it if absent.',
+  '远端未装 tmux 或版本不受支持时，自动退回普通终端，不中断连接、不自动安装。':
+      'Falls back to a plain terminal without aborting or auto-installing if tmux is missing or unsupported.',
+  '默认会话名': 'Default session name',
+  '留空用 shun。只能用字母、数字、_、- 和中间空格，不做前缀模糊匹配。':
+      'Leave blank for shun. Letters, digits, _, -, and inner spaces only; never prefix-matched.',
+  '连接时自动进 tmux': 'Auto-enter tmux on connect',
+  '自动（shun）': 'Auto (shun)',
+  r'探测远端 tmux 失败（$error），已进入普通终端。':
+      r'Could not probe remote tmux ($error); opened a plain terminal.',
+  '远端没有安装 tmux，已进入普通终端（没有自动安装）。':
+      'tmux is not installed on the server; opened a plain terminal (not installed automatically).',
+  r'远端 ${probed.problem ?? probed.versionLine} 不在实测范围，已进入普通终端。':
+      r'Remote ${probed.problem ?? probed.versionLine} is outside the tested range; opened a plain terminal.',
+  '输出异常': 'unexpected output',
+  r"远端 tmux 状态无法核实（${probed.problem ?? '输出异常'}），已进入普通终端。":
+      r"Could not verify remote tmux state (${probed.problem ?? '输出异常'}); opened a plain terminal.",
+  '没读到远端用户信息，已进入普通终端。':
+      'Could not read the remote user account; opened a plain terminal.',
+  r'自动创建 tmux 会话“$cleanName”失败（$error），已进入普通终端。':
+      r'Could not create tmux session “$cleanName” ($error); opened a plain terminal.',
+  '需要先有一个连着的同主机 SSH 标签才能切换鼠标模式':
+      'Requires a connected SSH tab on the same host to toggle mouse mode',
+  r'已开启会话 ${binding.target.displayName} 的鼠标（不改 tmux.conf）':
+      r'Enabled mouse mode for session ${binding.target.displayName} (tmux.conf unchanged)',
+  r'已恢复会话 ${binding.target.displayName} 的全局鼠标设置':
+      r'Restored global mouse setting for session ${binding.target.displayName}',
+  '需要先有一个连着的同主机 SSH 标签才能发 tmux 控制命令':
+      'Requires a connected SSH tab on the same host to send tmux commands',
+  '需要先有一个连着的同主机 SSH 标签才能分离客户端':
+      'Requires a connected SSH tab on the same host to detach the client',
+  '切换或收藏 tmux 会话': 'Switch or star tmux sessions',
+  '鼠标': 'Mouse',
+  '切换此会话鼠标模式': 'Toggle mouse for this session',
+  '鼠标开': 'Mouse on',
+  '鼠标关': 'Mouse off',
+  '取消此会话鼠标覆盖': 'Clear session mouse override',
+  '一键开启此会话鼠标': 'Enable mouse for this session',
+  '新窗口': 'New win',
+  '新建 tmux 窗口': 'New tmux window',
+  '左右分屏': 'Split L/R',
+  '左右切分窗格': 'Split pane left and right',
+  '上下分屏': 'Split T/B',
+  '上下切分窗格': 'Split pane top and bottom',
+  '切窗格': 'Next pane',
+  '切换到下一窗格': 'Switch to next pane',
+  '上一窗': 'Prev win',
+  '切换到上一窗口': 'Previous window',
+  '下一窗': 'Next win',
+  '切换到下一窗口': 'Next window',
+  '缩放': 'Zoom',
+  '最大化或还原当前窗格': 'Zoom or unzoom active pane',
+  '分离': 'Detach',
+  '分离本标签客户端': 'Detach this tab client',
+  '取消星标': 'Unstar',
+  '设为星标': 'Star',
 };
 
 /// Ordered fragments cover dynamic values and infrastructure errors that are

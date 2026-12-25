@@ -96,6 +96,14 @@ const hiddenHostKey = 'shunHidden';
 /// Unknown desktop/plugin fields remain in [data] and survive every save/sync.
 const terminalKeysKey = 'terminalKeys';
 
+/// 连接时自动进入 tmux 会话开关与默认会话名（R71，默认关闭）。
+const autoEnterTmuxKey = 'shunAutoTmux';
+const autoTmuxSessionKey = 'shunAutoTmuxSession';
+const defaultAutoTmuxSessionName = 'shun';
+
+/// 这台主机收藏（星标）的 tmux 会话名列表（R80，仅名称、不含凭据）。
+const starredTmuxSessionsKey = 'shunStarredTmuxSessions';
+
 class HostProfile {
   HostProfile(Map<String, dynamic> value)
       : data = Map<String, dynamic>.from(value);
@@ -256,6 +264,75 @@ class HostProfile {
       next.remove(terminalKeysKey);
     } else {
       next[terminalKeysKey] = keys;
+    }
+    return HostProfile(next);
+  }
+
+  /// 连接时是否自动进入（精确同名附着或新建）远端 tmux 会话（R71，默认 false）。
+  bool get autoEnterTmux => data[autoEnterTmuxKey] == true;
+
+  String? get rawAutoTmuxSessionName {
+    final raw = data[autoTmuxSessionKey]?.toString().trim();
+    return raw == null || raw.isEmpty ? null : raw;
+  }
+
+  String get autoTmuxSessionName =>
+      rawAutoTmuxSessionName ?? defaultAutoTmuxSessionName;
+
+  HostProfile withAutoTmux({
+    required bool enabled,
+    String? sessionName,
+  }) {
+    final next = Map<String, dynamic>.from(data);
+    if (enabled) {
+      next[autoEnterTmuxKey] = true;
+    } else {
+      next.remove(autoEnterTmuxKey);
+    }
+    final trimmed = sessionName?.trim() ?? '';
+    if (trimmed.isEmpty || trimmed == defaultAutoTmuxSessionName) {
+      next.remove(autoTmuxSessionKey);
+    } else {
+      next[autoTmuxSessionKey] = trimmed;
+    }
+    return HostProfile(next);
+  }
+
+  /// 这台主机上收藏的 tmux 会话名（R80），保持添加顺序且去重。
+  List<String> get starredTmuxSessions {
+    final raw = data[starredTmuxSessionsKey];
+    if (raw is! List) return const [];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final item in raw) {
+      final name = item.toString().trim();
+      if (name.isNotEmpty && seen.add(name)) {
+        result.add(name);
+      }
+    }
+    return List.unmodifiable(result);
+  }
+
+  bool isTmuxSessionStarred(String sessionName) =>
+      starredTmuxSessions.contains(sessionName.trim());
+
+  HostProfile withStarredTmuxSession(
+    String sessionName, {
+    required bool starred,
+  }) {
+    final target = sessionName.trim();
+    if (target.isEmpty) return this;
+    final current = List<String>.from(starredTmuxSessions);
+    if (starred) {
+      if (!current.contains(target)) current.add(target);
+    } else {
+      current.removeWhere((name) => name == target);
+    }
+    final next = Map<String, dynamic>.from(data);
+    if (current.isEmpty) {
+      next.remove(starredTmuxSessionsKey);
+    } else {
+      next[starredTmuxSessionsKey] = current;
     }
     return HostProfile(next);
   }

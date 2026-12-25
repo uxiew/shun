@@ -442,6 +442,16 @@ class VaultController extends StateNotifier<VaultState> {
   ) =>
       updateHostChecked(id, (current, _) => change(current));
 
+  /// 切换一台主机上的星标 tmux 会话名称（R80）。
+  Future<void> toggleStarredTmuxSession(String hostId, String sessionName) =>
+      updateHost(
+        hostId,
+        (current) => current.withStarredTmuxSession(
+          sessionName,
+          starred: !current.isTmuxSessionStarred(sessionName),
+        ),
+      );
+
   /// 同 [updateHost]，但 [change] 还能看到同一时刻的全部主机，用来做跨主机的检查
   /// ——比如一台目录设备只能关联一台主机（X05），分两步查的话中间可能被别处写进第二台。
   Future<void> updateHostChecked(

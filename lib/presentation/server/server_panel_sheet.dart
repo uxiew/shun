@@ -10,6 +10,7 @@ import '../../application/connection/session_controller.dart';
 import '../../application/vault/vault_controller.dart';
 import '../../domain/models/host.dart';
 import '../../domain/tmux/tmux_target.dart';
+import '../../domain/vault/host_identity.dart';
 import '../../infrastructure/ssh/server_monitor_service.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
 import '../../infrastructure/ssh/system_management_service.dart';
@@ -184,11 +185,32 @@ class _ServerPanelSheetState extends ConsumerState<ServerPanelSheet> {
                 ),
                 _managed(
                   live,
-                  TmuxManagerPanel(
-                    session: widget.session,
-                    snippets: widget.snippets,
-                    onAttach: _attachTmux,
-                  ),
+                  Builder(builder: (context) {
+                    final hostId = sourceHostIdOf(widget.session.host);
+                    final vaultHost = ref
+                        .watch(vaultControllerProvider)
+                        .data
+                        ?.hosts
+                        .where((value) => value.id == hostId)
+                        .firstOrNull;
+                    return TmuxManagerPanel(
+                      session: widget.session,
+                      snippets: widget.snippets,
+                      starredNames:
+                          vaultHost?.starredTmuxSessions.toSet() ?? const {},
+                      onToggleStar: vaultHost == null
+                          ? null
+                          : (name) => unawaited(
+                                ref
+                                    .read(vaultControllerProvider.notifier)
+                                    .toggleStarredTmuxSession(
+                                      vaultHost.id,
+                                      name,
+                                    ),
+                              ),
+                      onAttach: _attachTmux,
+                    );
+                  }),
                 ),
                 _managed(
                   live,

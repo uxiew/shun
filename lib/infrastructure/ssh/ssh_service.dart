@@ -465,9 +465,11 @@ class SshService {
   SshService({
     TcpDialer? dialer,
     this.tailscaleCheckWait = const Duration(minutes: 10),
+    this.tmuxService = const TmuxService(),
   }) : _dial = dialer ?? _systemDial;
 
   final TcpDialer _dial;
+  final TmuxService tmuxService;
 
   /// 让钥匙签名：弹框、等人碰钥匙都在这里面（界面启动时装上，见 app.dart）。测试里换成软件认证器。
   /// 为 null 时用不了安全密钥，登录到签名那一步报 [SecurityKeyNeedsUser]。
@@ -1078,6 +1080,106 @@ class SshService {
     }
   }
 
+  /// R71：Mosh 主机开启「连接时自动进 tmux」时的单次 SSH 引导：
+  /// 同一条已认证 SSH 先解析或创建同名 [TmuxTarget]；成功则让 mosh-server 附着该目标并完成客户端核对，
+  /// 远端未安装 tmux 或无法操作则平滑回退到普通 mosh-server 并附带提示语，全程只拨一次 SSH。
+  Future<({MoshBootstrapOutcome? fallbackOutcome, String? fallbackNotice, T? attachedSession})>
+      bootstrapMoshAutoTmux<T>({
+    required RoutePlan plan,
+    required HostKeyVerifier verifyHostKey,
+    KeyboardInteractiveHandler? keyboardInteractive,
+    required ConnectionAttempt attempt,
+    (int, int) portRange = MoshBootstrap.defaultPortRange,
+    String? serverPath,
+    String? locale,
+    required String autoSessionName,
+    String startupCommand = '',
+    TmuxService? tmuxOverride,
+    required Future<T> Function(
+      SSHClient client,
+      MoshBootstrapOutcome outcome,
+      TmuxTarget target,
+    ) thenAttached,
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    try {
+      attempt.throwIfCancelled();
+      if (plan.entry is! DirectEntry || plan.jumps.isNotEmpty) {
+        throw StateError('Mosh 只能直连，不能经代理或跳板机引导');
+      }
+      final clients = await _establishSsh(
+        plan,
+        verifyHostKey,
+        keyboardInteractive,
+        attempt,
+        ConnectionPurpose.fresh,
+      );
+      final peer = attempt.directPeer;
+      if (peer == null) {
+        throw StateError('拿不到这次 SSH 连上的 IP 地址，不知道 Mosh 的 UDP 该发往哪里');
+      }
+      final resolved = await attempt.waitFor(
+        (tmuxOverride ?? tmuxService).resolveAutoTarget(
+          clients.last,
+          hostKey: plan.target.endpoint.authority,
+          sessionName: autoSessionName,
+          startupCommand: startupCommand,
+        ),
+      );
+      attempt.report(ConnectionStage(
+        ConnectionStep.moshServer,
+        label: plan.target.host.label,
+        detail: plan.target.endpoint.authority,
+      ));
+      switch (resolved) {
+        case AutoTmuxAttached(:final target):
+          final command = MoshBootstrap.command(
+            portRange: portRange,
+            serverPath: serverPath,
+            locale: locale,
+            tmux: target,
+          );
+          final outcome = await _atHop(
+            plan,
+            0,
+            '启动 mosh-server 失败',
+            () => attempt.waitFor(_startMoshServer(
+                clients.last, peer, command, portRange, timeout,
+                tmux: true)),
+            passThrough: _isBootstrapVerdict,
+          );
+          final session = await thenAttached(clients.last, outcome, target);
+          return (
+            fallbackOutcome: null,
+            fallbackNotice: null,
+            attachedSession: session,
+          );
+        case AutoTmuxFallback(:final notice):
+          final command = MoshBootstrap.command(
+            portRange: portRange,
+            serverPath: serverPath,
+            locale: locale,
+          );
+          final outcome = await _atHop(
+            plan,
+            0,
+            '启动 mosh-server 失败',
+            () => attempt.waitFor(_startMoshServer(
+                clients.last, peer, command, portRange, timeout,
+                tmux: false)),
+            passThrough: _isBootstrapVerdict,
+          );
+          return (
+            fallbackOutcome: outcome,
+            fallbackNotice: notice,
+            attachedSession: null,
+          );
+      }
+    } finally {
+      attempt.releasePartial();
+    }
+  }
+
   /// 远端给出的明确结论（没装、路径不对、tmux 目标不在了……）原样抛给调用方，不包成「哪一跳哪一步」的报错：
   /// 失败页、恢复策略都按类型认它们。
   static bool _isBootstrapVerdict(Object error) =>
@@ -1252,7 +1354,40 @@ class SshService {
         aiTmuxRun,
       );
     }
-    return _openShell(
+    String? autoTmuxFallbackNotice;
+    if (aiLaunch == null &&
+        aiTmuxRun == null &&
+        purpose == ConnectionPurpose.fresh &&
+        host.data['_ephemeralTerminal'] != true &&
+        plan.target.host.autoEnterTmux) {
+      final resolved = await pending.waitFor(
+        tmuxService.resolveAutoTarget(
+          clients.last,
+          hostKey: plan.target.endpoint.authority,
+          sessionName: plan.target.host.autoTmuxSessionName,
+          startupCommand: plan.target.host.startupCommand ?? '',
+        ),
+      );
+      switch (resolved) {
+        case AutoTmuxAttached(:final target):
+          return _openTmuxAttach(
+            sessionId,
+            host,
+            plan,
+            clients,
+            verifyHostKey,
+            keyboardInteractive,
+            terminal,
+            pending,
+            target,
+            purpose,
+            null,
+          );
+        case AutoTmuxFallback(:final notice):
+          autoTmuxFallbackNotice = notice;
+      }
+    }
+    final session = await _openShell(
       sessionId,
       host,
       plan,
@@ -1265,6 +1400,10 @@ class SshService {
       aiLaunch,
       onExecAttempted,
     );
+    if (autoTmuxFallbackNotice != null) {
+      terminal.showNotice('\r\n\x1b[33m[tmux] $autoTmuxFallbackNotice\x1b[0m\r\n');
+    }
+    return session;
   }
 
   /// 按路线逐跳建到目标，每一跳都验完指纹、登录成功。返回各跳 client，最后一个是目标。
