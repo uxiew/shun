@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example.surface_rdp",
+  "displayName": "Example Surface Desktop Provider",
+  "version": "0.1.0",
+  "apiMajor": 1,
+  "apiMinor": 1,
+  "deployment": "android-service",
+  "capabilities": [
+    "remote-desktop-surface"
+  ],
+  "supportedRoutes": [
+    "host-tunnel"
+  ],
+  "platforms": [
+    "android"
+  ],
+  "permissions": [
+    "own-session-ephemeral-secret",
+    "own-session-input-output"
+  ],
+  "packageName": "example.desktop.surface",
+  "serviceClass": "example.desktop.surface.SurfaceProviderService",
+  "license": "Apache-2.0",
+  "sourceUrl": "https://example.invalid/surface-provider"
+}

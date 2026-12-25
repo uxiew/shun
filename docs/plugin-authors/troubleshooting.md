@@ -1,6 +1,6 @@
 # 出错了怎么查
 
-> 对应插件 API **1.0**（2026-10-07）。宿主的插件 API 版本在「设置 → 插件（实验）」最底下；不是 1.0 时，先看这页有没有跟着改。
+> 对应插件 API **1.1**（2026-12-24）。宿主的插件 API 版本在「设置 → 插件（实验）」最底下；不是 1.1 时，先看这页有没有跟着改。
 
 按你看到的那句话找。标「实测」的是在 Android 15（API 35）arm64 模拟器上真撞出来的；没标的话取自宿主代码里的原句，没专门复现。
 
@@ -60,6 +60,8 @@ adb logcat -s ShunHello ShunPlugins AndroidRuntime:E
 | 不兼容：某个字段的格式不对，比如「version 必须是 x.y.z：0.3」「pluginId 格式无效：…」「displayName 为空或含控制字符」「schemaVersion 必须是 1」「permissions 取值无效：…」「capabilities 有重复项」 | 描述符的那个字段不合规则 | 跑自查（README 第 4 步），对照 [contract.md](contract.md) 第 2 节每个字段的规则改 |
 | 不兼容：「displayName 含看不见的方向控制或零宽字符」「license/sourceUrl 含控制字符或…」 | 字段里有 U+200B–U+200F、U+202A–U+202E、U+2060–U+2069、U+FEFF、U+061C，多半是从网页或文档复制时带进来的。这些字符能让名字显示得和实际不一样，宿主一律不收（X11 起） | 删掉重打一遍；阿拉伯文、希伯来文不需要这些字符也能正常显示 |
 | 不兼容：API major 2 不兼容（宿主 1）（实测，用测试插件 echo-apimajor2） | `apiMajor` 不是 1 | 写 `1`。版本规则见 compatibility.md |
+| 不兼容：`remote-desktop-surface 要求插件 apiMinor >= 1` | 描述符声明了 `remote-desktop-surface`，但 `apiMinor` 还是 `0` | 把 `apiMinor` 升为 `1`，并实现 `IShunProvider` v1.1 末尾追加的三个 `*SurfaceSession` 方法 |
+| 不兼容：`external-app` 不能声明 `remote-desktop-surface` 或 `host-tunnel` | 外部拉起类型（`deployment: "external-app"`）误写了内嵌表面或受控隧道能力 | 伴生服务插件 `deployment` 必须写 `android-service` |
 | 不兼容：未知能力：… | `capabilities` 里有宿主不认识的名字，而 `apiMinor` 又不比宿主新 | 只写 contract.md 里列的能力 |
 | 不兼容：描述符自称的服务类与实际声明插件 action 的服务不一致 | 改了包名或类名，描述符的 `serviceClass` 没跟着改 | 改成服务的全名 |
 | 已拒绝：描述符声称的包名与实际安装包不一致 | 描述符的 `packageName` 不等于 applicationId | 改成一样 |
@@ -106,6 +108,8 @@ adb logcat -s ShunHello ShunPlugins AndroidRuntime:E
 | 中断：插件进程没了 | 插件崩了，或被系统、被你杀了 | 看 `AndroidRuntime:E` |
 | 中断：本 App 断开了这个插件（停用、撤销批准或插件包变了） | 会话开着时你重装了插件，或者在宿主里停用、撤销了 | 正常 |
 | 发送失败：插件没有及时读取，输入积压超过上限 | 你的插件不读输入，宿主替你排的 1 MiB 满了 | 会话线程要一直读 |
+| 内嵌远控黑屏或停在连接中（`openSurfaceSession`） | 插件没在握手后经 `IShunHost.onSessionEvent` 回报 `active`，或没往 `outputSurface` 提交缓冲区 | 建好渲染线程后先回报 `active`；每次写完像素后提交 `Surface` 帧；`closeSurfaceSession` 里释放 `Surface` 并回报 `closed` |
+| 内嵌远控收不到触控/按键或剪贴板（`controlStream`） | 插件没持续读取 `controlStream` 上的 4 字节小端帧头 `[u8 type, u8 flags, u16 lenLE]`，或端点没打开 `clipboardSharing` | 按 [contract.md](contract.md) 第 6 节循环读取 `0x01`–`0x04` 控制帧；`0x04` 剪贴板帧只在插件获批 `own-session-input-output` 且用户显式开启端点剪贴板开关时才会收发 |
 | 插件页「事件」里有「droppedEvent … 旧代次」「… 序号不递增」「… 不是这个插件的会话」 | 你发的会话事件代次不对、序号没递增，或用了别的句柄 | `generation` 原样用宿主给的；`sequence` 每个会话从 1 递增 |
 
 ## 别的

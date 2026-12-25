@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 零 INTERNET 权限：网络完全由宿主 TunnelSupervisor 按 RoutePlan 建立后通过 socketpair FD 注入！ -->
+    <queries>
+        <package android:name="${hostPackage}" />
+    </queries>
+
+    <application android:label="shun surface companion skeleton" android:allowBackup="false">
+        <service
+            android:name=".SurfaceCompanionProviderService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="top.xdwa.shun.plugin.action.PROVIDER_V1" />
+            </intent-filter>
+            <meta-data
+                android:name="top.xdwa.shun.plugin.DESCRIPTOR"
+                android:resource="@raw/shun_plugin" />
+        </service>
+    </application>
+</manifest>

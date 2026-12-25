@@ -5,7 +5,7 @@ import 'dart:convert';
 
 /// 宿主当前实现的插件 API 版本。major 变了就是不兼容；minor 只追加能力。
 const hostApiMajor = 1;
-const hostApiMinor = 0;
+const hostApiMinor = 1;
 
 /// 描述符 JSON 的最大字节数。再大就不是"描述"了，直接拒绝。
 const maxDescriptorBytes = 16 * 1024;
@@ -24,7 +24,10 @@ enum Capability {
   deviceCatalog('device-catalog', 0),
   terminalSession('terminal-session', 0),
   remoteDesktopExternal('remote-desktop-external', 0),
-  remoteDesktopSurface('remote-desktop-surface', 0),
+
+  /// v1.1 起提供跨进程/进程内内嵌画面会话（openSurfaceSession）：
+  /// 独立插件必须声明 apiMinor >= 1，防止旧 v1.0 Stub 上触发静默空事务。
+  remoteDesktopSurface('remote-desktop-surface', 1),
 
   /// 只有随包内置的 provider 能声明：路由（Direct/SOCKS/ProxyJump）决定流量走哪，
   /// 交给第三方就等于交出"代理或跳板失败时不偷偷直连"这条底线。
@@ -44,7 +47,11 @@ enum RouteSupport {
   socks5ProxyJump('socks5-proxy-jump'),
 
   /// 由提供方自己的网络和账号负责（外部 App）。不继承宿主的 SSH 路由。
-  providerManaged('provider-managed');
+  providerManaged('provider-managed'),
+
+  /// v1.1 新增：由宿主按主机 RoutePlan 拨通隧道后，通过 socketpair FD 交给插件；
+  /// 插件自身不接触代理口令或跳板私钥，也不直接拨号。
+  hostTunnel('host-tunnel');
 
   const RouteSupport(this.wire);
   final String wire;
@@ -198,6 +205,11 @@ class PluginDescriptor {
     for (final name in _stringList(m, 'capabilities', min: 1)) {
       final known = Capability.values.where((c) => c.wire == name).firstOrNull;
       if (known != null && known.sinceMinor <= hostApiMinor) {
+        if (deployment != Deployment.bundled && apiMinor < known.sinceMinor) {
+          throw DescriptorException(
+            '${known.wire} 要求 apiMinor >= ${known.sinceMinor}（当前 $apiMinor）',
+          );
+        }
         capabilities.add(known);
       } else if (apiMinor > hostApiMinor) {
         ignored.add(name); // 插件比宿主新：认不出的能力不可调用，但不否定整个插件
@@ -260,6 +272,12 @@ class PluginDescriptor {
     if (capabilities.contains(Capability.route) &&
         deployment != Deployment.bundled) {
       throw const DescriptorException('route 能力只允许随包内置的 provider 声明');
+    }
+    if (deployment == Deployment.externalApp &&
+        capabilities.contains(Capability.remoteDesktopSurface)) {
+      throw const DescriptorException(
+        'external-app 不能声明 remote-desktop-surface：外部 App 无法向宿主纹理渲染画面',
+      );
     }
     if (deployment == Deployment.externalApp &&
         (routes.length != 1 || routes.single != RouteSupport.providerManaged)) {

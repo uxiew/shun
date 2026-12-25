@@ -1,6 +1,6 @@
 # plugin_api
 
-插件契约 v1 的类型和判定规则。只有纯 Dart 逻辑，没有 IPC、没有 Android 代码。宿主 App 用它判定插件能不能用；
+插件契约 v1.1（`hostApiMajor = 1, hostApiMinor = 1`）的类型和判定规则。只有纯 Dart 逻辑，没有 IPC、没有 Android 代码。宿主 App 用它判定插件能不能用、校验路由能力（含 `host-tunnel` 受控隧道流）与内嵌远控表面控制帧契约（`lib/src/desktop_surface.dart`）；
 插件作者用它在构建前自查描述符。
 
 许可：Apache-2.0（同目录 `LICENSE`）。宿主（GPL-3.0-or-later）把它作为依赖编进去，见根目录 `NOTICE.md`。

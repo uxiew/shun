@@ -23,6 +23,7 @@ object ProcessEngine {
     private var engine: FlutterEngine? = null
     private var connection: ConnectionChannel? = null
     private var plugins: PluginBridge? = null
+    private var desktopSurface: DesktopSurfaceChannel? = null
     private var windowSecurity: WindowSecurityChannel? = null
     private var diagnostics: DiagnosticsChannel? = null
     private var securityKey: SecurityKeyChannel? = null
@@ -36,7 +37,8 @@ object ProcessEngine {
         val created = FlutterEngine(app)
         val messenger = created.dartExecutor.binaryMessenger
         connection = ConnectionChannel(app, messenger)
-        plugins = PluginBridge(app, messenger)
+        plugins = PluginBridge(app, messenger, created.renderer)
+        desktopSurface = DesktopSurfaceChannel(messenger, created.renderer)
         windowSecurity = WindowSecurityChannel(messenger)
         diagnostics = DiagnosticsChannel(app, messenger)
         securityKey = SecurityKeyChannel(app, messenger)
@@ -87,6 +89,8 @@ object ProcessEngine {
         connection = null
         plugins?.dispose()
         plugins = null
+        desktopSurface?.dispose()
+        desktopSurface = null
         windowSecurity?.dispose()
         windowSecurity = null
         diagnostics?.dispose()

@@ -12,6 +12,7 @@ import 'application/app/fork_features.dart';
 import 'application/app/sensitive_screen.dart';
 import 'application/app/settings_controller.dart';
 import 'application/connection/session_controller.dart';
+import 'application/vault/host_endpoint_migration.dart';
 import 'infrastructure/ssh/connection_platform_service.dart';
 import 'presentation/home_shell.dart';
 import 'presentation/ui/prism_theme.dart';
@@ -39,6 +40,8 @@ class _ShunAppState extends ConsumerState<ShunApp> with WidgetsBindingObserver {
     ref.read(sessionControllerProvider.notifier);
     // 连接记录（R25）一启动就读盘：主机菜单按已经读到的判断「有没有记录」，不在点开菜单时等读盘。
     ref.read(connectionEventLogProvider.notifier);
+    // 老远控条目（shun_rustdesk）一次性幂等迁移为 HostProfile 多端点（ADR-16 §3.3）。
+    ref.read(hostEndpointMigrationProvider);
     // 连接在哪都可能走到要碰钥匙（新开标签、重连、测试连接），弹框不依赖发起连接的页面还在不在。
     ref.read(sshServiceProvider).securityKeySigner =
         (request) => signWithSecurityKey(

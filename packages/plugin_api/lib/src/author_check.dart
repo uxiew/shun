@@ -73,14 +73,19 @@ class AuthorCheck {
         '${d.ignoredNewerCapabilities.join('、')}',
       );
     }
-    if (!d.capabilities.contains(Capability.terminalSession)) {
+    if (!d.capabilities.contains(Capability.terminalSession) &&
+        !d.capabilities.contains(Capability.remoteDesktopSurface)) {
       warnings.add(
         '没有声明 terminal-session：装上能批准，但宿主不会调用这个插件的任何能力——'
         '详情页没有「会话测试」，主机编辑器的「插件」里也选不到它',
       );
     }
     final unused = d.capabilities
-        .where((c) => c != Capability.terminalSession)
+        .where(
+          (c) =>
+              c != Capability.terminalSession &&
+              c != Capability.remoteDesktopSurface,
+        )
         .map((c) => c.wire);
     if (unused.isNotEmpty) {
       warnings.add(
@@ -88,7 +93,8 @@ class AuthorCheck {
         '但宿主哪儿都不会调用它（见 docs/plugin-authors/capabilities.md）',
       );
     }
-    if (d.permissions.contains(Permission.ownSessionEphemeralSecret)) {
+    if (d.permissions.contains(Permission.ownSessionEphemeralSecret) &&
+        !d.capabilities.contains(Capability.remoteDesktopSurface)) {
       warnings.add(
         'own-session-ephemeral-secret 只给 Mosh 插件：别的插件写了也拿不到任何东西，'
         '会话测试和主机连接也都不给开，还会让用户以为你要凭据',
@@ -99,6 +105,13 @@ class AuthorCheck {
       warnings.add(
         '声明了 terminal-session 却没申请 own-session-input-output：'
         '详情页的权限一栏会是空的，用户看不出它要收发会话数据',
+      );
+    }
+    if (d.capabilities.contains(Capability.remoteDesktopSurface) &&
+        !d.permissions.contains(Permission.ownSessionInputOutput)) {
+      warnings.add(
+        '声明了 remote-desktop-surface 却没申请 own-session-input-output：'
+        '无法接收指针与键盘控制流',
       );
     }
     if (d.license == null) {

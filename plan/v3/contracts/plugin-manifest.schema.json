@@ -73,7 +73,8 @@
           "socks5-connect",
           "proxy-jump",
           "socks5-proxy-jump",
-          "provider-managed"
+          "provider-managed",
+          "host-tunnel"
         ]
       }
     },
@@ -166,7 +167,7 @@
       }
     },
     {
-      "$comment": "外部 App 用自己的网络和账号，不继承 SSH 路由。",
+      "$comment": "外部 App 用自己的网络和账号，不继承 SSH 路由，也不能声明内嵌画面能力。",
       "if": {
         "required": [
           "deployment"
@@ -183,6 +184,39 @@
             "const": [
               "provider-managed"
             ]
+          },
+          "capabilities": {
+            "not": {
+              "contains": {
+                "const": "remote-desktop-surface"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "$comment": "v1.1 起才定义 openSurfaceSession AIDL 方法；独立插件声明 remote-desktop-surface 必须 apiMinor >= 1。",
+      "if": {
+        "required": [
+          "deployment",
+          "capabilities"
+        ],
+        "properties": {
+          "deployment": {
+            "const": "android-service"
+          },
+          "capabilities": {
+            "contains": {
+              "const": "remote-desktop-surface"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "apiMinor": {
+            "minimum": 1
           }
         }
       }

@@ -6,10 +6,12 @@ package example.shun.hello;
 import android.app.Service;
 import android.content.Intent;
 import android.os.Binder;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.util.Log;
+import android.view.Surface;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -147,6 +149,37 @@ public final class HelloProviderService extends Service {
             if (printableKey != null) Arrays.fill(printableKey, (byte) 0);
             close(stream);
             throw new UnsupportedOperationException("样例插件不提供 Mosh 会话");
+        }
+
+        @Override
+        public void openSurfaceSession(
+                String handle,
+                long generation,
+                Surface outputSurface,
+                ParcelFileDescriptor tunnelStream,
+                ParcelFileDescriptor controlStream,
+                Bundle options,
+                byte[] ephemeralSecret) {
+            try {
+                requireHost("openSurfaceSession");
+            } finally {
+                if (ephemeralSecret != null) Arrays.fill(ephemeralSecret, (byte) 0);
+                close(tunnelStream);
+                close(controlStream);
+                if (outputSurface != null) outputSurface.release();
+            }
+            throw new UnsupportedOperationException("样例插件不提供内嵌远程桌面会话");
+        }
+
+        @Override
+        public void resizeSurfaceSession(String handle, long generation, int widthPx, int heightPx, int densityDpi) {
+            requireHost("resizeSurfaceSession");
+            throw new UnsupportedOperationException("样例插件不提供内嵌远程桌面会话");
+        }
+
+        @Override
+        public void closeSurfaceSession(String handle, long generation) {
+            requireHost("closeSurfaceSession");
         }
     };
 

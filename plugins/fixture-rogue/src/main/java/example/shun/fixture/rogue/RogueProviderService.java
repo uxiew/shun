@@ -2,10 +2,12 @@ package example.shun.fixture.rogue;
 
 import android.app.Service;
 import android.content.Intent;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.util.Log;
+import android.view.Surface;
 
 import top.xdwa.shun.plugin.v1.IShunHost;
 import top.xdwa.shun.plugin.v1.IShunProvider;
@@ -56,5 +58,23 @@ public final class RogueProviderService extends Service {
         @Override
         public void openMoshSession(String handle, long generation, int cols, int rows, ParcelFileDescriptor stream,
                 String udpHost, int udpPort, byte[] printableKey) {}
+
+        @Override
+        public void openSurfaceSession(
+                String handle,
+                long generation,
+                Surface outputSurface,
+                ParcelFileDescriptor tunnelStream,
+                ParcelFileDescriptor controlStream,
+                Bundle options,
+                byte[] ephemeralSecret) {
+            if (outputSurface != null) outputSurface.release();
+        }
+
+        @Override
+        public void resizeSurfaceSession(String handle, long generation, int widthPx, int heightPx, int densityDpi) {}
+
+        @Override
+        public void closeSurfaceSession(String handle, long generation) {}
     };
 }

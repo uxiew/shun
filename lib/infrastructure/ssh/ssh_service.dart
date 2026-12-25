@@ -807,6 +807,112 @@ class SshService {
     }
   }
 
+  /// 建立无 PTY、无交互式 shell、零启动命令的纯转发 SSH 链路（RDESK-2 / ADR-16 §2.4，REG02）。
+  ///
+  /// 逐跳拨号、代理握手、主机指纹校验、Tailscale check 与安全密钥签名完全走 [_establishSsh]；
+  /// 失败或取消时立即逆序释放已建半成品且绝不回退直连（RTE02 / RTE04），成功时把各跳 [SSHClient]
+  /// 所有权移交给 `TunnelSupervisor` 托管池。
+  Future<List<SSHClient>> connectHeadless({
+    required RoutePlan routePlan,
+    required HostKeyVerifier verifyHostKey,
+    KeyboardInteractiveHandler? keyboardInteractive,
+    ConnectionAttempt? attempt,
+  }) async {
+    final pending = attempt ?? ConnectionAttempt();
+    try {
+      pending.throwIfCancelled();
+      if (routePlan.protocol != HostProtocol.ssh ||
+          routePlan.secretsForgotten) {
+        throw const FormatException('远控隧道需要有效的 SSH 路线');
+      }
+      final clients = await _establishSsh(
+        routePlan,
+        verifyHostKey,
+        keyboardInteractive,
+        pending,
+        ConnectionPurpose.fresh,
+      );
+      pending.handOver();
+      return clients;
+    } catch (_) {
+      pending.releasePartial();
+      rethrow;
+    }
+  }
+
+  /// 在无 SSH 跳板的路线上直接（或经目标配置的 SOCKS5 / HTTP 代理）拨通远控端点字节流（RDESK-2）。
+  ///
+  /// 统一经由 [_dialWithin] 与 [proxyHandshake]，保证测试拨号器拦截、硬超时期限与代理防降级（A02 / NET03）
+  /// 与 SSH 第一跳入口完全一致；失败或取消立即销毁底层 socket，绝不回退直连（RTE02）。
+  Future<SSHSocket> openRawEndpointStream({
+    required RouteEntry entry,
+    required Endpoint target,
+    required String targetLabel,
+    Duration timeout = const Duration(seconds: 15),
+    ConnectionAttempt? attempt,
+  }) async {
+    final pending = attempt ?? ConnectionAttempt();
+    try {
+      pending.throwIfCancelled();
+      final SSHSocket stream = switch (entry) {
+        DirectEntry() => await () async {
+            pending.report(ConnectionStage(
+              ConnectionStep.dial,
+              label: targetLabel,
+              detail: target.authority,
+            ));
+            final socket = await pending.waitFor<Socket>(
+              _dialWithin(target, timeout),
+              onCancelled: (s) => s.destroy(),
+            );
+            return DirectSshSocket(socket);
+          }(),
+        final ProxyEntry proxy => await () async {
+            pending.report(ConnectionStage(
+              ConnectionStep.proxy,
+              label: targetLabel,
+              detail: proxy.endpoint.authority,
+            ));
+            final socket = await pending.waitFor<Socket>(
+              _dialWithin(proxy.endpoint, timeout, proxy: true),
+              onCancelled: (s) => s.destroy(),
+            );
+            if (pending.isCancelled) {
+              socket.destroy();
+              throw const ConnectionCancelledException();
+            }
+            pending.handshakeSocket = socket;
+            try {
+              return await pending.waitFor<SSHSocket>(
+                proxyHandshake(socket, proxy, target, deadline: timeout),
+                onCancelled: (s) => s.destroy(),
+              );
+            } finally {
+              if (identical(pending.handshakeSocket, socket)) {
+                pending.handshakeSocket = null;
+              }
+            }
+          }(),
+      };
+      pending.transport = stream;
+      pending.handOver();
+      return stream;
+    } on ConnectionCancelledException {
+      pending.releasePartial();
+      rethrow;
+    } catch (error) {
+      pending.releasePartial();
+      final stage = entry is ProxyEntry ? '经代理连接失败' : '直连失败';
+      final reason = _describeSshError(error, target.authority);
+      throw RouteHopException(
+        0,
+        '目标“$targetLabel”（${target.authority}）$stage：$reason',
+        error,
+        relayed: entry is ProxyEntry,
+      );
+    }
+  }
+
   /// 带 PTY 执行 `tty`，返回远端终端设备名（如 /dev/pts/3）。没拿到 PTY 时 dartssh2 会抛错。
   Future<String> _remoteTty(SSHClient client) async {
     final session = await client.execute(

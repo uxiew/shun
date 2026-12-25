@@ -7,6 +7,7 @@ import 'rustdesk_models.dart';
 class RustDeskStore {
   RustDeskStore(this._backend);
   final ProviderSecretBackend _backend;
+  ProviderSecretBackend get backend => _backend;
   late final local = RemoteEntryStore(
     _backend,
     prefix: 'rustdesk',

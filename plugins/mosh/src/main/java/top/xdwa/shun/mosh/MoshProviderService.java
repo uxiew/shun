@@ -3,10 +3,12 @@ package top.xdwa.shun.mosh;
 import android.app.Service;
 import android.content.Intent;
 import android.os.Binder;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.util.Log;
+import android.view.Surface;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -149,6 +151,37 @@ public final class MoshProviderService extends Service {
             int uid = requireHost("closeSession");
             MoshSession session = sessions.remove(handle, uid, generation);
             if (session != null) session.stop(); // 退出后由 reap 回报 closed
+        }
+
+        @Override
+        public void openSurfaceSession(
+                String handle,
+                long generation,
+                Surface outputSurface,
+                ParcelFileDescriptor tunnelStream,
+                ParcelFileDescriptor controlStream,
+                Bundle options,
+                byte[] ephemeralSecret) {
+            try {
+                requireHost("openSurfaceSession");
+            } finally {
+                if (ephemeralSecret != null) Arrays.fill(ephemeralSecret, (byte) 0);
+                closeQuietly(tunnelStream);
+                closeQuietly(controlStream);
+                if (outputSurface != null) outputSurface.release();
+            }
+            throw new UnsupportedOperationException("Mosh 插件不提供内嵌远程桌面会话");
+        }
+
+        @Override
+        public void resizeSurfaceSession(String handle, long generation, int widthPx, int heightPx, int densityDpi) {
+            requireHost("resizeSurfaceSession");
+            throw new UnsupportedOperationException("Mosh 插件不提供内嵌远程桌面会话");
+        }
+
+        @Override
+        public void closeSurfaceSession(String handle, long generation) {
+            requireHost("closeSurfaceSession");
         }
     };
 

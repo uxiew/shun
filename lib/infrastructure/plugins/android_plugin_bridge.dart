@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:plugin_api/plugin_api.dart' hide Platform;
 
 /// 系统报告的一个插件安装包（X02）。这里的每个字段都来自 PackageManager，
 /// 只有 [descriptorJson] 是插件自己写的「自称」，要经 PluginRegistry 严格校验。
@@ -336,6 +337,82 @@ class AndroidPluginBridge {
   Future<bool> closeSession(
           String packageName, String handle, int generation) async =>
       await _invoke<bool>('closeSession', {
+        'package': packageName,
+        'handle': handle,
+        'generation': generation,
+      }) ??
+      false;
+
+  /// 打开内嵌远程桌面画面会话（v1.1），返回宿主 `SurfaceProducer` 分配的 `textureId`。
+  ///
+  /// [tunnelFd] 为已脱离所有权的 socketpair FD，由 Kotlin 侧 `adoptFd` 接管并在传给插件后关闭本端引用；
+  /// [spec.ephemeralSecret] 在平台通道发送完成后由调用方或本方法 `finally` 原地清零。
+  Future<int> openSurfaceSession({
+    required String packageName,
+    required String handle,
+    required int generation,
+    required int tunnelFd,
+    required DesktopSurfaceOpenSpec spec,
+  }) async {
+    if (tunnelFd < 0 || handle.isEmpty || generation <= 0) {
+      spec.wipeSecret();
+      throw const PluginBridgeException('BAD_ARGS', '画面会话参数或隧道描述符无效');
+    }
+    try {
+      final response = await _invoke<Map<Object?, Object?>>(
+        'openSurfaceSession',
+        {
+          'package': packageName,
+          'handle': handle,
+          'generation': generation,
+          'tunnelFd': tunnelFd,
+          'protocol': spec.protocol.wire,
+          'widthPx': spec.initialWidthPx,
+          'heightPx': spec.initialHeightPx,
+          'densityDpi': spec.densityDpi,
+          if (spec.username != null) 'username': spec.username,
+          if (spec.domain != null) 'domain': spec.domain,
+          'nlaRequired': spec.nlaRequired,
+          'viewOnly': spec.viewOnly,
+          'clipboardEnabled': spec.clipboardEnabled,
+          'audioPlaybackEnabled': spec.audioPlaybackEnabled,
+          if (spec.ephemeralSecret != null)
+            'ephemeralSecret': spec.ephemeralSecret,
+        },
+      );
+      final textureId = (response?['textureId'] as num?)?.toInt();
+      if (textureId == null) {
+        throw const PluginBridgeException('BAD_ARGS', '画面会话参数或隧道描述符无效');
+      }
+      return textureId;
+    } finally {
+      spec.wipeSecret();
+    }
+  }
+
+  Future<void> resizeSurfaceSession(
+    String packageName,
+    String handle,
+    int generation, {
+    required int widthPx,
+    required int heightPx,
+    required int densityDpi,
+  }) =>
+      _invoke<void>('resizeSurfaceSession', {
+        'package': packageName,
+        'handle': handle,
+        'generation': generation,
+        'widthPx': widthPx,
+        'heightPx': heightPx,
+        'densityDpi': densityDpi,
+      });
+
+  Future<bool> closeSurfaceSession(
+    String packageName,
+    String handle,
+    int generation,
+  ) async =>
+      await _invoke<bool>('closeSurfaceSession', {
         'package': packageName,
         'handle': handle,
         'generation': generation,

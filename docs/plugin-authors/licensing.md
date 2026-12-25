@@ -1,6 +1,6 @@
 # 许可
 
-> 写于插件 API **1.0** 时（2026-10-07）。许可不随 API 版本变，所有者改许可时这页跟着改。
+> 更新于插件 API **1.1**（2026-12-24）。许可不随 API 版本变，所有者改许可时这页跟着改。
 
 下面是事实和现状，**不是法律意见**。对外分发你的插件之前，自己核对许可条件，拿不准就问懂行的人。
 
@@ -8,14 +8,15 @@
 
 | 部分 | 来源 | 许可 |
 |---|---|---|
-| 契约库 `plugins/provider-sdk`（AIDL + Java 工具类） | 本 fork 2026-09-29 之后新写的 | **Apache-2.0**（目录里的 `LICENSE`，文件头 `SPDX-License-Identifier: Apache-2.0`） |
-| `packages/plugin_api`（Dart 判定规则、自查命令） | 同上 | **Apache-2.0** |
+| 契约库 `plugins/provider-sdk`（AIDL v1.1 + Java 工具类） | 本 fork 2026-09-29 之后新写的 | **Apache-2.0**（目录里的 `LICENSE`，文件头 `SPDX-License-Identifier: Apache-2.0`） |
+| `packages/plugin_api`（Dart 判定规则、自查命令、v1.1 远控表面契约） | 同上 | **Apache-2.0** |
+| 内置远控核心库 `shun-desktop-core`（`libshun_desktop_core.so`，纯 Rust RDP/RFB/Proxmox VNC） | 本项目与桌面端 `xshun` 共用的新写 crate | **Apache-2.0**（零 AGPL/GPL 依赖，宿主经 `dart:ffi` 与 JNI `ANativeWindow` 调用） |
 | 描述符 schema `plan/v3/contracts/` | 同上 | **Apache-2.0** |
 | 样例 `plugins/example` | 本 fork 2026-10 新写 | **Apache-2.0**；描述符里的 `license` 也是 `Apache-2.0`。`gradlew`、`gradle/wrapper/` 是 Gradle 9.1.0 生成的文件，按 Gradle 自己的 Apache-2.0 |
 | 宿主 shun | [Netcatty Mobile](https://github.com/kmh1145/Netcatty-mobile)（作者 kmh1145）v1.4.7（`495f5d31`）的修改版，保留原作者版权 | GPL-3.0-or-later（仓库根目录 `LICENSE`、`NOTICE.md`） |
 | Mosh 插件 `plugins/mosh` | 本 fork 的插件代码 + 静态链接的官方 mosh-client 1.4.0（GPL-3.0-or-later，带 OpenSSL 例外）、protobuf（BSD-3-Clause）、OpenSSL 3（Apache-2.0）、ncurses（MIT 类） | **整个插件按 GPL-3.0-or-later 分发**，对外发要能提供对应源码。明细见 `plugins/mosh/LICENSES.md` |
-| 测试插件 `plugins/fixture-*` | 本 fork 写的测试用 App | GPL-3.0-or-later（跟着仓库） |
-| 宿主里的 UU 远程、RustDesk 调用 | 宿主只按对方公开的链接格式拉起用户手机上装的 UU 远程、RustDesk，不含它们的代码 | 跟着宿主。RustDesk 本身是 AGPL-3.0，UU 远程是网易的商业软件，各按各的 |
+| 测试插件 `plugins/fixture-*`（含 v1.1 画面测试插件 `fixture-surface`） | 本 fork 写的测试用 App | GPL-3.0-or-later（跟着仓库） |
+| 宿主里的 UU 远程、RustDesk 调用与伴生画面插件边界 | 外部调用只按公开链接格式拉起用户手机上的 UU 远程、RustDesk；内嵌 RustDesk 画面若接入，必须封装在独立签名与独立仓库分发的 Android AIDL v1.1 伴生插件 APK 中，绝不链入宿主或 `xshun` | 宿主跟着宿主；RustDesk 本身是 AGPL-3.0，独立伴生插件若包含 AGPL-3.0 代码须按 AGPL-3.0 单独开源分发；UU 远程是网易商业软件 |
 
 上面四个 Apache-2.0 的目录全是本 fork 新写的：上游基座 `495f5d31` 里没有插件相关的文件，逐行比对也只重合通用的样板行（`import 'dart:convert';`、Gradle 配置这类）。
 

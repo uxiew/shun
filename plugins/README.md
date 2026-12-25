@@ -11,6 +11,7 @@
   `cd example && ./gradlew assembleRelease -PshunHostSha256=67111bde75fa3a641411aa5659fde8ff3485bfaf9d60bb38be219f02bdf12589 -PshunHostPackage=top.xdwa.shun.debug -PsigningProperties="$(cd ../../../.toolchain/plugin-keys && pwd)/example-signing.properties"`，
   首次先 `cp ../android/local.properties example/`，产物在 `example/app/build/outputs/apk/release/app-release.apk`。
 - `fixture-echo/`、`fixture-rogue/`：X02–X04 的测试 APK。**只用于测试**：echo 连上不代表 Mosh 或任何真实 provider 可用。
+- `fixture-surface/`：RDESK-4 的插件 API v1.1 内嵌远程桌面画面测试 APK（声明 `remote-desktop-surface` + `host-tunnel`，零 `INTERNET` 权限），校验跨进程 `Surface` 帧绘制、`tunnelStream` / `controlStream` socketpair 收发与换签拦截。
 - `fixture-fakeuu/`、`fixture-fakerustdesk/`：X06、X07 的「假 UU 远程」「假 RustDesk」，扮演外部远控 App 接请求。它们不是真的，和它们走通不代表真实 App 能用。
 - `mosh/`：**真实插件**，不是测试用的。Mosh 运行时（官方 mosh-client 交叉编译，X08）。要先编运行时再构建，见 `mosh/README.md`；
   `build-fixtures.sh` 不构建它。
@@ -53,6 +54,8 @@ cp ../android/local.properties .      # 首次：告诉 Gradle SDK 在哪（被 
 | `fakerd-resigned.apk` | 同上 | 另一把密钥 | 同包名换签：批准过 `fakerd` 之后装它，宿主应停下来要求重新核对。要先卸载 `fakerd` 才装得上 |
 | `fakerd-custom.apk` | example.shun.fixture.fakerustdesk | 另一把密钥 | 别的包名也声明 `rustdesk://`：宿主只列出它，点「信任并改用」确认后才把请求发给它（RDX01） |
 | `fakerd-custom-hostonly.apk` | 同上 | 独立作者密钥 | 同上，但 intent-filter 限定 `host=connect`：宿主照样看得见。和 `fakerd-custom` 不同密钥，卸载后换装它就是「信任过的包换签」 |
+| `surface-author.apk` | example.shun.fixture.surface | 独立作者密钥 | RDESK-4 内嵌画面服务插件（API 1.1，`remote-desktop-surface` + `host-tunnel`，无 `INTERNET` 权限）：测 `openSurfaceSession` 传入 `Surface` 绘制、`tunnelStream` / `controlStream` 收发、`resizeSurfaceSession`、`closeSurfaceSession` |
+| `surface-impostor.apk` | 同上 | 另一把密钥 | 同包名不同签名：批准 `surface-author.apk` 后换装它，宿主必须拦截并拒绝 `openSurfaceSession`（PLG04） |
 
 同包名同密钥的变体之间 `adb install -r` 直接覆盖，批准记录不受影响。测试 APK 都是可调试的，方便 `run-as` 看进程的 fd。
 X04 的三个更新变体 versionCode 是 2、3、4，其余都是 1：从高版本换回低版本要 `adb install -r -d`，否则报 `INSTALL_FAILED_VERSION_DOWNGRADE`。

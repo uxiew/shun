@@ -9,6 +9,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -21,6 +22,7 @@ import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
 import org.json.JSONException
 import org.json.JSONObject
 import top.xdwa.shun.plugin.v1.CallerVerifier
@@ -50,6 +52,7 @@ import java.util.concurrent.atomic.AtomicLong
 class PluginBridge(
     context: Context,
     messenger: BinaryMessenger,
+    private val textures: TextureRegistry? = null,
 ) : MethodChannel.MethodCallHandler {
     private val context = context.applicationContext
     private val pm = this.context.packageManager
@@ -136,6 +139,9 @@ class PluginBridge(
                 }
             }
             "closeSession" -> closeSession(call, result)
+            "openSurfaceSession" -> openSurfaceSession(call, result)
+            "resizeSurfaceSession" -> resizeSurfaceSession(call, result)
+            "closeSurfaceSession" -> closeSurfaceSession(call, result)
             "writeSession" -> withSession(call, result) { _, session ->
                 session.write(call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
             }
@@ -452,11 +458,145 @@ class PluginBridge(
         connection.rememberClosed(session)
         session.close()
         connection.callPlugin(null) {
-            it.closeSession(handle, session.generation)
+            if (session.isSurface) {
+                it.closeSurfaceSession(handle, session.generation)
+            } else {
+                it.closeSession(handle, session.generation)
+            }
             null
         }
         result.success(true)
     }
+
+    /**
+     * 打开内嵌远程桌面画面会话（v1.1）：
+     * 宿主通过 [TextureRegistry.createSurfaceProducer] 创建 GPU 表面，接管由 TunnelSupervisor
+     * 建好的隧道端 FD（[tunnelFd]），并建好二进制控制流 `controlStream` socketpair。
+     * 调用前硬核验插件握手声明的 `apiMinor >= 1`，杜绝旧 v1.0 Stub 静默空事务。
+     */
+    private fun openSurfaceSession(call: MethodCall, result: MethodChannel.Result) {
+        val connection = connections[call.argument<String>("package") ?: ""]
+        val handle = call.argument<String>("handle") ?: ""
+        val generation = call.argument<Number>("generation")?.toLong() ?: 0L
+        val tunnelFd = call.argument<Number>("tunnelFd")?.toInt() ?: -1
+        val protocol = call.argument<String>("protocol") ?: ""
+        val widthPx = call.argument<Int>("widthPx") ?: 0
+        val heightPx = call.argument<Int>("heightPx") ?: 0
+        val densityDpi = call.argument<Int>("densityDpi") ?: 0
+        val username = call.argument<String>("username")
+        val domain = call.argument<String>("domain")
+        val nlaRequired = call.argument<Boolean>("nlaRequired") ?: true
+        val viewOnly = call.argument<Boolean>("viewOnly") ?: false
+        val clipboardEnabled = call.argument<Boolean>("clipboardEnabled") ?: false
+        val audioPlaybackEnabled = call.argument<Boolean>("audioPlaybackEnabled") ?: true
+        val secret = call.argument<ByteArray>("ephemeralSecret")
+
+        val adoptedTunnel = if (tunnelFd >= 0) ParcelFileDescriptor.adoptFd(tunnelFd) else null
+        fun abortEarly(code: String, message: String) {
+            secret?.fill(0)
+            runCatching { adoptedTunnel?.close() }
+            result.error(code, message, null)
+        }
+
+        if (connection?.provider == null) {
+            abortEarly("NOT_CONNECTED", "没有连着这个插件")
+            return
+        }
+        if (connection.negotiatedApiMinor < 1) {
+            abortEarly("API_MINOR_TOO_LOW", "这个插件的 API 版本过旧（1.${connection.negotiatedApiMinor}），不支持内嵌远控画面")
+            return
+        }
+        val registry = textures
+        if (registry == null) {
+            abortEarly("NO_TEXTURE_REGISTRY", "当前引擎未挂载纹理注册表")
+            return
+        }
+        if (adoptedTunnel == null ||
+            protocol.isBlank() ||
+            widthPx !in 1..MAX_SURFACE_PX ||
+            heightPx !in 1..MAX_SURFACE_PX ||
+            densityDpi !in 60..1200 ||
+            !HANDLE.matches(handle) ||
+            generation <= 0 ||
+            connection.sessions.containsKey(handle)
+        ) {
+            abortEarly("BAD_ARGS", "画面会话参数或隧道描述符无效")
+            return
+        }
+
+        val controlPair = ParcelFileDescriptor.createSocketPair()
+        val producer = registry.createSurfaceProducer().apply {
+            setSize(widthPx, heightPx)
+        }
+        val surface = producer.surface
+        val options = Bundle().apply {
+            putString(PluginContract.SURFACE_OPT_PROTOCOL, protocol)
+            putInt(PluginContract.SURFACE_OPT_WIDTH_PX, widthPx)
+            putInt(PluginContract.SURFACE_OPT_HEIGHT_PX, heightPx)
+            putInt(PluginContract.SURFACE_OPT_DENSITY_DPI, densityDpi)
+            if (!username.isNullOrEmpty()) putString(PluginContract.SURFACE_OPT_USERNAME, username)
+            if (!domain.isNullOrEmpty()) putString(PluginContract.SURFACE_OPT_DOMAIN, domain)
+            putBoolean(PluginContract.SURFACE_OPT_NLA_REQUIRED, nlaRequired)
+            putBoolean(PluginContract.SURFACE_OPT_VIEW_ONLY, viewOnly)
+            putBoolean(PluginContract.SURFACE_OPT_CLIPBOARD_ENABLED, clipboardEnabled)
+            putBoolean(PluginContract.SURFACE_OPT_AUDIO_ENABLED, audioPlaybackEnabled)
+        }
+        val textureId = producer.id()
+        val session = HostSession(
+            handle = handle,
+            generation = generation,
+            packageName = connection.packageName,
+            stream = controlPair[0],
+            providerAlive = connection::providerAlive,
+            isSurface = true,
+            surfaceProducer = producer,
+        )
+        connection.sessions[handle] = session
+        connection.callPlugin(
+            result,
+            onError = {
+                connection.sessions.remove(handle)
+                session.close()
+            },
+            always = {
+                runCatching { adoptedTunnel.close() }
+                runCatching { controlPair[1].close() }
+                runCatching { surface.release() }
+                secret?.fill(0)
+            },
+        ) {
+            it.openSurfaceSession(
+                handle,
+                generation,
+                surface,
+                adoptedTunnel,
+                controlPair[1],
+                options,
+                secret,
+            )
+            main.post { session.start() }
+            mapOf("textureId" to textureId)
+        }
+    }
+
+    private fun resizeSurfaceSession(call: MethodCall, result: MethodChannel.Result) =
+        withSession(call, result) { connection, session ->
+            val widthPx = call.argument<Int>("widthPx") ?: 0
+            val heightPx = call.argument<Int>("heightPx") ?: 0
+            val densityDpi = call.argument<Int>("densityDpi") ?: 0
+            if (!session.isSurface || widthPx !in 1..MAX_SURFACE_PX || heightPx !in 1..MAX_SURFACE_PX || densityDpi !in 60..1200) {
+                result.error("BAD_ARGS", "画面会话参数或隧道描述符无效", null)
+                return@withSession
+            }
+            session.updateSurfaceSize(widthPx, heightPx)
+            connection.callPlugin(result) {
+                it.resizeSurfaceSession(session.handle, session.generation, widthPx, heightPx, densityDpi)
+                null
+            }
+        }
+
+    private fun closeSurfaceSession(call: MethodCall, result: MethodChannel.Result) =
+        closeSession(call, result)
 
     private fun disconnect(packageName: String, reason: String, cause: String) {
         val connection = connections.remove(packageName) ?: return
@@ -479,6 +619,7 @@ class PluginBridge(
         private var pending: MethodChannel.Result?,
     ) : ServiceConnection {
         @Volatile var provider: IShunProvider? = null
+        @Volatile var negotiatedApiMinor: Int = 0
         @Volatile private var closed = false
 
         /** 这个插件自己的 Binder 调用线程：插件卡住只卡它自己，不拖累别的插件（PLG12）。 */
@@ -618,10 +759,13 @@ class PluginBridge(
             runCatching { service.linkToDeath(deathRecipient, 0) }
             val candidate = IShunProvider.Stub.asInterface(service)
             calls.execute {
+                var parsedMinor = 0
                 val outcome: Pair<String?, String?> = try {
                     val descriptor = candidate.handshake(PluginContract.HOST_API_MAJOR, PluginContract.HOST_API_MINOR, host)
                     val claimed = try {
-                        JSONObject(descriptor ?: "").optString("pluginId")
+                        val obj = JSONObject(descriptor ?: "")
+                        parsedMinor = obj.optInt("apiMinor", 0)
+                        obj.optString("pluginId")
                     } catch (e: JSONException) {
                         ""
                     }
@@ -646,6 +790,7 @@ class PluginBridge(
                         fail("HANDSHAKE_FAILED", error)
                         close(error, "handshakeFailed")
                     } else {
+                        negotiatedApiMinor = parsedMinor
                         provider = candidate
                         pending?.success(mapOf("descriptor" to descriptor, "package" to packageName))
                         pending = null
@@ -678,7 +823,15 @@ class PluginBridge(
                 session.close()
                 emit(mapOf("type" to "sessionClosed", "package" to packageName, "handle" to session.handle, "generation" to session.generation, "reason" to reason, "cause" to cause))
                 if (target != null) {
-                    calls.execute { runCatching { target.closeSession(session.handle, session.generation) } }
+                    calls.execute {
+                        runCatching {
+                            if (session.isSurface) {
+                                target.closeSurfaceSession(session.handle, session.generation)
+                            } else {
+                                target.closeSession(session.handle, session.generation)
+                            }
+                        }
+                    }
                 }
             }
             sessions.clear()
@@ -702,6 +855,8 @@ class PluginBridge(
         private val packageName: String,
         private val stream: ParcelFileDescriptor,
         private val providerAlive: () -> Boolean,
+        val isSurface: Boolean = false,
+        private val surfaceProducer: TextureRegistry.SurfaceProducer? = null,
     ) {
         private val credits = Semaphore(OUTPUT_WINDOW)
         private val pendingInput = AtomicLong()
@@ -808,7 +963,11 @@ class PluginBridge(
             "maxPendingInputBytes" to MAX_PENDING_INPUT,
         )
 
-        /** 幂等。先 shutdown 叫醒阻塞在 read/write 上的线程（只 close 叫不醒），再关 FD。 */
+        fun updateSurfaceSize(widthPx: Int, heightPx: Int) {
+            surfaceProducer?.setSize(widthPx, heightPx)
+        }
+
+        /** 幂等。先 shutdown 叫醒阻塞在 read/write 上的线程（只 close 叫不醒），再关 FD 与 GPU 表面。 */
         fun close() {
             synchronized(this) {
                 if (closed) return
@@ -822,12 +981,16 @@ class PluginBridge(
             credits.release(OUTPUT_WINDOW)
             writer.shutdownNow()
             runCatching { stream.close() }
+            surfaceProducer?.let { producer ->
+                main.post { runCatching { producer.release() } }
+            }
         }
     }
 
     private companion object {
         const val TAG = "ShunPlugins"
         val HANDLE = Regex("^[A-Za-z0-9-]{1,64}$")
+        const val MAX_SURFACE_PX = 16384
 
         /** 每次从 FD 读的上限，也是一次交给 Dart 的最大块。 */
         const val CHUNK_BYTES = 16 * 1024

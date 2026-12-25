@@ -240,16 +240,91 @@ class RoutePlan {
         secretsForgotten: true,
       );
 
+  String get _entryShape => switch (entry) {
+        final ProxyEntry proxy =>
+          '${proxy.type.name}|${proxy.endpoint.authority}|${proxy.username ?? ''}',
+        _ => 'direct',
+      };
+
   /// 不含凭据的路线形状：协议、入口（直连 / 哪个代理、代理用户名）、每一跳的地址、
   /// 用户名、认证方式、私钥 ID、登录模式。形状一样才算同一条路线、同一套身份。
   String get shape => [
         protocol.name,
-        switch (entry) {
-          final ProxyEntry proxy =>
-            '${proxy.type.name}|${proxy.endpoint.authority}|${proxy.username ?? ''}',
-          _ => 'direct',
-        },
+        _entryShape,
         for (final hop in hops) hop._shape,
+      ].join('\n');
+
+  /// 当前路线是否与 [prefix] 共享完全一致的入口及前 `prefix.hops.length` 跳 SSH 链路与身份。
+  ///
+  /// 用于 `InheritRoute` 远控隧道安全复用已打开终端标签的前置跳板连接（`NET10`）。
+  bool matchesSshPrefix(RoutePlan prefix) {
+    if (prefix.protocol != HostProtocol.ssh) return false;
+    final currentHops = hops;
+    final prefixHops = prefix.hops;
+    if (prefixHops.isEmpty || prefixHops.length > currentHops.length) {
+      return false;
+    }
+    if (prefixHops.length == currentHops.length &&
+        protocol != HostProtocol.ssh) {
+      return false;
+    }
+    if (_entryShape != prefix._entryShape) return false;
+    for (var i = 0; i < prefixHops.length; i++) {
+      if (currentHops[i]._shape != prefixHops[i]._shape) return false;
+    }
+    return true;
+  }
+}
+
+/// 远控端点的一次受控隧道规划快照（RDESK-2 / ADR-16 §2.4，RTE03）。
+///
+/// - [sshPlan] 非空时，先建立或复用 [sshPlan] 对应的无 PTY SSH 传输链路
+///   （[DesktopTunnelMode.inheritRoute] 止于末跳跳板 Jk，目标机自身无需开启 `sshd`；
+///   [DesktopTunnelMode.viaSelfSsh] 到达目标机自身的 `sshd`），再由末端跳点向 [dialEndpoint]
+///   打开 `direct-tcpip` 转发流。
+/// - [sshPlan] 为空时（[DesktopTunnelMode.direct]，或目标机未配跳板时的 [DesktopTunnelMode.inheritRoute]），
+///   按 [entry]（[DirectEntry] 或 [ProxyEntry]）向 [dialEndpoint] 建立原始字节流，失败绝不回退直连（RTE02）。
+class EndpointRoutePlan {
+  EndpointRoutePlan._({
+    required this.mode,
+    required this.entry,
+    required this.sshPlan,
+    required this.dialEndpoint,
+    required this.targetLabel,
+  });
+
+  final DesktopTunnelMode mode;
+  final RouteEntry entry;
+  final RoutePlan? sshPlan;
+  final Endpoint dialEndpoint;
+  final String targetLabel;
+
+  bool get secretsForgotten => sshPlan?.secretsForgotten ?? false;
+
+  EndpointRoutePlan withoutSecrets() => EndpointRoutePlan._(
+        mode: mode,
+        entry: switch (entry) {
+          final ProxyEntry proxy => ProxyEntry(
+              type: proxy.type,
+              endpoint: proxy.endpoint,
+              username: proxy.username,
+            ),
+          final other => other,
+        },
+        sshPlan: sshPlan?.withoutSecrets(),
+        dialEndpoint: dialEndpoint,
+        targetLabel: targetLabel,
+      );
+
+  String get shape => [
+        'endpoint:${mode.wire}',
+        sshPlan?.shape ??
+            switch (entry) {
+              final ProxyEntry proxy =>
+                '${proxy.type.name}|${proxy.endpoint.authority}|${proxy.username ?? ''}',
+              _ => 'direct',
+            },
+        dialEndpoint.authority,
       ].join('\n');
 }
 
@@ -339,6 +414,147 @@ RoutePlan resolveRoutePlan(
     }
   }
   return RoutePlan._(target.protocol, entry, jumps, targetHop);
+}
+
+/// 按 [HostEndpoint.tunnel] 把远控端点换算成不可变的 [EndpointRoutePlan]（RDESK-2 / ADR-16 §2.4）。
+///
+/// 拨号前完成全部配置、跳板链路、代理与端口语法校验；任何矛盾、循环或缺失一律直接抛
+/// [RouteConfigException]，绝不降级成系统直连（RTE01 / RTE02 / JMP03）。
+EndpointRoutePlan resolveEndpointRoutePlan(
+  HostProfile target,
+  HostEndpoint endpoint, {
+  required List<HostProfile> hosts,
+  required List<ProxyProfile> proxyProfiles,
+  List<SshKeyProfile> keys = const [],
+  List<Map<String, dynamic>>? identities,
+}) {
+  if (target.protocol == HostProtocol.plugin) {
+    throw const RouteConfigException('插件主机不走本 App 的连接路径：插件自己联网，不经过代理和跳板。');
+  }
+  final targetName = '目标“${target.label}”';
+  final endpointName = '远控端点“${endpoint.label}”';
+  final dialPort = endpoint.tunnelTargetPort;
+  if (dialPort == null) {
+    throw RouteConfigException('$endpointName没有配置直连端口，无法建立字节流隧道。');
+  }
+
+  switch (endpoint.tunnel) {
+    case DesktopTunnelMode.direct:
+      final dialEndpoint =
+          Endpoint.parse(target.hostname, dialPort, what: targetName);
+      return EndpointRoutePlan._(
+        mode: DesktopTunnelMode.direct,
+        entry: const DirectEntry(),
+        sshPlan: null,
+        dialEndpoint: dialEndpoint,
+        targetLabel: target.label,
+      );
+
+    case DesktopTunnelMode.viaSelfSsh:
+      if (target.protocol != HostProtocol.ssh &&
+          target.protocol != HostProtocol.mosh) {
+        throw const RouteConfigException('“经目标主机自身 SSH”隧道要求目标主机支持 SSH 连接。');
+      }
+      final sshTarget = target.protocol == HostProtocol.mosh
+          ? target.copyWith(protocol: HostProtocol.ssh)
+          : target;
+      final sshPlan = resolveRoutePlan(
+        sshTarget,
+        hosts: hosts,
+        proxyProfiles: proxyProfiles,
+        keys: keys,
+        identities: identities,
+      );
+      final dialEndpoint = Endpoint.parse(
+        endpoint.effectiveRemoteBindHost!,
+        dialPort,
+        what: endpointName,
+      );
+      return EndpointRoutePlan._(
+        mode: DesktopTunnelMode.viaSelfSsh,
+        entry: sshPlan.entry,
+        sshPlan: sshPlan,
+        dialEndpoint: dialEndpoint,
+        targetLabel: target.label,
+      );
+
+    case DesktopTunnelMode.inheritRoute:
+      final dialEndpoint =
+          Endpoint.parse(target.hostname, dialPort, what: targetName);
+      final logins = identities ?? const <Map<String, dynamic>>[];
+      final jumpIds = _jumpIds(target, targetName);
+      final entry = _entry(target, targetName, proxyProfiles, identities);
+      if (jumpIds.length > maxJumpHosts) {
+        throw RouteConfigException(
+          '$targetName的跳板机数量超过上限（最多 $maxJumpHosts 个）：${jumpIds.length}',
+        );
+      }
+      if (jumpIds.isEmpty) {
+        return EndpointRoutePlan._(
+          mode: DesktopTunnelMode.inheritRoute,
+          entry: entry,
+          sshPlan: null,
+          dialEndpoint: dialEndpoint,
+          targetLabel: target.label,
+        );
+      }
+
+      final byId = {for (final host in hosts) host.id: host};
+      final confirmed =
+          _confirmedJumpRoutes(target, jumpIds, byId, proxyProfiles);
+      final seen = <String>{target.id};
+      final jumps = <RouteHop>[];
+      for (final id in jumpIds) {
+        final jump = byId[id];
+        if (jump == null) throw RouteConfigException('找不到跳板机：$id');
+        if (!seen.add(jump.id)) {
+          throw const RouteConfigException('跳板机链路存在循环');
+        }
+        if (jump.protocol != HostProtocol.ssh) {
+          throw RouteConfigException('跳板机必须使用 SSH：${jump.label}');
+        }
+        final jumpName = '跳板机“${jump.label}”';
+        if (_hasProxySetting(jump) && !(confirmed && jumps.isEmpty)) {
+          throw RouteConfigException(
+            '$jumpName自己配置了代理，经它连接时不会隐式套用。'
+            '需要「先经代理再走跳板」时，请把代理设在$targetName上，它会作为入口只用于连第一跳。',
+          );
+        }
+        if (_jumpIds(jump, jumpName).isNotEmpty && !confirmed) {
+          throw RouteConfigException(
+            '$jumpName自己又配置了跳板机，不支持嵌套。请在$targetName上按顺序列出全部跳板机。',
+          );
+        }
+        jumps.add(_hop(jump, jumpName, keys, logins));
+      }
+
+      final allEndpoints = [
+        for (final hop in jumps) hop.endpoint,
+        dialEndpoint,
+      ];
+      for (var i = 0; i < allEndpoints.length; i++) {
+        for (var j = i + 1; j < allEndpoints.length; j++) {
+          if (allEndpoints[i].sameAs(allEndpoints[j])) {
+            throw RouteConfigException(
+              '路线里同一台机器出现了两次：${allEndpoints[i].authority}',
+            );
+          }
+        }
+      }
+      final sshPlan = RoutePlan._(
+        HostProtocol.ssh,
+        entry,
+        jumps.sublist(0, jumps.length - 1),
+        jumps.last,
+      );
+      return EndpointRoutePlan._(
+        mode: DesktopTunnelMode.inheritRoute,
+        entry: entry,
+        sshPlan: sshPlan,
+        dialEndpoint: dialEndpoint,
+        targetLabel: target.label,
+      );
+  }
 }
 
 /// 主机上有没有任何代理设置（不管有效与否）。编辑器选「不用代理」时会删掉这两个字段，

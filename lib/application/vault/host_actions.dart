@@ -22,6 +22,7 @@ enum HostMenuAction {
   details,
   newTab,
   connectOther,
+  remoteDesktop,
   portForward,
   files,
   monitor,
@@ -60,6 +61,10 @@ class HostMenu {
         HostMenuAction.details,
         if (host.protocol != HostProtocol.unknown) HostMenuAction.newTab,
         if (otherTransport != null) HostMenuAction.connectOther,
+        if ((host.protocol != HostProtocol.unknown &&
+                host.protocol != HostProtocol.plugin) ||
+            host.endpoints.isNotEmpty)
+          HostMenuAction.remoteDesktop,
         if (host.protocol == HostProtocol.ssh || sshSession != null) ...[
           HostMenuAction.portForward,
           HostMenuAction.files,

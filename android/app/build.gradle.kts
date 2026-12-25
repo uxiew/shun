@@ -77,6 +77,11 @@ android {
             }
         }
     }
+
+    sourceSets.getByName("main") {
+        // 由 android/build-desktop-core.sh 交叉编译产出的 16 KiB 对齐 libshun_desktop_core.so（目录不存在时自动忽略，不阻断纯 JVM/Dart 测试）。
+        jniLibs.srcDir("build-native/jniLibs")
+    }
 }
 
 // 发布包只带 arm64-v8a：只有它在设备上测过（REL03、GST01）。不排除的话插件自带的 armeabi-v7a、

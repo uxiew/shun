@@ -76,3 +76,6 @@ build fakerd-custom-hostonly fixture-fakerustdesk -PsignWith=author -PfakeRdAppI
 build fakebrowser       fixture-fakebrowser -PsignWith=author
 # R18「回放输入法」：按脚本对输入连接做真实输入法那样的调用（不是插件，只是测试 App）。用法见 plugins/README.md。
 build replayime         fixture-replayime    -PsignWith=author
+# RDESK-4（ADR-16 §2.2.3）AIDL v1.1 零 INTERNET 权限内嵌远控画面伴生参考骨架（Apache-2.0）。
+build surface-author    fixture-surface      -PsignWith=author
+build surface-impostor  fixture-surface      -PsignWith=impostor

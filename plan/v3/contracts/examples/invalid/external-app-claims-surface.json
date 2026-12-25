@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example.external_surface",
+  "displayName": "External Claiming Surface",
+  "version": "0.1.0",
+  "apiMajor": 1,
+  "apiMinor": 1,
+  "deployment": "external-app",
+  "capabilities": [
+    "remote-desktop-surface"
+  ],
+  "supportedRoutes": [
+    "provider-managed"
+  ],
+  "platforms": [
+    "android"
+  ],
+  "permissions": [
+    "user-initiated-external-launch"
+  ]
+}

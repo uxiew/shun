@@ -411,7 +411,8 @@ flowchart TD
 | 连接日志 | 主机 ⋮ 菜单（有记录才列）、连接失败页、设置 → 连接 → 日志 → `AppLogScreen` | `application/connection/connection_events.dart`、`screens/app_log_screen.dart` | 见 2.10。只读本机文件，打开页面不联网；导出只到剪贴板 |
 | AI 聊天 | 快捷键栏 AI 按钮，`ForkFeatures.ai` 为真才出现（默认关） | `infrastructure/ai/` | OpenAI 兼容的 `chat/completions`；服务商配置和密钥只存本机安全存储，不进保险库 |
 | Tailscale 设备目录 | 设置 → `TailscaleCatalogScreen` | `application/tailscale_catalog_*.dart`、`infrastructure/tailscale/` | 只请求写死的 `https://api.tailscale.com`，只要 `devices:core:read`。粘贴的 token 用一次就丢；OAuth client 只有用户要求持续刷新、且服务器确认只读时才存进独立的安全存储。目录缓存在 `ApplicationSupportDirectory/tailscale_catalog/`，不进保险库（保险库会导出、会同步）。导入只写主机，不连接、不写指纹信任 |
-| RustDesk、UU 远程 | 保险库页的远控条目（`widgets/remote_connections.dart`） | `application/plugins/rustdesk.dart`、`uuremote.dart`，`infrastructure/plugins/rustdesk_external.dart`、`uuremote_adapter.dart` | 不是插件 APK，是拉起官方 App 的内置适配器（`builtin.rustdesk`、`builtin.uuremote`）。外部 App 走它自己的网络，不继承 SSH 路线；条目关联的 SSH 主机经代理或跳板时，发起前要用户确认。条目存在 `infrastructure/storage/remote_entry_store.dart` 的加密快照里（写后读回比对）；迁移规则见[本机手册第 2 节](README.md#2-测试) R39 段 |
+| 内嵌远程桌面与主机多端点（RDESK-1..4） | 主机菜单 / 详情 → `HostEndpointsSheet` → `RemoteDesktopWorkspaceScreen` | `domain/models/host_endpoint.dart`、`application/connection/tunnel_supervisor.dart`、`application/desktop/remote_desktop_session_controller.dart`、`infrastructure/desktop/{builtin_rust_desktop_engine,android_aidl_desktop_engine}.dart`、`presentation/desktop/*` | 主机 `shunEndpoints` 保存 RDP / VNC / Proxmox VNC / RustDesk 端点拓扑（零明文秘密，仅存 `EndpointCredentialBinding` 引用；启动解锁后 `hostEndpointMigrationProvider` 将旧远控记录幂等迁入端点视图）。`TunnelSupervisor` 优先复用活跃 SSH 会话的 `SshLease`，无活跃标签时按 `RoutePlan` 建立无 PTY 纯转发会话，支持 `inheritRoute`（末跳拨目标端口）、`viaSelfSsh`（目标自身 SSH 回环）与 `direct`，经 `PosixSocketPair` 匿名文件描述符交付，不在 `127.0.0.1` 开长驻监听端口；隧道断开 `< 1s` 进入 `interrupted` 且绝不回退直连（外部 RustDesk 单次隧道模式仅开 `127.0.0.1:0` 单次 accept 即关监听）。内置引擎经 `libshun_desktop_core.so` FFI + `SurfaceProducer`（`ANativeWindow` 零拷贝上屏）驱动，伴生插件走 `AndroidAidlDesktopEngine`（AIDL v1.1）；工作区支持直点/虚拟触控板、三态锁存修饰键栏、XT 扫描码 + UTF-8 IME 双通道输入及经 `terminalViewFor` 挂载的 Ghostty 同屏终端抽屉（守住 `terminal_layering_test` 分层边界） |
+| RustDesk、UU 远程（外部 App 调用） | 保险库页的远控条目（`widgets/remote_connections.dart`）与主机 RustDesk 外部拉起模式 | `application/plugins/rustdesk.dart`、`uuremote.dart`，`infrastructure/plugins/rustdesk_external.dart`、`uuremote_adapter.dart` | 不是插件 APK，是拉起官方 App 的内置适配器（`builtin.rustdesk`、`builtin.uuremote`）。外部 App 默认走它自己的网络，不继承 SSH 路线；条目关联的 SSH 主机经代理或跳板时，发起前要用户确认（RustDesk 端点另可显式开启一次性本地单连接回环隧道）。条目存在 `infrastructure/storage/remote_entry_store.dart` 的加密快照里（写后读回比对）；迁移规则见[本机手册第 2 节](README.md#2-测试) R39 段 |
 
 同一台设备在几处的关联（主机上的目录绑定、远控条目的 `sourceHostId`）由 `application/vault/device_links.dart` 的 `deviceLinksOf` 拼起来。它只认显式关联：名字、地址一样也不算同一台，改这里别加按名字猜的规则，不然两个 Tailscale 来源里同名的设备会被并成一台。
 
@@ -477,14 +478,14 @@ flowchart TD
 
 分三块：
 
-1. **契约**。Dart 端是 `packages/plugin_api/`（纯 Dart，宿主和作者自查共用）：描述符 `PluginDescriptor`（能力 `Capability`、权限 `Permission`，宿主 API 1.0）、准入 `AdmissionPolicy`、路线 `RequestedRoute`、会话状态 `SessionPhase`。权限清单是封闭的，没有 exec、文件、保险库、剪贴板。Android 端是 `plugins/provider-sdk/`：AIDL `IShunProvider` / `IShunHost`、`PluginContract`、`CallerVerifier`，宿主工程直接引用它（`android/settings.gradle.kts`）。
+1. **契约**。Dart 端是 `packages/plugin_api/`（纯 Dart，宿主和作者自查共用）：描述符 `PluginDescriptor`（能力 `Capability`、权限 `Permission`，宿主 API **1.1**）、准入 `AdmissionPolicy`、路线 `RequestedRoute`（含 v1.1 `host-tunnel` 受控隧道流）、会话状态 `SessionPhase` 与内嵌桌面表面契约 `desktop_surface.dart`（`DesktopSurfaceRuntime`、4 字节小端帧头控制流）。权限清单封闭（`PLG14`：不设系统剪贴板权限，内嵌桌面剪贴板仅在 `own-session-input-output` 获批且端点显式开启 `clipboardSharing` 时作为会话内 `0x04` 文本帧传输）。Android 端是 `plugins/provider-sdk/`：AIDL `IShunProvider`（末尾追加 v1.1 `openSurfaceSession` / `resizeSurfaceSession` / `closeSurfaceSession`）/ `IShunHost`、`PluginContract`、`CallerVerifier`，宿主工程直接引用它（`android/settings.gradle.kts`）。
 2. **宿主**：
    - `application/plugins/plugin_registry.dart` 的 `PluginRegistry`：合成每个插件的状态（ready、needsApproval、rejected、incompatible、disabled、missing）。5 个内置 provider 在构造时同步登记（`domain/plugins/builtin_plugins.dart`：`builtin.ssh`、`builtin.route`、`builtin.tailscale`、`builtin.uuremote`、`builtin.rustdesk`），不等任何 IO，所以核心 SSH 不依赖外部插件；内置 SSH 的会话归 `SessionController`，不进插件会话表。
-   - `application/plugins/plugin_discovery.dart` 的 `PluginDiscovery`：经 `AndroidPluginBridge` 向系统查装了哪些插件，只搬运事实，判断全在 `plugin_api`。App 启动时**不**自动发现，每次连插件主机或 Mosh 前查一遍；插件页打开时也查。
-   - 批准记录 `infrastructure/plugins/plugin_approval_store.dart`：SharedPreferences 的 `shun.plugins.approvals.v1`（pluginId、包名、签名证书 SHA-256、能力），停用列表 `shun.plugins.disabled.v1`。放普通偏好是因为里面没有秘密，被改了最多变成待批准或被拒，准入仍要系统读出的证书完全一致。
-   - `application/plugins/plugin_sessions.dart`：`PluginSessionManager` 开会话、分代次；`PluginTerminalSession` 关闭幂等、等插件确认 2 秒，输出交给订阅者后才回 ack（背压的 Dart 这一半）。
+   - `application/plugins/plugin_discovery.dart` 的 `PluginDiscovery`：经 `AndroidPluginBridge` 向系统查装了哪些插件，只搬运事实，判断全在 `plugin_api`。App 启动时**不**自动发现，每次连插件主机、Mosh 或伴生内嵌远控插件前查一遍；插件页打开时也查。
+   - 批准记录 `infrastructure/plugins/plugin_approval_store.dart`：SharedPreferences 的 `shun.plugins.approvals.v1`（pluginId、包名、签名证书 SHA-256、能力、权限），停用列表 `shun.plugins.disabled.v1`。放普通偏好是因为里面没有秘密，被改了最多变成待批准或被拒，准入仍要系统读出的证书完全一致。
+   - `application/plugins/plugin_sessions.dart` 与 `infrastructure/desktop/android_aidl_desktop_engine.dart`：`PluginSessionManager` 开终端会话、分代次；`AndroidAidlDesktopEngine` 校验插件 `apiMinor >= 1` 与 `remote-desktop-surface` / `host-tunnel` 批准记录后，将 `SurfaceProducer` 表面、`tunnelStream` 与 `controlStream` socketpair FD 交给伴生插件 APK（如隔离 AGPL-3.0 的 RustDesk 画面插件），并在调用后立即清零 `ephemeralSecret`。
    - `application/plugins/plugin_terminal.dart` 的 `PluginTerminalProvider`：Mosh 和第三方插件共用的接线，终端输入 → `session.write`，`session.output` → `terminal.feed`，会话结束立即解绑。
-3. **插件 APK**（`plugins/`）：`mosh/`（真插件）、`example/`（样例 Hello 终端，独立 Gradle 工程）、`fixture-*`（只给测试用：echo、冒充者、假 UU、假 RustDesk、假浏览器、回放输入法，`build-fixtures.sh` 构建到 `plugins/out/`）。怎么编、怎么在设备上验：[plugins/README.md](../../plugins/README.md)。
+3. **插件 APK**（`plugins/`）：`mosh/`（真插件）、`example/`（样例 Hello 终端，独立 Gradle 工程）、`fixture-*`（只给测试用：echo、冒充者、v1.1 画面测试 `fixture-surface`、假 UU、假 RustDesk、假浏览器、回放输入法，`build-fixtures.sh` 构建到 `plugins/out/`）。怎么编、怎么在设备上验：[plugins/README.md](../../plugins/README.md)。
 
 传输：控制走 AIDL（`bindService` 显式组件）；终端字节不过 Binder，宿主用 `ParcelFileDescriptor.createSocketPair()` 建一对 socket，一端交给插件。宿主侧 `PluginBridge.kt` 每块 16 KiB、窗口 4 块、输入积压上限 1 MiB；每个插件一条单线程 Binder 调用线程，卡住只卡它自己；插件抛的 RuntimeException 全部接住，不然宿主进程会被杀。
 
@@ -498,12 +499,13 @@ flowchart TD
 
 ## 10. Android 原生桥接
 
-Kotlin 在 `android/app/src/main/kotlin/top/xdwa/shun/`，9 个文件共 2120 行。全部是 MethodChannel，没有 EventChannel，原生到 Dart 的事件也用 `invokeMethod`。
+Kotlin 在 `android/app/src/main/kotlin/top/xdwa/shun/`，全部是 MethodChannel，没有 EventChannel，原生到 Dart 的事件也用 `invokeMethod`。
 
 | 通道 | Kotlin | Dart | 干什么 |
 |---|---|---|---|
 | `top.xdwa.shun/connection` | `ConnectionChannel.kt` | `infrastructure/ssh/connection_platform_service.dart` | 开关保活服务（`setActive`）、`isDeviceLocked`、`networkState`；回调 `keepAlive`（stopRequested / stopped，带代次）和 `network` |
-| `top.xdwa.shun/plugins` | `PluginBridge.kt` | `infrastructure/plugins/android_plugin_bridge.dart` | 发现、握手、开关会话、会话数据和事件、包变化 |
+| `top.xdwa.shun/plugins` | `PluginBridge.kt` | `infrastructure/plugins/android_plugin_bridge.dart`、`infrastructure/desktop/android_aidl_desktop_engine.dart` | 发现、握手、开关终端会话与 v1.1 内嵌画面会话（`openSurfaceSession` / `resizeSurfaceSession` / `closeSurfaceSession`）、会话数据和事件、包变化 |
+| `top.xdwa.shun/desktop_surface` | `DesktopSurfaceChannel.kt` | `infrastructure/desktop/builtin_rust_desktop_engine.dart` | 创建/调整/释放 Flutter `TextureRegistry.SurfaceProducer`，经 JNI `Java_top_xdwa_shun_DesktopSurfaceChannel_nativeAttachSurface` 把 `Surface` 绑定到 `libshun_desktop_core.so` 的 `ANativeWindow` 零拷贝渲染槽 |
 | `top.xdwa.shun/storage` | `DocumentTreeChannel.kt` | `infrastructure/ssh/android_document_tree_service.dart` | SAF 目录授权和文件操作，给 SFTP 用；不申请大范围存储权限 |
 | `top.xdwa.shun/picture_in_picture` | `MainActivity.kt` | `infrastructure/ssh/terminal_picture_in_picture_service.dart` | 画中画 |
 | `top.xdwa.shun/uuremote` | `UuRemoteBridge.kt`，回调入口 `UuCallbackActivity.kt` | `infrastructure/plugins/uuremote_adapter.dart` | 拉起 UU、取回调；回调原文交给 Dart 校验 |

@@ -106,6 +106,7 @@ class HostActionsSheet extends StatelessWidget {
         HostMenuAction.connectOther => menu.otherTransport == TabTransport.mosh
             ? Icons.wifi_tethering
             : Icons.lock_outline,
+        HostMenuAction.remoteDesktop => Icons.desktop_windows_outlined,
         HostMenuAction.portForward => Icons.swap_horiz,
         HostMenuAction.files => Icons.folder_outlined,
         HostMenuAction.monitor => Icons.dashboard_customize_outlined,
@@ -122,6 +123,7 @@ class HostActionsSheet extends StatelessWidget {
           menu.otherTransport == TabTransport.mosh ? '用 Mosh 连接' : '用 SSH 连接',
         HostMenuAction.details => '查看详情',
         HostMenuAction.newTab => '新开连接标签',
+        HostMenuAction.remoteDesktop => '远程桌面',
         HostMenuAction.portForward => '端口转发',
         HostMenuAction.files => '文件',
         HostMenuAction.monitor => '服务器面板',
@@ -135,6 +137,8 @@ class HostActionsSheet extends StatelessWidget {
 
   String? _subtitle(HostMenuAction action) => switch (action) {
         HostMenuAction.connectOther => '另开标签，不改默认方式',
+        HostMenuAction.remoteDesktop when menu.host.endpoints.isNotEmpty =>
+          '${menu.host.endpoints.length} 个桌面端点',
         HostMenuAction.monitor => '概览 · tmux · Docker · 服务',
         HostMenuAction.files ||
         HostMenuAction.portForward when menu.sshSession == null =>

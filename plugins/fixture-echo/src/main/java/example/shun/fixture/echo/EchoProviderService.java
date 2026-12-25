@@ -10,6 +10,7 @@ import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.util.Log;
+import android.view.Surface;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -155,16 +156,50 @@ public final class EchoProviderService extends Service {
             requireHost("openMoshSession");
             // echo 不是 Mosh：不收秘密材料。宿主不该调到这里（描述符没申请 own-session-ephemeral-secret）。
             if (printableKey != null) java.util.Arrays.fill(printableKey, (byte) 0);
-            if (stream != null) {
-                try {
-                    stream.close();
-                } catch (IOException ignored) {
-                    // 已关
-                }
-            }
+            closeQuietly(stream);
             throw new UnsupportedOperationException("echo 不提供 Mosh 会话");
         }
+
+        @Override
+        public void openSurfaceSession(
+                String handle,
+                long generation,
+                Surface outputSurface,
+                ParcelFileDescriptor tunnelStream,
+                ParcelFileDescriptor controlStream,
+                Bundle options,
+                byte[] ephemeralSecret) {
+            try {
+                requireHost("openSurfaceSession");
+            } finally {
+                if (ephemeralSecret != null) java.util.Arrays.fill(ephemeralSecret, (byte) 0);
+                closeQuietly(tunnelStream);
+                closeQuietly(controlStream);
+                if (outputSurface != null) outputSurface.release();
+            }
+            throw new UnsupportedOperationException("echo 不提供内嵌远程桌面会话");
+        }
+
+        @Override
+        public void resizeSurfaceSession(String handle, long generation, int widthPx, int heightPx, int densityDpi) {
+            requireHost("resizeSurfaceSession");
+            throw new UnsupportedOperationException("echo 不提供内嵌远程桌面会话");
+        }
+
+        @Override
+        public void closeSurfaceSession(String handle, long generation) {
+            requireHost("closeSurfaceSession");
+        }
     };
+
+    private static void closeQuietly(ParcelFileDescriptor fd) {
+        if (fd == null) return;
+        try {
+            fd.close();
+        } catch (IOException ignored) {
+            // 已关
+        }
+    }
 
     private void sendSessionEvent(EchoSession session, String state) {
         IShunHost callback = host;

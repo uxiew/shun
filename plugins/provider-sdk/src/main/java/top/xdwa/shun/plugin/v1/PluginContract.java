@@ -24,11 +24,23 @@ public final class PluginContract {
     public static final String ACTION_SETTINGS = "top.xdwa.shun.plugin.action.SETTINGS_V1";
 
     public static final int HOST_API_MAJOR = 1;
-    public static final int HOST_API_MINOR = 0;
+    public static final int HOST_API_MINOR = 1;
 
     /** 与 Dart 侧 plugin_api 的 maxDescriptorBytes 一致。 */
     public static final int MAX_DESCRIPTOR_BYTES = 16 * 1024;
 
     /** IShunHost.onProviderEvent 的 event 最大长度。 */
     public static final int MAX_EVENT_CHARS = 64;
+
+    // ---- v1.1 openSurfaceSession Bundle 白名单键名 ----
+    public static final String SURFACE_OPT_PROTOCOL = "protocol";
+    public static final String SURFACE_OPT_WIDTH_PX = "widthPx";
+    public static final String SURFACE_OPT_HEIGHT_PX = "heightPx";
+    public static final String SURFACE_OPT_DENSITY_DPI = "densityDpi";
+    public static final String SURFACE_OPT_USERNAME = "username";
+    public static final String SURFACE_OPT_DOMAIN = "domain";
+    public static final String SURFACE_OPT_NLA_REQUIRED = "nlaRequired";
+    public static final String SURFACE_OPT_VIEW_ONLY = "viewOnly";
+    public static final String SURFACE_OPT_CLIPBOARD_ENABLED = "clipboardEnabled";
+    public static final String SURFACE_OPT_AUDIO_ENABLED = "audioPlaybackEnabled";
 }

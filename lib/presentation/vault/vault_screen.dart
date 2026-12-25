@@ -41,6 +41,7 @@ import '../../infrastructure/tailscale/catalog_cache.dart';
 import '../tailscale/catalog_host_sections.dart';
 import 'connect_host.dart';
 import '../tailscale/catalog_text.dart';
+import '../desktop/host_endpoints_sheet.dart';
 import 'connection_probe_sheet.dart';
 import 'connection_prompts.dart';
 import 'host_actions_sheet.dart';
@@ -492,6 +493,22 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   }
 
   Future<void> _openHost(HostProfile host) async {
+    if (host.isStandaloneRemoteDesktop) {
+      final entries = host.endpoints.entries.toList(growable: false);
+      if (entries.length == 1) {
+        final single = entries.single;
+        await launchHostEndpoint(
+          context,
+          ref,
+          host: host,
+          endpointId: single.key,
+          endpoint: single.value,
+        );
+      } else {
+        await showHostEndpointsSheet(context, hostId: host.id);
+      }
+      return;
+    }
     if (host.protocol == HostProtocol.unknown) return _showHostDetails(host);
     final tabs = ref.read(sessionControllerProvider);
     final matches =
@@ -576,6 +593,10 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       orElse: () => host,
     );
     if (!mounted) return;
+    if (host.isStandaloneRemoteDesktop) {
+      await showHostEndpointsSheet(context, hostId: host.id);
+      return;
+    }
     if (host.protocol == HostProtocol.unknown) {
       await _editHost(host);
       return;
@@ -657,6 +678,16 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   label: '分组',
                   value: host.group!,
                 ),
+              if (host.endpoints.isNotEmpty)
+                _DetailRow(
+                  key: const ValueKey('host-detail-endpoints'),
+                  icon: Icons.desktop_windows_outlined,
+                  label: '远控',
+                  value: [
+                    for (final ep in host.endpoints.values)
+                      '${ep.label} (${endpointProtocolBadge(ep.protocol)})',
+                  ].join(' · '),
+                ),
               if (host.tags.isNotEmpty)
                 _DetailRow(
                   icon: Icons.sell_outlined,
@@ -667,6 +698,15 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           ),
         ),
         actions: [
+          if (host.endpoints.isNotEmpty)
+            ShunButton(
+              kind: ShunButtonKind.text,
+              key: const ValueKey('host-detail-open-desktop'),
+              onPressed: () =>
+                  Navigator.pop(context, _HostAction.remoteDesktop),
+              icon: Icons.desktop_windows_outlined,
+              label: '远程桌面',
+            ),
           // 和 ⋮ 菜单同一个条件：路线算不出来时工具列表只会报同一句错。
           if (host.protocol == HostProtocol.ssh && route?.error == null)
             ShunButton(
@@ -698,6 +738,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       await _connect(host);
     } else if (action == _HostAction.aiCli) {
       await _showAiCli(host);
+    } else if (action == _HostAction.remoteDesktop) {
+      await showHostEndpointsSheet(context, hostId: host.id);
     }
   }
 
@@ -770,6 +812,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
         await _connect(host);
       case HostMenuAction.connectOther:
         await _connectWith(host, menu.otherTransport!);
+      case HostMenuAction.remoteDesktop:
+        await showHostEndpointsSheet(context, hostId: host.id);
       case HostMenuAction.portForward:
         await _forward(session!);
       case HostMenuAction.files:
@@ -1007,6 +1051,10 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       );
     }
     if (!mounted) return;
+    if (resolvedHost != null && resolvedHost.isStandaloneRemoteDesktop) {
+      await showHostEndpointsSheet(context, hostId: resolvedHost.id);
+      return;
+    }
     ConnectionTypeChoice? other;
     var connect = false;
     final result = await showShunFormSheet<HostProfile>(
@@ -1116,7 +1164,7 @@ class _VaultGroupChip extends StatelessWidget {
   }
 }
 
-enum _HostAction { connect, edit, aiCli }
+enum _HostAction { connect, edit, aiCli, remoteDesktop }
 
 /// 没经代理、没有跳板：路线就是「手机 → 目标」，和上面的连接地址重复，只写「直连」。
 bool _isDirect(RoutePlan plan) =>

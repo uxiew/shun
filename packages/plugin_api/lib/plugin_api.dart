@@ -12,6 +12,7 @@ library;
 export 'src/admission.dart';
 export 'src/author_check.dart';
 export 'src/descriptor.dart';
+export 'src/desktop_surface.dart';
 export 'src/devices.dart';
 export 'src/routes.dart';
 export 'src/sessions.dart';

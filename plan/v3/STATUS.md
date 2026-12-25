@@ -2,6 +2,12 @@
 
 只能将真执行结果写入 evidence。用户 LobiShell 成功属于参考应用事实，不转移为新 App 通过；模拟器结果都标明了是模拟器。
 
+## 2026-12-25：v3 主线 1.4.7+33 封版基线与内嵌远程桌面真机验收（RDESK-1..4）
+
+按 `ADR-16`（见 [架构说明](../../docs/dev/architecture.md)）完成阶段 1（`RDESK-1..4`）在 `shun` 与 `xshun` 的双端实现及双仓文档同步，并在 Pixel 9 Pro（Android 17 / API 37，`arm64-v8a`）上跑通 `integration_test/rdesk_real_device_test.dart` 的 `full` 与 `impostor` 两组真机端到端验收（真实 16 KiB `libshun_desktop_core.so` FFI + `SurfaceProducer` / JNI `ANativeWindow` 零拷贝 `Texture`、匿名 `PosixSocketPair` 零 `127.0.0.1` 监听端口、修饰键锁存与中文 IME 双通道、同屏真 `libghostty.so` 终端抽屉、88 ms 不透明断流横幅、RDP CredSSP/DISP 动态缩放与 13 ms X.224 NLA 降级硬拒、AIDL v1.1 跨进程 `Surface` 会话与 `PLG04` 换签拦截）；随后完成正式签名 `top.xdwa.shun` `1.4.7 (33)`（6 个 `.so` 全量 16 KiB `LOAD` 对齐）装机冷启动并卸载临时测试包，手机原有应用与默认微信输入法零改动。完整实测与未测边界见 [RDESK-1-4 证据](evidence/RDESK-1-4.md)。
+
+**v3 主线封版基线（2026-12-25）**：本提交将已装机运行的 `1.4.7+33` 正式包（归档于仓库外 `../.toolchain/releases/v1.4.7+33/shun-v1.4.7+33-arm64-v8a-release.apk`，SHA-256 `3da4ba0b3ddfa8f0bb1ae74c255baacaf048f0aca93ca04a499c3fbf9b6a10c8`，16 KiB `zipalign` 通过）固化为本地标签 `v1.4.7+33`（配对 `xshun` 标签 `v0.1.0-rdesk1`），供 `R26` 手机日常实战走查绑定同一封版制品；后续提交在封版标签之上开启 `P6` 增量能力演进。
+
 ## 2026-12-21：FlClash 风格公共控件与页面
 
 以 UX-7（`e8cbc77`）为基线，完成 [UI-1 公共控件](evidence/UI-1.md) 和 [UI-2 设置、片段、连接首页](evidence/UI-2.md) 的本地迁移，均已审查。后续完成 [UI-3 底座加固、主机与登录](evidence/UI-3.md) 的本地验证。本轮不改写原 V3 真机用例或发布门禁。

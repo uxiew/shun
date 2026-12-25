@@ -1,4 +1,7 @@
+import 'host_endpoint.dart';
 import 'server_stats.dart';
+
+export 'host_endpoint.dart';
 
 /// [plugin]：由第三方终端插件承载（X12），插件自己联网；用哪个插件见 domain/plugins/plugin_host.dart。
 enum HostProtocol { ssh, telnet, mosh, plugin, unknown }
@@ -253,6 +256,64 @@ class HostProfile {
       next.remove(terminalKeysKey);
     } else {
       next[terminalKeysKey] = keys;
+    }
+    return HostProfile(next);
+  }
+
+  /// 是否为独立迁移或新建的纯远程桌面条目（无 SSH 终端参数，仅挂载 [endpoints]）。
+  bool get isStandaloneRemoteDesktop =>
+      data['protocol'] == 'remote-desktop' && endpoints.isNotEmpty;
+
+  /// 挂载在这台主机下的图形/远控端点（ADR-16 §3.3）。
+  ///
+  /// 读取时对未来未知协议变体保持无损跳过，不阻塞列表加载；
+  /// 需要严格结构校验时调用 [parseEndpointsStrict]。
+  Map<String, HostEndpoint> get endpoints =>
+      parseHostEndpointsLossless(data[hostEndpointsKey]);
+
+  Map<String, HostEndpoint> parseEndpointsStrict() =>
+      parseHostEndpointsStrict(data[hostEndpointsKey]);
+
+  HostProfile withEndpoints(Map<String, HostEndpoint> nextEndpoints) {
+    final next = Map<String, dynamic>.from(data);
+    if (nextEndpoints.isEmpty) {
+      next.remove(hostEndpointsKey);
+    } else {
+      next[hostEndpointsKey] = encodeHostEndpoints(nextEndpoints);
+    }
+    return HostProfile(next);
+  }
+
+  HostProfile upsertEndpoint(String endpointId, HostEndpoint endpoint) {
+    requireValidEndpointId(endpointId);
+    final current = Map<String, HostEndpoint>.from(endpoints);
+    current[endpointId] = endpoint;
+    final rawMap = data[hostEndpointsKey];
+    final preserved = rawMap is Map
+        ? Map<String, Object?>.from(rawMap.cast<String, Object?>())
+        : <String, Object?>{};
+    preserved[endpointId] = endpoint.toJson();
+    final sortedKeys = preserved.keys.toList()..sort();
+    final next = Map<String, dynamic>.from(data);
+    next[hostEndpointsKey] = {
+      for (final key in sortedKeys) key: preserved[key],
+    };
+    return HostProfile(next);
+  }
+
+  HostProfile removeEndpoint(String endpointId) {
+    final rawMap = data[hostEndpointsKey];
+    if (rawMap is! Map || !rawMap.containsKey(endpointId)) return this;
+    final preserved = Map<String, Object?>.from(rawMap.cast<String, Object?>())
+      ..remove(endpointId);
+    final next = Map<String, dynamic>.from(data);
+    if (preserved.isEmpty) {
+      next.remove(hostEndpointsKey);
+    } else {
+      final sortedKeys = preserved.keys.toList()..sort();
+      next[hostEndpointsKey] = {
+        for (final key in sortedKeys) key: preserved[key],
+      };
     }
     return HostProfile(next);
   }

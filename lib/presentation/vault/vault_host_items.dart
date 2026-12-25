@@ -3,11 +3,21 @@ import 'package:prism_ui/icons/icons.dart' as glyphs;
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../domain/models/host.dart';
+import '../desktop/host_endpoints_sheet.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
 import '../ui/prism_theme.dart';
 import 'host_address_line.dart';
 import 'host_type_icon.dart';
+
+List<String> _endpointBadges(HostProfile host) {
+  if (host.endpoints.isEmpty) return const <String>[];
+  final seen = <String>{};
+  for (final ep in host.endpoints.values) {
+    seen.add(endpointProtocolBadge(ep.protocol));
+  }
+  return seen.toList(growable: false);
+}
 
 /// 没标签时不画；零表示标签还在、连接已断，和目录里的设备在线状态分开。
 class HostSessionMark extends StatelessWidget {
@@ -196,10 +206,17 @@ class VaultHostCard extends StatelessWidget {
                     .of(context)
                     .copyWith(color: colors.onSurfaceVariant),
               ),
-              if (host.group?.isNotEmpty == true) ...[
+              if (host.group?.isNotEmpty == true ||
+                  host.endpoints.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                // 分组是中性的小胶囊（FlClash 状态卡的标签同款）：颜色留给状态，不再用主色字。
-                ShunPill(host.group!),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    if (host.group?.isNotEmpty == true) ShunPill(host.group!),
+                    for (final badge in _endpointBadges(host)) ShunPill(badge),
+                  ],
+                ),
               ],
             ],
           ),
@@ -252,6 +269,7 @@ class VaultHostTile extends StatelessWidget {
           if (count != null) HostSessionMark(count!),
           HostAddressLine(host),
           if (hasGroup) ShunPill(host.group!),
+          for (final badge in _endpointBadges(host)) ShunPill(badge),
         ],
       ),
       trailing: vaultHostMenuButton(host, onMenu, Icons.more_vert),

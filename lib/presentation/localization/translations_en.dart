@@ -1373,6 +1373,10 @@ const englishTranslations = <String, String>{
   '直连（系统网络）': 'Direct (system network)',
   '代理 + 跳板机': 'Proxy + jump hosts',
   '由插件自己管网络': 'Network handled by the plugin itself',
+  '由宿主托管隧道': 'Host-managed tunnel',
+  '画面会话参数或隧道描述符无效':
+      'Invalid surface session parameters or tunnel file descriptor',
+  '当前引擎未挂载纹理注册表': 'No texture registry is attached to the current engine',
   '本会话的临时凭据': 'Temporary credentials of its own session',
   '本会话的输入输出': 'Input and output of its own session',
   '由你点击后打开外部 App': 'Open an external app after you tap',
@@ -2719,11 +2723,189 @@ const englishTranslations = <String, String>{
   '选一把密钥，或者改用密码。': 'Choose a key, or use a password instead.',
   '密码、密钥只给这一台，不填密码就连接时问。凭据是多台共用的一份，改一次全跟着变。Tailscale 不发密码和密钥，由 Tailscale 放行。':
       'A password or key belongs to this host only; leave the password empty to be asked when connecting. A credential is shared by several hosts: change it once and they all follow. Tailscale sends no password or key; Tailscale decides who gets in.',
+  '“经目标主机自身 SSH”隧道要求目标主机支持 SSH 连接。':
+      '“Via target host SSH” tunneling requires an SSH-capable host.',
+  '远控隧道需要有效的 SSH 路线': 'Remote desktop tunneling requires a valid SSH route',
+  '当前平台不支持匿名 Unix socketpair 隧道端点':
+      'Anonymous Unix socketpair tunnel endpoints are not supported on this platform',
+  '隧道文件描述符已关闭': 'The tunnel file descriptor is already closed',
+  '隧道管理器已关闭': 'The tunnel supervisor has been shut down',
+  '远控隧道路线中的凭据已清除，请重新发起连接':
+      'Credentials in the remote desktop tunnel route were cleared; start the connection again',
+  '该隧道会话不是 socketpair 文件描述符端点':
+      'This tunnel session is not a socketpair file-descriptor endpoint',
+  '隧道文件描述符已被接管，不能重复提取':
+      'The tunnel file descriptor has already been adopted and cannot be taken again',
+  '底层隧道连接已中断，未自动重连':
+      'The underlying tunnel connection was interrupted and did not reconnect automatically',
+  '一次性本地回环端口等待连接超时，已自动关闭':
+      'Timed out waiting for a connection on the one-shot local loopback port; closed automatically',
+  // RDESK-3：内置 shun-desktop-core 远程桌面引擎与双通道输入编码。
+  '指针坐标或滚轮增量必须是有限数值':
+      'Pointer coordinates and wheel delta must be finite numbers',
+  '扫描码超出范围': 'Scancode is out of range',
+  '剪贴板帧文本超出单帧 65535 字节上限':
+      'Clipboard text exceeds the 65,535-byte single-frame limit',
+  '远端几何变更帧长度无效': 'Invalid remote geometry frame length',
+  '遥测采样帧长度无效': 'Invalid metrics sample frame length',
+  '找不到内置远程桌面引擎动态库':
+      'Built-in remote desktop engine native library was not found',
+  '当前平台不支持内置远程桌面引擎':
+      'The built-in remote desktop engine is not supported on this platform',
+  'RustDesk 端点受 AGPL-3.0 隔离边界约束，不在内置远程桌面引擎内运行':
+      'RustDesk endpoints are isolated under the AGPL-3.0 boundary and do not run inside the built-in remote desktop engine',
+  'Proxmox VNC 端点缺少节点名或 VMID 参数':
+      'Proxmox VNC endpoint is missing the node name or VMID',
+  '画面会话句柄已被占用': 'The desktop surface session handle is already in use',
+  '启动内置远程桌面会话失败': 'Failed to start the built-in remote desktop session',
+  '创建 Android GPU 渲染表面失败': 'Failed to create the Android GPU rendering surface',
+  '桌面画面会话不存在或代次已失效':
+      'The desktop surface session does not exist or its generation is stale',
+  '调整桌面画面分辨率失败': 'Failed to resize the desktop surface',
+  // RDESK-4：内嵌远程桌面工作台、伴生插件引擎与多端点管理界面。
+  '端点绑定的凭据密码无法解密，请重新填写后再连接。':
+      'The password of the credential bound to this endpoint cannot be decrypted. Re-enter it before connecting.',
+  '已取消输入远控口令': 'Remote desktop passphrase entry cancelled',
+  '底层隧道已断开，未自动重连':
+      'The underlying tunnel disconnected and did not reconnect automatically',
+  '远端桌面会话已断开，未自动重连':
+      'The remote desktop session disconnected and did not reconnect automatically',
+  '插件未获批临时会话密钥权限，拒绝移交远控口令':
+      'The plugin is not approved for ephemeral session secrets; refused to hand over the remote desktop secret',
+  '插件未获批会话输入输出权限，无法启用剪贴板同步':
+      'The plugin is not approved for session I/O; clipboard sync cannot be enabled',
+  '当前平台不支持 socketpair 伴生桌面通道':
+      'Companion socketpair desktop channels are not supported on this platform',
+  '未安装或未就绪的内嵌桌面插件': 'Embedded desktop plugin is not installed or not ready',
+  '插件 API 次版本过低，不支持内嵌远程桌面画面':
+      'Plugin API minor version is too old for embedded remote desktop surfaces',
+  '键盘': 'Keyboard',
+  '软键盘': 'Soft keyboard',
+  '直点': 'Touch',
+  '触控板': 'Trackpad',
+  '直点触控模式': 'Direct touch mode',
+  '虚拟触控板模式': 'Virtual trackpad mode',
+  '扩展功能键': 'Extended function keys',
+  '剪贴板': 'Clipboard',
+  '远端剪贴板': 'Remote clipboard',
+  '同屏终端': 'Co-screen terminal',
+  '常驻': 'Locked',
+  '左方向键': 'Left arrow',
+  '下方向键': 'Down arrow',
+  '上方向键': 'Up arrow',
+  '右方向键': 'Right arrow',
+  '终端键盘': 'Terminal keyboard',
+  '收起终端': 'Hide terminal',
+  '当前没有活跃 SSH 终端': 'No active SSH terminal',
+  '连接终端': 'Connect terminal',
+  '优先内嵌伴生插件': 'Prefer embedded companion plugin',
+  '需安装并批准独立发布的 shun.rustdesk.surface 伴生插件包。':
+      'Requires the separately distributed shun.rustdesk.surface companion plugin to be installed and approved.',
+  '保存端点': 'Save endpoint',
+  '手机上未就绪可用的 RustDesk 客户端':
+      'No ready RustDesk client is available on this phone',
+  '已建立单次本地隧道并交给 RustDesk':
+      'Opened a one-shot local tunnel and handed it to RustDesk',
+  '该 RustDesk 端点未填写 ID 或直连端口':
+      'This RustDesk endpoint has neither a Peer ID nor a direct port',
+  '外部 RustDesk 不走跳板或代理': 'External RustDesk does not use jump hosts or proxies',
+  '当前端点设为直连外部 RustDesk，将使用 RustDesk 自身的网络与中继服务；如需走本机 SSH 隧道，请将端点隧道改为「沿用主机路由」并配置直连端口（默认 21118）。':
+      'This endpoint is set to launch external RustDesk directly over its own network and relay servers. To tunnel through local SSH, change Tunnel route to “Follow host route” and configure a direct port (default 21118).',
+  '继续唤起': 'Launch anyway',
+  '已交给外部 RustDesk': 'Handed to external RustDesk',
+  '远程桌面端点': 'Remote desktop endpoints',
+  '还没有远程桌面端点': 'No remote desktop endpoints yet',
+  '添加端点': 'Add endpoint',
+  '添加桌面端点': 'Add desktop endpoint',
+  '同一台主机可挂载多个 RDP、VNC、Proxmox VE 控制台与 RustDesk 端点，默认复用主机的跳板机或代理路线，零本地明文监听端口。':
+      'Attach multiple RDP, VNC, Proxmox VE console and RustDesk endpoints to one host, reusing its jump hosts or proxy route by default with zero plaintext local listening ports.',
+  '为这台主机附加 RDP、VNC、Proxmox VE 控制台或 RustDesk 端点，默认复用主机的跳板机与代理路线，零本地监听端口。':
+      'Attach RDP, VNC, Proxmox VE console or RustDesk endpoints to this host, reusing its jump hosts and proxy route by default with zero local listening ports.',
+  '编辑端点': 'Edit endpoint',
+  '删除端点': 'Delete endpoint',
+  '删除远程桌面端点？': 'Delete remote desktop endpoint?',
+  '新建桌面端点': 'New desktop endpoint',
+  '编辑桌面端点': 'Edit desktop endpoint',
+  '沿用路由': 'Follow route',
+  '自身 SSH': 'Via host SSH',
+  '端口需在 1–65535': 'Port must be 1–65535',
+  '需为正整数': 'Must be a positive integer',
+  '协议与许可证边界': 'Protocol & license boundary',
+  'RDP、VNC 与 Proxmox VE 控制台由内置纯 Rust 引擎直接承载；RustDesk 支持外部客户端或独立伴生插件 APK 隔离承载。端点配置仅保存引用，不含明文密码。':
+      'RDP, VNC and Proxmox VE consoles run in the built-in pure-Rust engine; RustDesk runs either in an external client or in an isolated companion plugin APK. Endpoint configs store only references, never plaintext passwords.',
+  '端点名称': 'Endpoint name',
+  'RDP 端口': 'RDP port',
+  'VNC 端口': 'VNC port',
+  'Proxmox API 端口': 'Proxmox API port',
+  '覆盖用户名（可选）': 'Override username (optional)',
+  '留空复用主机用户': 'Leave empty to reuse host user',
+  'Windows 域（可选）': 'Windows domain (optional)',
+  '节点名（Node）': 'Node name',
+  '虚拟机 ID（VMID）': 'Guest ID (VMID)',
+  '隧道直连端口（可选）': 'Tunneled direct port (optional)',
+  'RustDesk ID（可选）': 'RustDesk ID (optional)',
+  '中继模式必填': 'Required in relay mode',
+  '远端回环地址': 'Remote loopback address',
+  '隧道与凭据': 'Tunnel & credentials',
+  '「沿用主机路由」适用于目标机未开 sshd、由跳板机或代理直拨目标端口；「经自身 SSH」先登录目标机 sshd 再转发回环端口；失败绝不降级直连。':
+      '“Follow host route” dials the target port from the jump host or proxy when the target has no sshd; “Via host SSH” signs in to the target sshd first and forwards loopback; failures never downgrade to direct.',
+  '隧道路由': 'Tunnel route',
+  '沿用主机路由': 'Follow host route',
+  '经自身 SSH': 'Via host SSH',
+  '凭据来源': 'Credential source',
+  '复用主机凭据': 'Reuse host credential',
+  '指定凭据条目': 'Specific credential',
+  '每次连接询问': 'Ask every time',
+  '画面分辨率': 'Display resolution',
+  '自适应视口': 'Dynamic fit',
+  '协议选项': 'Protocol options',
+  '强制 NLA 认证': 'Require NLA authentication',
+  '开启后若服务器企图降级至旧版无 NLA 的 RDP 握手将立即阻断连接。':
+      'Blocks the connection immediately if the server attempts to downgrade to legacy non-NLA RDP.',
+  '允许剪贴板收发': 'Allow clipboard transfer',
+  '默认关闭；开启后也仅在你点击工具栏「剪贴板」时传输文本，绝不后台静默读取。':
+      'Off by default; even when on, text transfers only when you tap Clipboard in the toolbar, never silently in the background.',
+  '远端音频播放': 'Remote audio playback',
+  '色彩深度': 'Color depth',
+  '24 位真彩': '24-bit true color',
+  '16 位增强色': '16-bit high color',
+  '8 位省流': '8-bit low bandwidth',
+  '仅观看模式': 'View only',
+  '实例类型': 'Guest type',
+  'QEMU 虚拟机': 'QEMU VM',
+  'LXC 容器': 'LXC container',
+  '输入远控口令': 'Enter remote desktop secret',
+  '发送到远端': 'Send to remote',
+  '输入或粘贴文本': 'Type or paste text',
+  '填入本机剪贴板': 'Paste local clipboard',
+  '远端最新文本': 'Latest remote text',
+  '复制到本机': 'Copy to phone',
+  '口令或票据': 'Passphrase or ticket',
+  '断开并退出': 'Disconnect & exit',
+  '重置缩放': 'Reset zoom',
+  '沉浸全屏': 'Immersive fullscreen',
+  '隧道已断开，未自动重连': 'Tunnel disconnected; not reconnected automatically',
+  '重连': 'Reconnect',
+  '正在建立隧道与桌面…': 'Opening tunnel and desktop…',
+  '桌面连接失败': 'Desktop connection failed',
+  '远控': 'Remote desktop',
+  '主机不存在': 'Host not found',
 };
 
 /// Ordered fragments cover dynamic values and infrastructure errors that are
 /// ultimately rendered by a localized text widget.
 const englishReplacements = <(String, String)>[
+  // RDESK-4：带插值的远控凭据与端点提示片段（放最前，避免被短词拆碎）。
+  (
+    '的密码无法解密，请重新填写后再连接。',
+    ' password cannot be decrypted. Re-enter it before connecting.'
+  ),
+  (
+    '的登录密码无法解密，请重新填写后再连接。',
+    ' sign-in password cannot be decrypted. Re-enter it before connecting.'
+  ),
+  ('将移除端点“', 'Remove endpoint “'),
+  (' 个桌面端点', ' desktop endpoints'),
   // UX02 真机：终端标签的 × 和断线、重连的读屏播报（application/connection_announcements.dart）。
   ('关闭标签“', 'Close tab “'),
   ('”断开了，正在自动恢复', '” disconnected, reconnecting automatically'),
@@ -3685,6 +3867,23 @@ const englishReplacements = <(String, String)>[
   // 路由报错（lib/domain/connection_route.dart）必须排在最前：后面的通用词（的、跳板机、
   // 当前版本、不支持…）会先把句子拆碎。片段之间有包含关系的，长的放前面（「上的代理。」在「自带的代理」前）。
   // 报错是「目标“web”」这类前缀 + 片段拼起来的，英文统一写成 `Target “web”: …`。
+  ('远控端点“', 'Remote desktop endpoint “'),
+  (
+    '没有配置直连端口，无法建立字节流隧道。',
+    ': no direct port is configured, so a stream tunnel cannot be opened.'
+  ),
+  (
+    '创建匿名 Unix socketpair 失败（errno ',
+    'Failed to create anonymous Unix socketpair (errno '
+  ),
+  (
+    '配置 socketpair 文件描述符失败（errno ',
+    'Failed to configure socketpair file descriptor (errno '
+  ),
+  (
+    '本地 socketpair 通道异常断开（errno ',
+    'Local socketpair channel broke unexpectedly (errno '
+  ),
   ('目标“', 'Target “'),
   ('跳板机“', 'Jump host “'),
   (

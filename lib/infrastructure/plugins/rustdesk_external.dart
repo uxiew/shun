@@ -52,6 +52,20 @@ final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
 final rustDeskConnectUri =
     RegExp(r'^rustdesk://connect/(?:[0-9]{1,16}|[A-Za-z][A-Za-z0-9_-]{5,15})$');
 
+/// 宿主 `ManagedOneShotLoopback` 单次本地回环直连白名单（ADR-16 §2.2.3）：
+/// 仅允许 `127.0.0.1:<1..65535>`，无任何查询参数、片段或配置指令。
+final rustDeskLoopbackUriPattern = RegExp(
+  r'^rustdesk://connect/127\.0\.0\.1:(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$',
+);
+
+/// 构造一次性本地回环隧道的 RustDesk 直连链接（仅宿主建好 `ManagedOneShotLoopback` 后调用）。
+String rustDeskLoopbackConnectUri(int loopbackPort) {
+  if (loopbackPort < 1 || loopbackPort > 65535) {
+    throw RangeError.range(loopbackPort, 1, 65535, 'loopbackPort');
+  }
+  return 'rustdesk://connect/127.0.0.1:$loopbackPort';
+}
+
 /// 校验过的 RustDesk ID。只能经 [RustDeskPeerId.parse] 得到，所以拼链接的地方拿不到没校验过的字符串（RDX02）。
 ///
 /// 只收两种：纯数字（RustDesk 自动生成的）、字母开头共 6–16 位的字母数字下划线连字符（自定义 ID）。

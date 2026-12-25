@@ -84,10 +84,15 @@ String? _describeLogin(HostProfile host, SshKeyProfile? key) {
   }
 }
 
-/// 按名称、地址、分组、标签搜。[query] 已转小写；空串都算命中。
+/// 按名称、地址、分组、标签及挂载的远控端点搜。[query] 已转小写；空串都算命中。
 bool hostMatchesQuery(HostProfile host, String query) =>
     query.isEmpty ||
     host.label.toLowerCase().contains(query) ||
     host.hostname.toLowerCase().contains(query) ||
     (host.group ?? '').toLowerCase().contains(query) ||
-    host.tags.any((tag) => tag.toLowerCase().contains(query));
+    host.tags.any((tag) => tag.toLowerCase().contains(query)) ||
+    host.endpoints.values.any(
+      (ep) =>
+          ep.label.toLowerCase().contains(query) ||
+          ep.protocol.kind.toLowerCase().contains(query),
+    );

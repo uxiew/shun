@@ -352,6 +352,7 @@ flutter run -d <设备ID>                    # 调试着用，改代码能热重
 tool/build-release.sh && adb install -r build/app/outputs/flutter-apk/app-release.apk   # 只装不调试；没配正式签名时用 debug 证书签
 ```
 
+- 内嵌远程桌面核心原生库 `libshun_desktop_core.so`（Apache-2.0，源码在相邻工作区 `/Users/bing/xdw/xshun/crates/shun-desktop-core`，可通过 `SHUN_DESKTOP_CORE_CRATE` 指定路径）在装真机或打 APK 前先跑 `./android/build-desktop-core.sh`：脚本用 NDK Clang 交叉编译 `aarch64-linux-android`、写到 `android/app/build-native/jniLibs/arm64-v8a/libshun_desktop_core.so`（`build.gradle.kts` 自动把 `build-native/jniLibs` 收入 `jniLibs.srcDirs`），并用 `llvm-readelf` 核对所有 `LOAD` 段 16 KiB（`0x4000`）页对齐且只依赖 Android 系统库。
 - 发布用的包一律走 `tool/build-release.sh`，别直接 `flutter build apk --release`：直接打会沿用缓存里的终端原生库，
   缓存被改了也照样打进包（实测翻一个字节，构建照常成功）。脚本先丢掉缓存、从核对过 SHA256 的源码重编，
   再查每个 `.so` 都是 16 KiB 对齐。要联网，比平时慢一两分钟。
@@ -537,9 +538,9 @@ Android SDK 在 `../.toolchain/android-sdk`（3.3 GB）：`build-tools`、`cmake
 | 目录 | 内容 |
 |---|---|
 | `lib/` | App 本体（Flutter + Riverpod + dartssh2）。终端引擎只经 `lib/infrastructure/terminal/` 的适配层接入 |
-| `android/` | Android 工程和原生代码：SSH 保活前台服务、画中画、手机目录授权、插件桥、拉起 UU 和 RustDesk 的桥 |
-| `packages/plugin_api/` | 插件契约 v1（Dart 端） |
-| `plugins/` | 插件的 Android 契约与 SDK（`provider-sdk/`）、插件样例（`example/`）、真实的 Mosh 插件（`mosh/`），加上只用于测试的插件 APK |
+| `android/` | Android 工程和原生代码：SSH 保活前台服务、画中画、手机目录授权、插件桥、内嵌远程桌面 GPU 表面通道（`DesktopSurfaceChannel.kt` + `build-desktop-core.sh`）、拉起 UU 和 RustDesk 的桥 |
+| `packages/plugin_api/` | 插件契约 v1.1（Dart 端，含内嵌桌面表面与控制帧契约） |
+| `plugins/` | 插件的 Android 契约与 SDK（`provider-sdk/`，AIDL v1.1）、插件样例（`example/`）、真实的 Mosh 插件（`mosh/`），加上只用于测试的插件 APK（含 `fixture-surface/`） |
 | `third_party/` | 自己维护的上游 fork（现在是 libghostty / flterm），说明见 `third_party/README.md` |
 | `tool/` | 发布构建脚本（`build-release.sh`）；App 图标的源图和生成脚本（`brand/`，怎么改看 `render_icons.py` 开头）；测试工具：真实 SSH / 代理 / 跳板的 Docker 环境、多版本 tmux 环境（`tmux-fixture/`）、Tailscale 测试环境、假 Tailscale API、远程真机（`remote-device/`） |
 | `spikes/` | 终端引擎验证工程（R04，现在用来在 Android 上验 fork），不进 App |

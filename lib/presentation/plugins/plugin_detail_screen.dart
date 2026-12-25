@@ -50,6 +50,7 @@ String _routeLabel(RouteSupport route) => switch (route) {
       RouteSupport.proxyJump => '跳板机',
       RouteSupport.socks5ProxyJump => '代理 + 跳板机',
       RouteSupport.providerManaged => '由插件自己管网络',
+      RouteSupport.hostTunnel => '由宿主托管隧道',
     };
 
 String _permissionLabel(Permission permission) => switch (permission) {

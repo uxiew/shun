@@ -461,4 +461,25 @@ class VaultController extends StateNotifier<VaultState> {
         });
         await replace(vault.copyWith(hosts: hosts));
       });
+
+  /// 在同一把主机串行写锁内原子变换整张主机表（例如老远控条目一次性迁移为多端点主机）。
+  /// [transform] 返回 null 时不落盘。
+  Future<bool> applyHostsMigration(
+    List<HostProfile>? Function(VaultData current) transform,
+  ) =>
+      _serialHostWrite(() async {
+        final vault = await ready();
+        final nextHosts = transform(vault);
+        if (nextHosts == null) return false;
+        var groups = vault.customGroups;
+        for (final host in nextHosts) {
+          groups = _updatedGroups(
+            groups,
+            nextHosts,
+            currentGroup: _normalizedGroup(host),
+          );
+        }
+        await replace(vault.copyWith(hosts: nextHosts, customGroups: groups));
+        return true;
+      });
 }

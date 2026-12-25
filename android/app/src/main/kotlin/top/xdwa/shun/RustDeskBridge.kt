@@ -40,6 +40,8 @@ class RustDeskBridge(
          */
         private val CONNECT_URI =
             Regex("^rustdesk://connect/(?:[0-9]{1,16}|[A-Za-z][A-Za-z0-9_-]{5,15})$")
+        private val LOOPBACK_CONNECT_URI =
+            Regex("^rustdesk://connect/127\\.0\\.0\\.1:(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$")
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -107,7 +109,7 @@ class RustDeskBridge(
      * 「最近任务」里看着像本 App 在远控。不带任何 extras。
      */
     private fun launch(uri: String, packageName: String, sha256: String, result: MethodChannel.Result) {
-        if (!CONNECT_URI.matches(uri)) {
+        if (!CONNECT_URI.matches(uri) && !LOOPBACK_CONNECT_URI.matches(uri)) {
             result.error("bad_request", "只发 RustDesk 的连接链接", null)
             return
         }

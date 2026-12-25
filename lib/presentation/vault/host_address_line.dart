@@ -7,6 +7,7 @@ import '../../application/vault/vault_controller.dart';
 import '../../domain/vault/credential_identity.dart';
 import '../../domain/models/host.dart';
 import '../../domain/plugins/plugin_host.dart';
+import '../desktop/host_endpoints_sheet.dart';
 import '../localization/localized_widgets.dart';
 
 /// 主机条目上「连到哪」那一行。普通主机是 `user@host:port`；插件主机写用的哪个插件，插件现在用不了时标「不可用」，
@@ -47,6 +48,19 @@ class HostAddressLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (host.isStandaloneRemoteDesktop) {
+      final first = host.endpoints.values.first;
+      final extra =
+          host.endpoints.length > 1 ? ' +${host.endpoints.length - 1}' : '';
+      return Text(
+        '${describeHostEndpointSummary(host, first)}$extra',
+        key: const ValueKey('standalone-desktop-host-address'),
+        style: style,
+        maxLines: maxLines,
+        overflow: overflow,
+        textAlign: textAlign,
+      );
+    }
     if (host.protocol == HostProtocol.unknown) {
       return LText('不支持的连接类型',
           key: const ValueKey('unsupported-host-address'),

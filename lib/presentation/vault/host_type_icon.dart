@@ -42,9 +42,12 @@ class HostLeadingIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = host.protocol == HostProtocol.ssh
-        ? null
-        : hostProtocolIcon(host.protocol);
+    final isStandaloneDesktop = host.isStandaloneRemoteDesktop;
+    final icon = isStandaloneDesktop
+        ? Icons.desktop_windows_outlined
+        : host.protocol == HostProtocol.ssh
+            ? null
+            : hostProtocolIcon(host.protocol);
     final system = HostSystemIcon(host: host, size: size, catalogOs: catalogOs);
     if (icon == null) return system;
     final scheme = Theme.of(context).colorScheme;
@@ -55,6 +58,12 @@ class HostLeadingIcon extends StatelessWidget {
         ),
       _ => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
     };
+    final semanticKey = isStandaloneDesktop
+        ? const ValueKey('host-type-remote-desktop')
+        : ValueKey('host-type-${host.protocol.name}');
+    final semanticLabel = isStandaloneDesktop
+        ? localized('远程桌面')
+        : localized(_protocolLabel(host.protocol));
     // 再小就看不清：38 的树形视图上是 16。
     final badge = (size * 0.42).clamp(16.0, 22.0);
     return SizedBox.square(
@@ -67,8 +76,8 @@ class HostLeadingIcon extends StatelessWidget {
             right: -badge * 0.2,
             bottom: -badge * 0.2,
             child: Semantics(
-              key: ValueKey('host-type-${host.protocol.name}'),
-              label: localized(_protocolLabel(host.protocol)),
+              key: semanticKey,
+              label: semanticLabel,
               child: Container(
                 width: badge,
                 height: badge,

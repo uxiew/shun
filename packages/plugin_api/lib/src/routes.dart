@@ -14,6 +14,9 @@ enum TransportKind {
   /// UDP（Mosh）。SOCKS5 CONNECT 和 ProxyJump 都只转发 TCP，不能承载它。
   udp,
 
+  /// 由宿主 TunnelSupervisor 按 RoutePlan 打通后，经内存流或 socketpair FD 交付的受控隧道流。
+  hostTunneledStream,
+
   /// 外部 App 自己管网络和账号。
   providerManaged,
 }
@@ -37,6 +40,13 @@ RouteDecision checkRoute(
   TransportKind transport,
   RequestedRoute requested,
 ) {
+  if (transport == TransportKind.hostTunneledStream) {
+    return provider.supportedRoutes.contains(RouteSupport.hostTunnel)
+        ? const RouteAllowed()
+        : RouteUnsupported(
+            '${provider.pluginId} 未声明支持 ${RouteSupport.hostTunnel.wire}',
+          );
+  }
   if (transport == TransportKind.providerManaged ||
       provider.supportedRoutes.contains(RouteSupport.providerManaged)) {
     return requested == RequestedRoute.systemDefault

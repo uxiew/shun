@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example.surface_v10_bug",
+  "displayName": "Surface Claiming v1.0",
+  "version": "0.1.0",
+  "apiMajor": 1,
+  "apiMinor": 0,
+  "deployment": "android-service",
+  "capabilities": [
+    "remote-desktop-surface"
+  ],
+  "supportedRoutes": [
+    "host-tunnel"
+  ],
+  "platforms": [
+    "android"
+  ],
+  "permissions": [
+    "own-session-input-output"
+  ],
+  "packageName": "example.desktop.v10",
+  "serviceClass": "example.desktop.v10.SurfaceService"
+}

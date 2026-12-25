@@ -1,9 +1,9 @@
 # 给 shun 写插件
 
-> 对应插件 API **1.0**（2026-10-07）。宿主的插件 API 版本在「设置 → 插件（实验）」最底下；不是 1.0 时，先看这几份文档有没有跟着改。
+> 对应插件 API **1.1**（2026-12-24）。宿主的插件 API 版本在「设置 → 插件（实验）」最底下；不是 1.1 时，先看这几份文档有没有跟着改。
 
-shun 是 Android 上的 SSH 终端 App（[Netcatty Mobile](https://github.com/kmh1145/Netcatty-mobile) 的 fork，包名 `top.xdwa.shun`，下面叫「宿主」）。
-**插件是你自己写、用你自己的密钥签名的另一个 Android App。** 它给宿主提供终端会话：宿主把用户敲的键发给它，它把要显示的字写回来。
+shun 是 Android 上的 SSH 终端与远控工作台 App（[Netcatty Mobile](https://github.com/kmh1145/Netcatty-mobile) 的 fork，包名 `top.xdwa.shun`，下面叫「宿主」）。
+**插件是你自己写、用你自己的密钥签名的另一个 Android App。** 它给宿主提供终端会话或内嵌远程桌面画面（1.1 新增 `remote-desktop-surface`）：宿主把用户敲的键或控制帧发给它，它把终端字节流或渲染到宿主 `Surface` 的画面交回来。
 用户在宿主的「设置 → 插件（实验）」里核对你的签名证书、点「批准」之后，宿主才会启动你的代码。
 
 照这份文档做，你不需要宿主的源码，也不需要宿主的签名私钥。
@@ -12,10 +12,10 @@ shun 是 Android 上的 SSH 终端 App（[Netcatty Mobile](https://github.com/km
 |---|---|
 | 本页 | 最快路线；从零做出一个插件、装上、批准、验证（第 1–8 步） |
 | [capabilities.md](capabilities.md) | **先读**：每种能力、权限宿主用不用，插件做不到什么、为什么 |
-| [contract.md](contract.md) | 接口约定：描述符每个字段、AIDL 每个方法、字节流和状态、报错怎么让宿主看见 |
+| [contract.md](contract.md) | 接口约定：描述符每个字段、AIDL 每个方法、字节流/画面流和状态、报错怎么让宿主看见 |
 | [troubleshooting.md](troubleshooting.md) | 出错了：按你看到的那句话查原因 |
 | [compatibility.md](compatibility.md) | 版本号、升级规则、Android 版本和 ABI、测过什么 |
-| [licensing.md](licensing.md) | 许可：宿主、SDK、样例、Mosh 插件各是什么许可 |
+| [licensing.md](licensing.md) | 许可：宿主、SDK、样例、Mosh 插件、远控伴生插件各是什么许可 |
 
 ## 最快路线（约 10 分钟）
 
@@ -39,11 +39,11 @@ adb install -r ~/shun-plugins/notes/app/build/outputs/apk/release/app-release.ap
 ## 先说清楚现在能做什么
 
 - **只有 Android。** 插件是 APK，iOS 上没有这套东西。
-- **只有「终端会话」一种插件能用。** 描述符里还能写设备目录、远控之类的能力名，但宿主现在不会调用第三方插件的这些能力。每一项的现状见 [capabilities.md](capabilities.md)。
-- **用户在宿主里这样用你的插件**：主机编辑器里把协议选成「插件」、选你的插件，就能从主机列表开你的标签（标签名后面标着你的 `displayName`）；
-  插件详情页的「会话测试」给你自己核对协议用。宿主**不给你任何主机数据**：`openSession` 只有尺寸和字节流，连哪里、用什么账号，由你的设置页让用户填。
-  你的插件自己联网，用户在宿主里配的代理、跳板对你不起作用（宿主不让插件主机配它们）。
-  Mosh 插件是宿主专门接进去的（它要宿主先 SSH 上去启动 mosh-server），不走这条路；申请了临时会话凭据的插件不会出现在可选列表里。
+- **「终端会话」（`terminal-session`）和「内嵌远控画面」（`remote-desktop-surface`，1.1 新增）两种插件可用。** 描述符里还能写设备目录、外部远控拉起之类的能力名，但宿主现在不会调用第三方插件的这些能力。每一项的现状见 [capabilities.md](capabilities.md)。
+- **用户在宿主里这样用你的插件**：
+  - 终端插件：主机编辑器里把协议选成「插件」、选你的插件，就能从主机列表开你的标签（标签名后面标着你的 `displayName`）；插件详情页的「会话测试」给你自己核对协议用。宿主**不给你任何主机数据**：`openSession` 只有尺寸和字节流，连哪里、用什么账号，由你的设置页让用户填。
+  - 内嵌远控画面伴生插件（`apiMinor >= 1`，参考 `plugins/fixture-surface`）：可声明 `supportedRoutes: ["host-tunnel"]` 且无需申请 `android.permission.INTERNET`，由宿主按主机的 SOCKS5 / 多跳 SSH 跳板链自动打通隧道，把匿名 `socketpair` 一端 `tunnelStream`、控制帧流 `controlStream` 和宿主 `TextureRegistry` 的 `Surface` 交给你渲染（详见 [contract.md](contract.md) 第 3、5 节）。
+  - Mosh 插件是宿主专门接进去的（它要宿主先 SSH 上去启动 mosh-server），不走上面两条通用入口。
 
 ## 仓库里这几类「插件」不是一回事
 

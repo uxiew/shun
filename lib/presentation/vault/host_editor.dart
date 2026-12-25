@@ -20,6 +20,7 @@ import '../../domain/plugins/mosh_route.dart';
 import '../../domain/plugins/plugin_host.dart';
 import '../../domain/connection/tailscale_ssh.dart';
 import '../../infrastructure/ssh/ssh_service.dart';
+import '../desktop/host_endpoints_sheet.dart';
 import '../tailscale/catalog_source_section.dart';
 import '../ui/choice_segments.dart';
 import 'connection_probe_sheet.dart';
@@ -124,6 +125,9 @@ class _HostEditorState extends ConsumerState<HostEditor> {
   /// 协议选「插件」时用哪个插件（X12）。只存 pluginId，证书由插件页的批准记录绑定。
   String? pluginId;
 
+  /// 当前主机挂载的远程桌面端点草稿（随保存一并持久化至 `shunEndpoints`）。
+  late Map<String, HostEndpoint> _endpoints;
+
   /// 打开时的草稿。和当前草稿不同就是有没保存的改动，离开要问（R41）。
   late final String _initialSnapshot;
 
@@ -200,6 +204,9 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     useCredential = identityId != null;
     pinned = host?.pinned ?? false;
     pluginId = host == null ? widget.initialPluginId : pluginIdOf(host);
+    _endpoints = Map<String, HostEndpoint>.from(
+      host?.endpoints ?? const <String, HostEndpoint>{},
+    );
     // App 启动时不自动发现插件（X04）：编辑器里要列出能选的插件，先让发现跑一次。
     unawaited(
         ref.read(pluginHostDiscoveryProvider.future).catchError((Object _) {}));
@@ -755,6 +762,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
     final set = [
       if (route.usesProxy) localized('代理'),
       if (route.jumpHostIds.isNotEmpty) localized('跳板机'),
+      if (_endpoints.isNotEmpty) localized('远程桌面'),
       if (protocol == HostProtocol.mosh && _moshFilled) localized('Mosh 启动参数'),
       if (protocol == HostProtocol.ssh && _startupFilled) localized('启动命令'),
       if (_sshLike && _timeoutsFilled) localized('超时与保活'),
@@ -978,6 +986,86 @@ class _HostEditorState extends ConsumerState<HostEditor> {
                 title: '置顶显示',
                 value: pinned,
                 onChanged: (value) => setState(() => pinned = value),
+              ),
+            ),
+          ],
+        ),
+        _AdvancedBlock(
+          id: 'endpoints',
+          title: '远程桌面端点',
+          hint:
+              '为这台主机附加 RDP、VNC、Proxmox VE 控制台或 RustDesk 端点，默认复用主机的跳板机与代理路线，零本地监听端口。',
+          children: [
+            if (_endpoints.isNotEmpty) ...[
+              prism.ItemPositionProvider(
+                position: prism.ItemPosition.startAndEnd,
+                child: ShunSection(
+                  children: [
+                    for (final entry in _endpoints.entries)
+                      ShunListRow(
+                        key: ValueKey('host-editor-endpoint-${entry.key}'),
+                        localizeTitle: false,
+                        title: entry.value.label,
+                        details: Text(
+                          describeHostEndpointSummary(_draft(), entry.value),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ShunBarButton(
+                              key: ValueKey(
+                                'host-editor-endpoint-edit-${entry.key}',
+                              ),
+                              icon: Icons.edit_outlined,
+                              tooltip: localized('编辑端点'),
+                              onPressed: () async {
+                                final res = await showHostEndpointEditorSheet(
+                                  context,
+                                  takenIds: _endpoints.keys.toSet(),
+                                  existingId: entry.key,
+                                  existing: entry.value,
+                                );
+                                if (res == null || !mounted) return;
+                                setState(() {
+                                  _endpoints[res.id] = res.endpoint;
+                                });
+                              },
+                            ),
+                            ShunBarButton(
+                              key: ValueKey(
+                                'host-editor-endpoint-delete-${entry.key}',
+                              ),
+                              icon: Icons.delete_outline,
+                              tooltip: localized('删除端点'),
+                              onPressed: () => setState(() {
+                                _endpoints.remove(entry.key);
+                              }),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ShunButton(
+                key: const ValueKey('host-editor-add-endpoint'),
+                kind: ShunButtonKind.tonal,
+                icon: Icons.add,
+                label: '添加桌面端点',
+                onPressed: () async {
+                  final res = await showHostEndpointEditorSheet(
+                    context,
+                    takenIds: _endpoints.keys.toSet(),
+                  );
+                  if (res == null || !mounted) return;
+                  setState(() {
+                    _endpoints[res.id] = res.endpoint;
+                  });
+                },
               ),
             ),
           ],
@@ -1483,7 +1571,7 @@ class _HostEditorState extends ConsumerState<HostEditor> {
       data.remove(sshLoginModeKey);
     }
     route.writeTo(data, enabled: protocol != HostProtocol.telnet);
-    return HostProfile(data);
+    return HostProfile(data).withEndpoints(_endpoints);
   }
 
   late final String _newId = const Uuid().v4();

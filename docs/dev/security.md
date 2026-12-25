@@ -36,12 +36,13 @@
 | 云端备份的地址、用户名、bucket，版本检查点，没传完的恢复副本 | 普通偏好 | `shun_sync_v1`、`shun_sync_version_v1`、`shun_pending_sync_v2` | 恢复副本是用主密码加密过的整份，见第 2 节 |
 | Tailscale 的 key（OAuth client 或访问令牌，二选一） | 安全存储，文件名 `shun_tailscale_catalog` | `tailscale.catalog.<来源ID>.oauth.clientId` / `.clientSecret`，或 `tailscale.catalog.<来源ID>.accessToken` | `TailscaleCatalogSecretStore`；读成功才存。不进保险库，所以不进导出、同步、互传。`tskey-api` 带全部权限也存，所有者 10-31 定的 |
 | UU 的加密设备标识、RustDesk ID | 安全存储，文件名 `shun_uuremote`、`shun_rustdesk` | — | `SecureProviderBackend`（`lib/application/external_remote.dart`） |
+| 主机远控端点拓扑（`shunEndpoints`） | 随主机进 `shun_vault_v1`（仅含协议、端口、隧道模式与凭据引用 ID，**零明文口令或票据**） | `HostProfile.data['shunEndpoints']` | `lib/domain/models/host_endpoint.dart`；当次会话口令/票据装入 `DesktopSurfaceOpenSpec.ephemeralSecret`，握手后 Dart、Kotlin、Rust 三侧立即清零 |
 | AI 命令行的检测设置、最近工作 | 安全存储，文件名 `shun_ai_cli` | `discovery.<scope>`、`recent.<scope>` | `lib/infrastructure/storage/ai_cli_*.dart` |
 | 插件批准记录 | 普通偏好 | `shun.plugins.approvals.v1`、`shun.plugins.disabled.v1` | `PluginApprovalStore`，只有公开的证书摘要 |
 | Mosh 会话 key | 只在内存，用完清零 | — | 第 7 节 |
 | 连接日志（主机 ID、阶段、用时、失败分类） | App 私有目录的普通文件，不加密 | `diagnostics/connection_events.json` | `lib/application/connection_events.dart`；不存报错原话、地址、用户名、banner，见[架构 2.10](architecture.md#210-连接日志r25) |
-| 终端画面、大输入框的草稿 | 只在内存 | — | App 被杀就没了 |
-| 剪贴板 | 用户点「粘贴」时才读 | — | `lib/presentation/widgets/terminal_paste_sheet.dart` |
+| 终端画面、内嵌桌面帧缓冲、大输入框的草稿 | 只在内存 / GPU `Surface` | — | App 被杀就没了 |
+| 剪贴板 | 终端里点「粘贴」才读；内嵌桌面默认关（`clipboardSharing: false`），只有用户显式打开端点开关并在会话工具栏点发送/读取时才走 `0x04` 文本帧 | — | `lib/presentation/widgets/terminal_paste_sheet.dart`、`lib/presentation/desktop/remote_desktop_workspace_screen.dart` |
 
 **不算凭据、却明文存着的**：主机的「连接后执行命令」（`startupCommand`）和环境变量（`environmentVariables`）。`vaultWithoutSecrets` 不去掉它们，`shun_vault_v1` 和导出文件里都有。别在界面上引导用户往里放 token；真要当凭据处理，`vaultWithoutSecrets` 和 `VaultRepository` 两处一起改，同步改 `test/vault_secrets_test.dart`。
 
@@ -300,7 +301,7 @@ Keystore 主密钥失效（系统恢复、锁屏被重置）时，flutter_secure
 4. **每次连接**：`PluginBridge.connect`（`android/app/src/main/kotlin/top/xdwa/shun/PluginBridge.kt`）绑定前再读一次系统里的证书，必须**恰好等于**批准的那一张（多张证书签的包因此批不了），用显式组件绑定那个类；握手返回的描述符里 `pluginId` 要和批准的一致。
 5. **每次回调**：`IShunHost` 的两个方法第一行都调 `verifier.requireTrustedCaller()`。`CallerVerifier`（`plugins/provider-sdk`）按 `Binder.getCallingUid()` 查包名、每次重新读证书、不缓存。所以插件把这个 Binder 转交给别的 App，对方也调不进宿主。插件那头反过来核对宿主证书，写法见 contract.md 第 4 节。
 
-**插件拿得到什么**：只有它自己会话的字节流；Mosh 插件另外拿到这次会话的 IP、UDP 端口和 key。拿不到保险库、私钥、密码、别的主机和别的会话。想给插件开新能力或权限，先改 capabilities.md 和 contract.md，再动代码。
+**插件拿得到什么**：终端插件只拿到自己会话的字节流；Mosh 插件另外拿到这次会话的 IP、UDP 端口和一次性 key；内嵌远程桌面伴生插件（API 1.1，`remote-desktop-surface` + `host-tunnel`）只拿到宿主为该会话创建的 `Surface`、宿主已按 `RoutePlan` 拨通的 `tunnelStream` socketpair FD、`controlStream` 二进制输入控制帧 FD，以及（仅当同时申请并获批 `own-session-ephemeral-secret` 时）当次远控口令/票据字节（握手后两边立即清零）。伴生插件**不需要也不应申请 `INTERNET` 权限**，拿不到保险库、SSH 私钥、跳板/SOCKS5 口令、系统后台剪贴板（`PLG14`）、别的主机和别的会话。想给插件开新能力或权限，先改 capabilities.md 和 contract.md，再动代码。
 
 **换 Mosh 插件的签名**（包括以后换正式签名）必须同步改 `OfficialPlugins.moshTestAuthorCertSha256`，不然真插件会被当成冒充者拒掉。证书从安装包读：`$ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs plugins/mosh/build/outputs/apk/release/mosh-release.apk`。现状有两点：
 
@@ -374,7 +375,8 @@ AI 命令行的「按会话 ID 继续」「同项目新建」点一下就启动�
 - **加密算法**：每条连接都用 `shunSshAlgorithms`（`lib/infrastructure/ssh/ssh_client_defaults.dart`），顺序 chacha20-poly1305、aes128-ctr、aes256-ctr、aes-gcm。CBC、SHA-1 密钥交换、ssh-rsa 主机密钥不提供，只认这些的老设备报「只支持已淘汰的加密算法」。严格密钥交换（防 Terrapin）由 dartssh2 3.1.0 起自动协商：服务器没打补丁（OpenSSH < 9.6）时 chacha20-poly1305 仍可被中间人删掉握手后的个别消息，影响有限，数字和取舍见 `plan/v3/evidence/R58.md`。
 - **SOCKS5 不降级**：配了用户名就只提供「用户名密码」一种认证方式，代理回「无认证」就拒绝（`_socks5`，`lib/infrastructure/transport/proxy_transport.dart`）；没配就只提供无认证。代理口令在网络上是明文，SSH 保护不了它（手册第 3 节写了）。测试 `test/socks5_hardening_test.dart`。
 - **Tailscale API**：`tailscaleApiOrigin` 写死 `https://api.tailscale.com`，不从设置或导入文件读；请求 `followRedirects = false`，跟了重定向就会把 Authorization 头或 client secret 带到对方指定的任何地方。
-- **管不住的**：插件、UU 远程、RustDesk 自己联网，不走宿主的路线（contract.md 第 7 节，手册第 15、16 节）。
+- **内嵌远程桌面自动隧道（`TunnelSupervisor`）**：内嵌 RDP / VNC / Proxmox VNC 与声明 `host-tunnel` 的伴生画面插件一律走宿主 `TunnelSupervisor`：沿用主机 `RoutePlan`（`inheritRoute` 由末跳拨目标端口，或 `viaSelfSsh` 登录目标自身 SSH 再拨回环地址），通过匿名 `socketpair` FD 交付字节流，**不在 `127.0.0.1` 打开任何常驻 TCP 监听端口**，阻断同机其他有 `INTERNET` 权限的 App 旁路抢连隧道；代理或跳板失败立即报错、底层断开 `< 1s` 进入 `interrupted` 且绝不静默回退直连（`RTE02`/`RTE04`）。外部 RustDesk 只有在用户显式选择单次本地隧道模式时，才临时绑定 `127.0.0.1:0` 并在接进第一个连接后立即关闭监听套接字（One-Shot Single-Accept）。
+- **管不住的**：未声明 `host-tunnel` 的普通终端插件、UU 远程、公网 ID 模式的外部 RustDesk 自己联网，不走宿主的路线（contract.md 第 7 节，手册第 15、16 节）。
 - **默认不外连**：AI、检查更新由 `ForkFeatures` 默认关掉，云端备份没配置就不连，`test/fork_features_test.dart`「默认开关下冷启动、打开设置、后台恢复都不发网络请求」钉着。
 - Android 清单 `usesCleartextTraffic="false"`，没有自定义 `networkSecurityConfig`。
 - 清单只声明用得到的：权限是白名单，`MainActivity` 不接 VIEW（`test/android_manifest_test.dart` 钉着）。以前声明了 `ssh://` 链接和 `WAKE_LOCK`，都没代码用：前者让网页和别的 App 能拉起本 App，链接还被 Flutter 当深链路由交给导航；后者是 `SshKeepAliveService` 已经不拿的唤醒锁。iOS 的 `CFBundleURLTypes`（`ssh`、`shun`）同理删了。要加链接入口，先写处理和用户确认。

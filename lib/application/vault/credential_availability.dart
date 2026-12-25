@@ -33,42 +33,94 @@ String? unreadableCredentialProblem(
       if (byId[id] != null) byId[id]!,
     target,
   ];
+  return _checkHopsCredentials(
+    hops: hops,
+    target: target,
+    checkTargetSshAuth: true,
+    checkTargetProxy: true,
+    vault: vault,
+    unreadable: unreadable,
+  );
+}
+
+/// 建立远控端点 [endpoint] 底层隧道所要用的跳板机 SSH 凭据或入口代理口令中，是否有无法解密的项（SEC06）。
+///
+/// - [DesktopTunnelMode.direct]：隧道直拨目标，不用跳板或代理。
+/// - [DesktopTunnelMode.inheritRoute]：只检查各跳板机的 SSH 凭据与 [target] 上的代理口令，
+///   不检查 [target] 自身的 SSH 私钥/密码（目标机可能根本没有 `sshd`）。
+/// - [DesktopTunnelMode.viaSelfSsh]：与普通 SSH 连接一致，检查全部跳板、目标机 SSH 凭据及代理口令。
+String? unreadableEndpointTunnelCredentialProblem(
+  HostProfile target,
+  HostEndpoint endpoint,
+  VaultData vault,
+  Set<String> unreadable,
+) {
+  if (unreadable.isEmpty) return null;
+  switch (endpoint.tunnel) {
+    case DesktopTunnelMode.direct:
+      return null;
+    case DesktopTunnelMode.viaSelfSsh:
+      return unreadableCredentialProblem(target, vault, unreadable);
+    case DesktopTunnelMode.inheritRoute:
+      final byId = {for (final host in vault.hosts) host.id: host};
+      final hops = [
+        for (final id in target.hostChainIds)
+          if (byId[id] != null) byId[id]!,
+        target,
+      ];
+      return _checkHopsCredentials(
+        hops: hops,
+        target: target,
+        checkTargetSshAuth: false,
+        checkTargetProxy: true,
+        vault: vault,
+        unreadable: unreadable,
+      );
+  }
+}
+
+String? _checkHopsCredentials({
+  required List<HostProfile> hops,
+  required HostProfile target,
+  required bool checkTargetSshAuth,
+  required bool checkTargetProxy,
+  required VaultData vault,
+  required Set<String> unreadable,
+}) {
   final identities = vaultIdentityMaps(vault);
   for (final stored in hops) {
     final isTarget = identical(stored, target);
     final problems = <String>{};
-    // 主机引用了「凭据」里的身份：用户名、登录方式、私钥按身份展开后再判断（R26 F25）。
     final identity = hostIdentity(stored, identities);
     final host = HostProfile(Map<String, dynamic>.from(stored.data));
     applyHostIdentity(host.data, identities);
-    // Tailscale SSH 不发登录密码和私钥，它们解不开也不影响这一跳。
-    final standard = sshLoginModeOf(host) == SshLoginMode.standard;
-    if (standard &&
-        identity != null &&
-        unreadable.contains('identity.${identity.id}.password')) {
-      // 存过密码的身份只会是「密码」或「密钥 + 密码」，两种都要用它；解不开时身份看着像
-      // 「只用密钥」，不拦的话第二步登录过不去，只得到一句「登录被拒绝」。
-      problems.add('凭据“${identity.label}”的密码');
-    } else if (standard &&
-        // 身份自带密码时用身份的，主机自己那份用不上；身份没存密码才退回主机的（同桌面端）。
-        identity?.password == null &&
-        host.authMethod != HostAuthMethod.key &&
-        unreadable.contains('host.${host.id}.password')) {
-      problems.add('登录密码');
+    final checkAuth = !isTarget || checkTargetSshAuth;
+    if (checkAuth) {
+      final standard = sshLoginModeOf(host) == SshLoginMode.standard;
+      if (standard &&
+          identity != null &&
+          unreadable.contains('identity.${identity.id}.password')) {
+        problems.add('凭据“${identity.label}”的密码');
+      } else if (standard &&
+          identity?.password == null &&
+          host.authMethod != HostAuthMethod.key &&
+          unreadable.contains('host.${host.id}.password')) {
+        problems.add('登录密码');
+      }
+      if (host.protocol == HostProtocol.telnet &&
+          unreadable.contains('host.${host.id}.telnetPassword')) {
+        problems.add('Telnet 密码');
+      }
+      final keyId = host.identityFileId;
+      if (standard &&
+          keyId != null &&
+          host.authMethod != HostAuthMethod.password &&
+          (unreadable.contains('key.$keyId.private') ||
+              unreadable.contains('key.$keyId.passphrase'))) {
+        problems.add('私钥');
+      }
     }
-    if (host.protocol == HostProtocol.telnet &&
-        unreadable.contains('host.${host.id}.telnetPassword')) {
-      problems.add('Telnet 密码');
-    }
-    final keyId = host.identityFileId;
-    if (standard &&
-        keyId != null &&
-        host.authMethod != HostAuthMethod.password &&
-        (unreadable.contains('key.$keyId.private') ||
-            unreadable.contains('key.$keyId.passphrase'))) {
-      problems.add('私钥');
-    }
-    if (isTarget) {
+    if (isTarget && checkTargetProxy) {
       final proxyId = host.proxyProfileId;
       final proxyCredential = vault.proxyProfiles
           .where((profile) => profile.id == proxyId)
