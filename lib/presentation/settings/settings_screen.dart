@@ -16,6 +16,7 @@ import '../../application/vault/vault_controller.dart';
 import '../../application/vault/vault_import.dart';
 import '../../domain/models/settings.dart';
 import '../../infrastructure/storage/background_image_service.dart';
+import '../../infrastructure/storage/local_command_history_store.dart';
 import '../../infrastructure/storage/picked_files.dart';
 import '../../infrastructure/storage/encrypted_vault_file.dart';
 import '../../infrastructure/storage/vault_repository.dart';
@@ -74,6 +75,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   var _savingTerminalSecureKeyboard = false;
   var terminalFullscreenSwipe = false;
   var _savingTerminalFullscreenSwipe = false;
+  var terminalShowMinimap = false;
+  var _savingTerminalShowMinimap = false;
   var allowSensitiveScreenshots = false;
   var _savingAllowSensitiveScreenshots = false;
   var language = 'zh-CN';
@@ -102,6 +105,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final preview = repository.loadSettingsPreview();
       terminalSecureKeyboard = preview.terminalSecureKeyboard;
       terminalFullscreenSwipe = preview.terminalFullscreenSwipe;
+      terminalShowMinimap = preview.terminalShowMinimap;
       allowSensitiveScreenshots = preview.allowSensitiveScreenshots;
       _showSaved(preview);
       _backup = repository.loadSyncConnectionPreview();
@@ -120,6 +124,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = await repository.loadSettings();
     terminalSecureKeyboard = settings.terminalSecureKeyboard;
     terminalFullscreenSwipe = settings.terminalFullscreenSwipe;
+    terminalShowMinimap = settings.terminalShowMinimap;
     allowSensitiveScreenshots = settings.allowSensitiveScreenshots;
     _showSaved(settings);
     await _loadBackup();
@@ -160,7 +165,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     BuildContext context,
     ForkFeatures features,
     AppSettings lockSettings,
-  ) =>
+  ) {
+    final historyCount = ref.watch(localCommandHistoryProvider).length;
+    return
       SafeArea(
         child: Scaffold(
           appBar: PreferredSize(
@@ -510,6 +517,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ? null
                         : _setTerminalFullscreenSwipe,
                   ),
+                  ShunSwitchRow(
+                    key: const ValueKey('terminal-show-minimap'),
+                    title: '终端右侧小地图',
+                    hint: '在终端右侧显示缓冲区缩略条，点按或拖动可快速翻看回滚历史。',
+                    value: terminalShowMinimap,
+                    onChanged: _savingTerminalShowMinimap
+                        ? null
+                        : _setTerminalShowMinimap,
+                  ),
+                  ShunListRow(
+                    key: const ValueKey('terminal-clear-command-history'),
+                    title: '清空命令建议历史',
+                    subtitle: historyCount == 0 ? '暂无记录' : '已记 $historyCount 条',
+                    enabled: historyCount > 0,
+                    onTap: _clearCommandHistory,
+                  ),
                   ...terminalKeyFeelRows(),
                   const ShunSectionItem(child: TerminalEngineStatusTile()),
                 ],
@@ -682,6 +705,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       );
+  }
 
   Widget _updateCheckTile() => FutureBuilder<UpdateCheckResult>(
         future: _updateCheck,
@@ -969,6 +993,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         setState(() => _savingTerminalFullscreenSwipe = false);
       }
     }
+  }
+
+  Future<void> _setTerminalShowMinimap(bool value) async {
+    final previous = terminalShowMinimap;
+    setState(() {
+      terminalShowMinimap = value;
+      _savingTerminalShowMinimap = true;
+    });
+    try {
+      await ref
+          .read(settingsControllerProvider.notifier)
+          .updateTerminalShowMinimap(value);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => terminalShowMinimap = previous);
+      _message('小地图设置保存失败：$error');
+    } finally {
+      if (mounted) {
+        setState(() => _savingTerminalShowMinimap = false);
+      }
+    }
+  }
+
+  Future<void> _clearCommandHistory() async {
+    await ref.read(localCommandHistoryProvider.notifier).clear();
+    _message('已清空本机命令历史');
   }
 
   Future<void> _selectTheme(Brightness brightness) async {

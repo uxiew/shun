@@ -75,6 +75,7 @@ class AppSettings {
     this.terminalFontSize = 14,
     this.terminalSecureKeyboard = false,
     this.terminalFullscreenSwipe = false,
+    this.terminalShowMinimap = false,
     this.terminalInputMode = terminalInputSystem,
     this.allowSensitiveScreenshots = false,
     this.tailscaleSyncSeconds = defaultTailscaleSyncSeconds,
@@ -146,6 +147,7 @@ class AppSettings {
           .toDouble(),
       terminalSecureKeyboard: json['terminalSecureKeyboard'] == true,
       terminalFullscreenSwipe: json['terminalFullscreenSwipe'] == true,
+      terminalShowMinimap: json['terminalShowMinimap'] == true,
       terminalInputMode:
           supportedTerminalInputModes.contains(json['terminalInputMode'])
               ? json['terminalInputMode'] as String
@@ -203,6 +205,9 @@ class AppSettings {
   /// 「全屏程序里滑动翻页」（10-07）：less、vim 这类全屏程序没开鼠标报告时，手指滑动发 ↑/↓。默认关，
   /// 没开 mouse 的 tmux 也算全屏程序，↑ 会到 shell、翻出上一条历史命令（R19）。改了开着的终端马上生效。
   final bool terminalFullscreenSwipe;
+
+  /// 终端右侧可选显示小地图（R50）：默认关，开启后显示缓冲区密度与当前视口缩略条。
+  final bool terminalShowMinimap;
 
   /// 上次用的输入方式（[supportedTerminalInputModes]）。
   final String terminalInputMode;
@@ -264,6 +269,7 @@ class AppSettings {
     double? terminalFontSize,
     bool? terminalSecureKeyboard,
     bool? terminalFullscreenSwipe,
+    bool? terminalShowMinimap,
     String? terminalInputMode,
     bool? allowSensitiveScreenshots,
     int? tailscaleSyncSeconds,
@@ -301,6 +307,7 @@ class AppSettings {
             terminalSecureKeyboard ?? this.terminalSecureKeyboard,
         terminalFullscreenSwipe:
             terminalFullscreenSwipe ?? this.terminalFullscreenSwipe,
+        terminalShowMinimap: terminalShowMinimap ?? this.terminalShowMinimap,
         terminalInputMode: terminalInputMode ?? this.terminalInputMode,
         allowSensitiveScreenshots:
             allowSensitiveScreenshots ?? this.allowSensitiveScreenshots,
@@ -346,6 +353,7 @@ class AppSettings {
         'terminalFontSize': terminalFontSize,
         'terminalSecureKeyboard': terminalSecureKeyboard,
         'terminalFullscreenSwipe': terminalFullscreenSwipe,
+        'terminalShowMinimap': terminalShowMinimap,
         'terminalInputMode': terminalInputMode,
         'allowSensitiveScreenshots': allowSensitiveScreenshots,
         'tailscaleSyncSeconds': tailscaleSyncSeconds,

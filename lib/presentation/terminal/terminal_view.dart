@@ -16,6 +16,7 @@ class TerminalViewOptions {
     required this.interactive,
     required this.transparentBackground,
     this.fullscreenSwipe = false,
+    this.showMinimap = false,
     this.softKeyboard = true,
     this.keyboardRequest = 0,
   });
@@ -33,6 +34,9 @@ class TerminalViewOptions {
   /// 默认关：没开 mouse 的 tmux 看起来也是全屏程序，滑动的 ↑ 会到 shell、翻出上一条历史命令（R19）。
   /// 开着鼠标报告的程序（tmux mouse on、htop）不受影响，照样只发滚轮。
   final bool fullscreenSwipe;
+
+  /// 终端右侧可选显示小地图（R50）。
+  final bool showMinimap;
 
   /// 点终端、终端拿到焦点时叫不叫系统键盘（R25）。用按键面板、大输入框时为 false：面板占着系统键盘的位置，
   /// 点终端不该把键盘叫出来盖住面板。硬件键盘照样能打进终端。

@@ -11,6 +11,7 @@ import '../../infrastructure/terminal/terminal_session_adapter.dart';
 import '../localization/localized_widgets.dart';
 import '../ui/components.dart';
 import 'terminal_link_sheet.dart';
+import 'terminal_minimap.dart';
 import 'terminal_view.dart';
 
 /// 终端跟着 App 主题用的颜色。视图里再按选项配字号、透明度；没挂视图的终端用它回答远端的颜色查询。
@@ -80,6 +81,9 @@ class GhosttyTerminalView extends StatefulWidget {
 }
 
 class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
+  static const _minimapMaxSampledRows = 240;
+  static const _minimapSampleInterval = Duration(milliseconds: 100);
+
   late TerminalViewLease _lease;
   var _showingEngine = false;
   var _rebuildScheduled = false;
@@ -97,11 +101,17 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
   /// 交给 flterm 的焦点：从按键面板换回系统键盘时（[TerminalViewOptions.keyboardRequest]）要能让终端拿焦点。
   final _focusNode = FocusNode(debugLabel: 'ghostty-terminal');
 
+  /// 交给 flterm 的滚动控制器（R50 小地图点击/拖动快速翻看回滚历史用）。
+  final _scrollController = TerminalScrollController();
+  Timer? _minimapSampleTimer;
+  var _minimapLines = const <String>[];
+
   GhosttyTerminalAdapter get _adapter => widget.adapter;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScrollChanged);
     _attach();
   }
 
@@ -110,6 +120,11 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
     _hasSelection = false;
     _adapter.setFullscreenSwipe(widget.options.fullscreenSwipe);
     _adapter.addListener(_onTerminalChanged);
+    if (widget.options.showMinimap) {
+      _sampleMinimapLinesNow();
+    } else {
+      _minimapLines = const [];
+    }
   }
 
   @override
@@ -117,12 +132,22 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.adapter, widget.adapter)) {
       oldWidget.adapter.removeListener(_onTerminalChanged);
+      _minimapSampleTimer?.cancel();
+      _minimapSampleTimer = null;
       _lease.release();
       _attach();
-    } else if (oldWidget.options.fullscreenSwipe !=
-        widget.options.fullscreenSwipe) {
-      // 设置改了，开着的终端马上生效（不像引擎那样只管新开的）。
-      _adapter.setFullscreenSwipe(widget.options.fullscreenSwipe);
+    } else {
+      if (oldWidget.options.fullscreenSwipe != widget.options.fullscreenSwipe) {
+        // 设置改了，开着的终端马上生效（不像引擎那样只管新开的）。
+        _adapter.setFullscreenSwipe(widget.options.fullscreenSwipe);
+      }
+      if (!oldWidget.options.showMinimap && widget.options.showMinimap) {
+        _sampleMinimapLinesNow();
+      } else if (oldWidget.options.showMinimap && !widget.options.showMinimap) {
+        _minimapSampleTimer?.cancel();
+        _minimapSampleTimer = null;
+        _minimapLines = const [];
+      }
     }
     final request = widget.options.keyboardRequest;
     if (request != 0 &&
@@ -148,6 +173,10 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
 
   @override
   void dispose() {
+    _minimapSampleTimer?.cancel();
+    _scrollController
+      ..removeListener(_onScrollChanged)
+      ..dispose();
     _adapter.removeListener(_onTerminalChanged);
     // 只释放自己这一次占用：新视图已经接手时（旧视图晚一步销毁）不影响它。
     _lease.release();
@@ -155,11 +184,76 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
     super.dispose();
   }
 
+  void _onScrollChanged() {
+    if (!mounted || !_lease.isActive || !widget.options.showMinimap) return;
+    _rebuildSoon();
+  }
+
+  void _sampleMinimapLinesNow() {
+    if (!mounted ||
+        !_lease.isActive ||
+        _adapter.isDisposed ||
+        !widget.options.showMinimap) {
+      return;
+    }
+    _minimapLines = [
+      for (final row in _adapter.controller.tailRows(_minimapMaxSampledRows))
+        row.text,
+    ];
+  }
+
+  void _scheduleMinimapSample() {
+    if (!widget.options.showMinimap || _minimapSampleTimer != null) return;
+    _minimapSampleTimer = Timer(_minimapSampleInterval, () {
+      _minimapSampleTimer = null;
+      if (!mounted || !_lease.isActive || !widget.options.showMinimap) return;
+      _sampleMinimapLinesNow();
+      _rebuildSoon();
+    });
+  }
+
+  TerminalMinimapSnapshot _buildMinimapSnapshot() {
+    if (_adapter.isDisposed) return TerminalMinimapSnapshot.empty;
+    final bar = _adapter.controller.scrollbar;
+    if (_minimapLines.isEmpty && bar.total > 0) {
+      _sampleMinimapLinesNow();
+    }
+    return buildTerminalMinimapSnapshot(
+      sampleTexts: _minimapLines,
+      totalRows: bar.total,
+      visibleRows: bar.visible,
+      viewportTopRow: bar.offset,
+      isAlternateScreen: _adapter.isAlternateScreen,
+    );
+  }
+
+  void _jumpMinimapToFraction(double fraction) {
+    if (!_lease.isActive || _adapter.isDisposed || _adapter.isAlternateScreen) {
+      return;
+    }
+    final clamped = fraction.clamp(0.0, 1.0);
+    if (_scrollController.hasClients) {
+      final position = _scrollController.position;
+      if (position.hasContentDimensions && position.maxScrollExtent > 0) {
+        _scrollController.jumpTo(position.maxScrollExtent * clamped);
+        return;
+      }
+    }
+    if (clamped <= 0.02) {
+      _adapter.controller.scrollToTop();
+    } else if (clamped >= 0.98) {
+      _adapter.controller.scrollToBottom();
+    }
+  }
+
   void _onTerminalChanged() {
     if (!mounted) return;
     // 终端被释放、显示权被别的视图拿走：重建，把 flterm 视图卸下。
     if (_showingEngine && !_lease.isActive) return _rebuildSoon();
     if (!_lease.isActive) return;
+    if (widget.options.showMinimap) {
+      _scheduleMinimapSample();
+    }
     final selection = _adapter.controller.hasSelection;
     if (selection != _hasSelection) {
       // 只在选区「有变没」时忘掉链接：长按开始时报链接，选区要等松手或拖动才出现。
@@ -260,6 +354,16 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
             ),
           ),
         ),
+        if (interactive && options.showMinimap)
+          Positioned(
+            top: _hasSelection ? 58 : 6,
+            right: 2,
+            bottom: 6,
+            child: TerminalMinimap(
+              snapshot: _buildMinimapSnapshot(),
+              onJumpToFraction: _jumpMinimapToFraction,
+            ),
+          ),
         // 只在有选区时浮出来。以前全屏程序（vim、tmux、less）里一直挂着「复制」（点了弹整屏快照），
         // 盖住右上角几个字（tmux 状态栏、vim 的行尾）；R25 把快照挪到标签条和「更多」里的「复制屏幕文字」。
         if (interactive && _hasSelection)
@@ -315,6 +419,7 @@ class _GhosttyTerminalViewState extends State<GhosttyTerminalView> {
       controller: controller,
       theme: theme,
       focusNode: _focusNode,
+      scrollController: _scrollController,
       autofocus: interactive,
       // 用按键面板、大输入框时点终端不叫系统键盘（R25）：面板占着键盘的位置。
       showKeyboard: interactive && options.softKeyboard,

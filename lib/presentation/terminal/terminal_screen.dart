@@ -739,6 +739,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                                         settings.terminalSecureKeyboard,
                                     fullscreenSwipe:
                                         settings.terminalFullscreenSwipe,
+                                    showMinimap: settings.terminalShowMinimap,
                                     softKeyboard: softKeyboard,
                                     keyboardRequest:
                                         keyboardRequestFor(state.active!),
@@ -766,6 +767,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                                           settings.terminalSecureKeyboard,
                                       fullscreenSwipe:
                                           settings.terminalFullscreenSwipe,
+                                      showMinimap: settings.terminalShowMinimap,
                                       softKeyboard: softKeyboard,
                                       keyboardRequest:
                                           keyboardRequestFor(state.active!),
@@ -791,6 +793,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                                           settings.terminalSecureKeyboard,
                                       fullscreenSwipe:
                                           settings.terminalFullscreenSwipe,
+                                      showMinimap: settings.terminalShowMinimap,
                                       softKeyboard: softKeyboard,
                                       keyboardRequest: keyboardRequestFor(
                                           state.sessions[secondIndex]),

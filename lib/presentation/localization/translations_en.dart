@@ -2977,6 +2977,20 @@ const englishTranslations = <String, String>{
   '无容器': 'No containers',
   r'运行 ${report.runningCount} · 暂停 ${report.pausedCount} · 停止 ${report.stoppedCount}':
       r'Running ${report.runningCount} · Paused ${report.pausedCount} · Stopped ${report.stoppedCount}',
+  // R50：命令补全、拼写纠正与终端右侧可选小地图
+  '终端小地图': 'Terminal minimap',
+  '终端右侧小地图': 'Terminal minimap',
+  '在终端右侧显示缓冲区缩略条，点按或拖动可快速翻看回滚历史。':
+      'Shows a buffer minimap on the right side of the terminal; tap or drag to jump through scrollback.',
+  r'小地图设置保存失败：$error': r'Could not save the minimap setting: $error',
+  '清空命令建议历史': 'Clear command suggestion history',
+  '暂无记录': 'No history',
+  r'已记 $historyCount 条': r'$historyCount saved',
+  '已清空本机命令历史': 'Cleared local command history',
+  '纠正：': 'Fix: ',
+  r'纠正拼写为 ${item.value}': r'Fix typo to ${item.value}',
+  r'填入历史命令 ${item.value}': r'Insert history command ${item.value}',
+  r'补全命令 ${item.value}': r'Complete command ${item.value}',
 };
 
 /// Ordered fragments cover dynamic values and infrastructure errors that are

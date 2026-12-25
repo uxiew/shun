@@ -348,6 +348,7 @@ class _TerminalPane extends StatefulWidget {
     required this.fontSize,
     required this.secureKeyboard,
     this.fullscreenSwipe = false,
+    this.showMinimap = false,
     this.softKeyboard = true,
     this.keyboardRequest = 0,
     required this.pictureInPicture,
@@ -362,6 +363,7 @@ class _TerminalPane extends StatefulWidget {
   final double fontSize;
   final bool secureKeyboard;
   final bool fullscreenSwipe;
+  final bool showMinimap;
 
   /// 见 [TerminalViewOptions.softKeyboard]、[TerminalViewOptions.keyboardRequest]（R25）。
   final bool softKeyboard;
@@ -523,6 +525,8 @@ class _TerminalPaneState extends State<_TerminalPane> {
                         fontSize: widget.fontSize,
                         secureKeyboard: widget.secureKeyboard,
                         fullscreenSwipe: widget.fullscreenSwipe,
+                        showMinimap:
+                            widget.showMinimap && !widget.pictureInPicture,
                         softKeyboard: widget.softKeyboard,
                         keyboardRequest: widget.keyboardRequest,
                         interactive: !widget.pictureInPicture,

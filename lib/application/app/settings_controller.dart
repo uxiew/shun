@@ -51,6 +51,10 @@ class SettingsController extends StateNotifier<AppSettings> {
   Future<void> updateTerminalFullscreenSwipe(bool enabled) =>
       edit((s) => s.copyWith(terminalFullscreenSwipe: enabled));
 
+  /// 开着的终端马上显示或收起右侧小地图（R50）。
+  Future<void> updateTerminalShowMinimap(bool enabled) =>
+      edit((s) => s.copyWith(terminalShowMinimap: enabled));
+
   /// 开着的敏感页面马上按新设置加上或去掉防截屏（R44）。
   Future<void> updateAllowSensitiveScreenshots(bool allowed) =>
       edit((s) => s.copyWith(allowSensitiveScreenshots: allowed));
