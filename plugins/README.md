@@ -3,7 +3,7 @@
 要写插件，看 [docs/plugin-authors/](../docs/plugin-authors/README.md)，从 `example/` 开始。本页讲的是这个目录里的测试插件怎么编、怎么用。
 
 - `provider-sdk/`：宿主与插件共用的 AIDL 契约和认人工具（`CallerVerifier`、`SignerDigests`）。宿主工程和这里的测试工程引用同一份。
-  它和 `example/` 是 Apache-2.0（各自目录里的 `LICENSE`）；测试插件 `fixture-*`、`mosh/` 和仓库其余部分仍是 GPL-3.0-or-later。
+  它、`example/` 和 `local-shell/` 是 Apache-2.0（各自目录里的 `LICENSE`）；测试插件 `fixture-*`、`mosh/` 和仓库其余部分仍是 GPL-3.0-or-later。
 - `example/`：**插件样例**（Hello 终端，X12）。独立的 Gradle 工程，自带 wrapper，不在下面的测试工程里、`build-fixtures.sh` 不构建它；
   用作者自己的密钥签名（本机测试用的放在仓库外 `../../.toolchain/plugin-keys/example-author.jks`，配置在同目录 `example-signing.properties`；
   10-13 搬机时旧的那把没带过来，10-25 重新生成了一把，`CN=shun example author`，证书 `13fcc00a…c024`）。
@@ -15,6 +15,8 @@
 - `fixture-fakeuu/`、`fixture-fakerustdesk/`：X06、X07 的「假 UU 远程」「假 RustDesk」，扮演外部远控 App 接请求。它们不是真的，和它们走通不代表真实 App 能用。
 - `mosh/`：**真实插件**，不是测试用的。Mosh 运行时（官方 mosh-client 交叉编译，X08）。要先编运行时再构建，见 `mosh/README.md`；
   `build-fixtures.sh` 不构建它。
+- `local-shell/`：**真实插件**（R47 本地 Shell，`top.xdwa.shun.localshell`，`pluginId = "shun.local_shell"`，Apache-2.0）。零 `INTERNET` 与外部存储权限，在插件自己的私有沙箱与 PTY 中启动系统自带 `/system/bin/sh`，主 App 不增加任何本地 `exec` 能力；见 `local-shell/README.md`。
+- `linux-userland/`：R47 的 Linux 用户态（`proot` + Alpine/Ubuntu 根文件系统）评估占位说明，按停止条件未进入代码实现，见 [`docs/decisions/local-shell-and-linux-userland.md`](../docs/decisions/local-shell-and-linux-userland.md)。
 
 ## 构建
 
@@ -56,6 +58,7 @@ cp ../android/local.properties .      # 首次：告诉 Gradle SDK 在哪（被 
 | `fakerd-custom-hostonly.apk` | 同上 | 独立作者密钥 | 同上，但 intent-filter 限定 `host=connect`：宿主照样看得见。和 `fakerd-custom` 不同密钥，卸载后换装它就是「信任过的包换签」 |
 | `surface-author.apk` | example.shun.fixture.surface | 独立作者密钥 | RDESK-4 内嵌画面服务插件（API 1.1，`remote-desktop-surface` + `host-tunnel`，无 `INTERNET` 权限）：测 `openSurfaceSession` 传入 `Surface` 绘制、`tunnelStream` / `controlStream` 收发、`resizeSurfaceSession`、`closeSurfaceSession` |
 | `surface-impostor.apk` | 同上 | 另一把密钥 | 同包名不同签名：批准 `surface-author.apk` 后换装它，宿主必须拦截并拒绝 `openSurfaceSession`（PLG04） |
+| `local-shell.apk` | top.xdwa.shun.localshell | 独立作者密钥 | R47 独立本地 Shell 终端插件（`shun.local_shell`，无 `INTERNET`/存储权限）：在插件私有沙箱内经 PTY 启动 `/system/bin/sh`，并提供设置页管理启动子目录与清空沙箱 |
 
 同包名同密钥的变体之间 `adb install -r` 直接覆盖，批准记录不受影响。测试 APK 都是可调试的，方便 `run-as` 看进程的 fd。
 X04 的三个更新变体 versionCode 是 2、3、4，其余都是 1：从高版本换回低版本要 `adb install -r -d`，否则报 `INSTALL_FAILED_VERSION_DOWNGRADE`。

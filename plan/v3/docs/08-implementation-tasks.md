@@ -1251,7 +1251,7 @@
 
 ## R47 本地 Shell 与 Linux 用户态终端插件
 
-阶段：P6；状态：DEFERRED；依赖：X12；角色：Native/插件代理。
+阶段：P6；状态：IN_PROGRESS；依赖：X12；角色：Native/插件代理。
 
 **范围**：用独立插件 APK（X12 的接口）提供本地终端：本地 Shell 在插件进程里起 /system/bin/sh 并接 PTY（和 Mosh 插件的 PTY 做法一样）；Linux 用户态（proot 一类，带 Ubuntu 根文件系统）另做体积、许可和下载来源评估。主 App 只多一种插件类型。来源见 docs/20。
 

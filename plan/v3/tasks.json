@@ -2789,7 +2789,7 @@
       "id": "R47",
       "phase": "P6",
       "title": "本地 Shell 与 Linux 用户态终端插件",
-      "status": "DEFERRED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "X12"
       ],
@@ -2810,7 +2810,9 @@
       "test_ids": [],
       "stop_condition": "AGENTS 写了不下载后执行 native：根文件系统下载后执行要单独 ADR 和所有者授权，没有就只做本地 Shell。",
       "owner_role": "Native/插件代理",
-      "evidence": [],
+      "evidence": [
+        "evidence/R47.md"
+      ],
       "commit": null
     },
     {
@@ -2897,7 +2899,7 @@
       "evidence": [
         "evidence/R50.md"
       ],
-      "commit": null
+      "commit": "b10dce64"
     },
     {
       "id": "R51",

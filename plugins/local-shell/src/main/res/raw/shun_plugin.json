@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "shun.local_shell",
+  "displayName": "本地 Shell",
+  "version": "0.1.0",
+  "apiMajor": 1,
+  "apiMinor": 0,
+  "deployment": "android-service",
+  "capabilities": ["terminal-session"],
+  "supportedRoutes": ["system-default"],
+  "platforms": ["android"],
+  "permissions": ["own-session-input-output"],
+  "packageName": "top.xdwa.shun.localshell",
+  "serviceClass": "top.xdwa.shun.localshell.LocalShellProviderService",
+  "license": "Apache-2.0"
+}

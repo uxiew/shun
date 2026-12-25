@@ -540,7 +540,7 @@ Android SDK 在 `../.toolchain/android-sdk`（3.3 GB）：`build-tools`、`cmake
 | `lib/` | App 本体（Flutter + Riverpod + dartssh2）。终端引擎只经 `lib/infrastructure/terminal/` 的适配层接入 |
 | `android/` | Android 工程和原生代码：SSH 保活前台服务、画中画、手机目录授权、插件桥、内嵌远程桌面 GPU 表面通道（`DesktopSurfaceChannel.kt` + `build-desktop-core.sh`）、拉起 UU 和 RustDesk 的桥 |
 | `packages/plugin_api/` | 插件契约 v1.1（Dart 端，含内嵌桌面表面与控制帧契约） |
-| `plugins/` | 插件的 Android 契约与 SDK（`provider-sdk/`，AIDL v1.1）、插件样例（`example/`）、真实的 Mosh 插件（`mosh/`），加上只用于测试的插件 APK（含 `fixture-surface/`） |
+| `plugins/` | 插件的 Android 契约与 SDK（`provider-sdk/`，AIDL v1.1）、插件样例（`example/`）、真实的 Mosh 插件（`mosh/`）与本地 Shell 插件（`local-shell/`），加上只用于测试的插件 APK（含 `fixture-surface/`）及 `linux-userland/` 评估说明 |
 | `third_party/` | 自己维护的上游 fork（现在是 libghostty / flterm），说明见 `third_party/README.md` |
 | `tool/` | 发布构建脚本（`build-release.sh`）；App 图标的源图和生成脚本（`brand/`，怎么改看 `render_icons.py` 开头）；测试工具：真实 SSH / 代理 / 跳板的 Docker 环境、多版本 tmux 环境（`tmux-fixture/`）、Tailscale 测试环境、假 Tailscale API、远程真机（`remote-device/`） |
 | `spikes/` | 终端引擎验证工程（R04，现在用来在 Android 上验 fork），不进 App |

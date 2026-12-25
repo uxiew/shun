@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 xwfe -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- R47：不申请 INTERNET、不申请任何外部存储或全包查询权限。
+         只声明宿主包可见性，供 CallerVerifier 在每次 Binder 调用里核对宿主 UID 与签名证书。 -->
+    <queries>
+        <package android:name="${hostPackage}" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="shun 本地 Shell">
+        <service
+            android:name=".LocalShellProviderService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="top.xdwa.shun.plugin.action.PROVIDER_V1" />
+            </intent-filter>
+            <meta-data
+                android:name="top.xdwa.shun.plugin.DESCRIPTOR"
+                android:resource="@raw/shun_plugin" />
+        </service>
+
+        <activity
+            android:name=".LocalShellSettingsActivity"
+            android:exported="true"
+            android:label="本地 Shell 设置">
+            <intent-filter>
+                <action android:name="top.xdwa.shun.plugin.action.SETTINGS_V1" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

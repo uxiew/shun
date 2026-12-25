@@ -79,3 +79,5 @@ build replayime         fixture-replayime    -PsignWith=author
 # RDESK-4（ADR-16 §2.2.3）AIDL v1.1 零 INTERNET 权限内嵌远控画面伴生参考骨架（Apache-2.0）。
 build surface-author    fixture-surface      -PsignWith=author
 build surface-impostor  fixture-surface      -PsignWith=impostor
+# R47 独立本地 Shell 终端插件（Apache-2.0，零 INTERNET 权限，插件私有沙箱内运行 /system/bin/sh）。
+build local-shell       local-shell          -PsignWith=author
