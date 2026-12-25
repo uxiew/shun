@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- R48 支持的四类 USB-OTG 串口适配器标识表（与 UsbSerialProber 保持一致；不主动拦截 USB_DEVICE_ATTACHED 以免打扰 FIDO2 安全密钥）。 -->
+<resources>
+    <!-- USB CDC-ACM (Communications Class 0x02 / Abstract Control Model Subclass 0x02) -->
+    <usb-device class="2" subclass="2" />
+
+    <!-- FTDI (VID 0x0403): FT232R/BM, FT2232C/D/H, FT4232H, FT232H, FT230X/231X/234XD -->
+    <usb-device vendor-id="1027" product-id="24577" />
+    <usb-device vendor-id="1027" product-id="24592" />
+    <usb-device vendor-id="1027" product-id="24593" />
+    <usb-device vendor-id="1027" product-id="24596" />
+    <usb-device vendor-id="1027" product-id="24597" />
+
+    <!-- Silicon Labs CP210x (VID 0x10C4): CP2101/2102/2102N/2104/2109, CP2105, CP2108 -->
+    <usb-device vendor-id="4292" product-id="60000" />
+    <usb-device vendor-id="4292" product-id="60016" />
+    <usb-device vendor-id="4292" product-id="60017" />
+
+    <!-- WinChipHead / QinHeng CH34x & CH9102 (VID 0x1A86): CH340, CH341A, CH9102/CH343 -->
+    <usb-device vendor-id="6790" product-id="29987" />
+    <usb-device vendor-id="6790" product-id="21795" />
+    <usb-device vendor-id="6790" product-id="21972" />
+</resources>

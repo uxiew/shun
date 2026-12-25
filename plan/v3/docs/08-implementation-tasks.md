@@ -1270,7 +1270,7 @@
 
 ## R48 串口 / USB 终端插件
 
-阶段：P6；状态：DEFERRED；依赖：X12；角色：Native/插件代理。
+阶段：P6；状态：BLOCKED；依赖：X12；角色：Native/插件代理。
 
 **范围**：独立插件接 USB-OTG 串口适配器（CDC-ACM、FTDI、CP210x、CH34x），可设波特率、数据位、停止位、校验、流控，处理插拔和 USB 权限。来源见 docs/20。
 

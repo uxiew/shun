@@ -2819,7 +2819,7 @@
       "id": "R48",
       "phase": "P6",
       "title": "串口 / USB 终端插件",
-      "status": "DEFERRED",
+      "status": "BLOCKED",
       "depends_on": [
         "X12"
       ],
@@ -2839,7 +2839,9 @@
       "test_ids": [],
       "stop_condition": "没有真实适配器和目标设备就 BLOCKED，不拿回环模拟当通过。",
       "owner_role": "Native/插件代理",
-      "evidence": [],
+      "evidence": [
+        "evidence/R48.md"
+      ],
       "commit": null
     },
     {
@@ -2960,7 +2962,7 @@
       "evidence": [
         "evidence/R52.md"
       ],
-      "commit": null
+      "commit": "0681ae9d"
     },
     {
       "id": "R53",

@@ -81,3 +81,5 @@ build surface-author    fixture-surface      -PsignWith=author
 build surface-impostor  fixture-surface      -PsignWith=impostor
 # R47 独立本地 Shell 终端插件（Apache-2.0，零 INTERNET 权限，插件私有沙箱内运行 /system/bin/sh）。
 build local-shell       local-shell          -PsignWith=author
+# R48 独立串口 / USB 终端插件（Apache-2.0，零 INTERNET 权限，插件内处理 USB-OTG CDC-ACM/FTDI/CP210x/CH34x 与授权/拔出）。
+build serial            serial               -PsignWith=author

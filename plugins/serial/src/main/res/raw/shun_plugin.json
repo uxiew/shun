@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "shun.serial",
+  "displayName": "串口 / USB",
+  "version": "0.1.0",
+  "apiMajor": 1,
+  "apiMinor": 0,
+  "deployment": "android-service",
+  "capabilities": ["terminal-session"],
+  "supportedRoutes": ["system-default"],
+  "platforms": ["android"],
+  "permissions": ["own-session-input-output"],
+  "packageName": "top.xdwa.shun.serial",
+  "serviceClass": "top.xdwa.shun.serial.SerialProviderService",
+  "license": "Apache-2.0"
+}
